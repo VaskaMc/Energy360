@@ -1,0 +1,476 @@
+import hashlib
+import json
+import os
+import sqlite3
+import tempfile
+import time
+import uuid
+import zipfile
+from contextlib import closing, contextmanager
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Annotated, Literal
+
+import httpx
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
+
+from .analysis import Invalid, analyze, d
+from .simulation import simulate
+from . import assistant
+
+app = FastAPI(docs_url=None, redoc_url=None)
+ROOT = Path(__file__).resolve().parents[1]
+DB = Path(
+    os.getenv(
+        "ENERGY_DB",
+        Path(os.getenv("LOCALAPPDATA", Path.home())) / "Energy360" / "demo.sqlite",
+    )
+)
+DB.parent.mkdir(parents=True, exist_ok=True)
+MODEL = "detector_v2+scenario_v4.1"
+BASE = "/api/analyses/{id}"
+roles = ["engineer", "operator", "analyst", "executive"]
+
+
+@contextmanager
+def db():
+    with closing(sqlite3.connect(DB, timeout=15)) as con, con:
+        yield con
+
+
+def now():
+    return datetime.now(timezone(timedelta(hours=4))).isoformat()
+
+
+def fail(status, code, message="", rows=None):
+    raise HTTPException(
+        status, dict(code=code, message=message or code, rows=rows or [])
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse(
+        {
+            "detail": dict(
+                code="invalid_request", message=str(exc.errors()[0]["msg"]), rows=[]
+            )
+        },
+        422,
+    )
+
+
+class Params(BaseModel):
+    model_config = ConfigDict(
+        allow_inf_nan=False, extra="forbid", str_strip_whitespace=True
+    )
+
+
+Rate = Annotated[float, Field(ge=0, le=1)]
+Money = Annotated[float, Field(ge=0, le=1e10)]
+
+
+class Building(Params):
+    name: str = Field(min_length=1, max_length=120)
+    floors: int = Field(default=12, gt=0)
+    rooms_per_floor: int = Field(default=55, gt=0)
+    area: float = Field(default=18600, gt=0)
+    common_ratio: float = Field(default=0.2, ge=0, lt=1)
+    tariff: Money = 0.125
+    protected_rooms: int = Field(default=12, ge=0)
+
+
+class Decision(Params):
+    status: Literal["approved", "rejected", "needs_check"]
+    reason: str = Field(min_length=1, max_length=500)
+    note: str = Field(default="", max_length=2000)
+    version: int = Field(ge=0)
+
+
+class Options(Params):
+    delay_hours: int = Field(default=3, ge=0, le=8784)
+    capture_rate: Rate = 0.5
+    chronic_share: Rate = 0.5
+    rebound: Rate = 0.1
+    tariff: Money | None = None
+    commercial_mode: Literal["portfolio", "esco"] = "portfolio"
+    building_count: int = Field(default=20, ge=1, le=100000)
+    annual_license_azn: Money = 15000
+    integration_cost_per_building_azn: Money = 500
+    esco_share: Rate = 0.25
+
+
+with db() as con:
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS buildings(id TEXT PRIMARY KEY, config TEXT);
+    CREATE TABLE IF NOT EXISTS analyses(id TEXT PRIMARY KEY,bid TEXT,meta TEXT,result TEXT);
+    CREATE TABLE IF NOT EXISTS decisions(aid TEXT,ep INTEGER,v INTEGER,body TEXT,PRIMARY KEY(aid,ep,v));
+    """)
+    con.execute(
+        "INSERT OR IGNORE INTO buildings VALUES (?,?)",
+        ("b_a", Building(name="A binası").model_dump_json()),
+    )
+
+
+def profile(
+    x_user_id: str = Header("u_engineer"), x_user_role: str | None = Header(None)
+):
+    with db() as c:
+        ids = [r[0] for r in c.execute("select id from buildings order by rowid")]
+    profiles = [
+        dict(user_id="u_" + r, role=r, building_ids=ids[:1] if r == "operator" else ids)
+        for r in roles
+    ]
+    for u in profiles:
+        if u["user_id"] == x_user_id and x_user_role in (None, u["role"]):
+            return dict(**u, demo_profiles=profiles)
+    fail(403, "forbidden")
+
+
+User = Annotated[dict, Depends(profile)]
+
+
+def permit(u, bid):
+    if bid not in u["building_ids"]:
+        fail(403, "building_forbidden")
+
+
+@app.get("/api/me")
+def me(u: User):
+    return u
+
+
+@app.get("/api/buildings")
+def buildings(u: User):
+    with db() as c:
+        return dict(
+            items=[
+                dict(building_id=i, **json.loads(b))
+                for i, b in c.execute("select * from buildings")
+                if i in u["building_ids"]
+            ]
+        )
+
+
+@app.post("/api/buildings")
+def create(b: Building, u: User):
+    if u["role"] not in ("engineer", "analyst"):
+        fail(403, "forbidden")
+    if b.protected_rooms > b.floors * b.rooms_per_floor:
+        fail(422, "protected_rooms")
+    bid = uuid.uuid4().hex
+    with db() as c:
+        c.execute("insert into buildings values (?,?)", (bid, b.model_dump_json()))
+    return dict(building_id=bid, **b.model_dump())
+
+
+@app.get("/api/analyses")
+def listing(building_id: str, u: User):
+    permit(u, building_id)
+    with db() as c:
+        return dict(
+            items=[
+                json.loads(r[0])
+                for r in c.execute(
+                    "select meta from analyses where bid=? order by rowid desc",
+                    (building_id,),
+                )
+            ]
+        )
+
+
+def save(f, path):
+    if f is None:
+        return None
+    data = f.file.read(16000001)
+    if len(data) > 16000000:
+        fail(413, "file_size")
+    path.write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
+
+
+@app.post("/api/analyses/upload")
+def upload(
+    u: User,
+    hourly: UploadFile,
+    building_id: str = Form(...),
+    equipment: UploadFile | None = None,
+):
+    permit(u, building_id)
+    if u["role"] not in ("engineer", "analyst"):
+        fail(403, "forbidden")
+    b = next(i for i in buildings(u)["items"] if i["building_id"] == building_id)
+    with tempfile.TemporaryDirectory() as tmp:
+        h, e = Path(tmp) / "h.xlsx", Path(tmp) / "e.xlsx"
+        meta = dict(
+            building_id=building_id,
+            sha256=save(hourly, h),
+            equipment_sha256=save(equipment, e),
+            model_version=MODEL,
+        )
+        key = hashlib.sha256(json.dumps([meta, b], sort_keys=True).encode()).hexdigest()
+        with db() as c:
+            existing = c.execute(
+                "select meta from analyses where id=?", (key,)
+            ).fetchone()
+        if existing:
+            return dict(**json.loads(existing[0]), reused=True)
+        try:
+            res = analyze(
+                h,
+                e if equipment else None,
+                Building(**{k: b[k] for k in Building.model_fields}),
+            )
+        except Invalid as exc:
+            fail(422, "invalid_workbook", str(exc), exc.rows)
+        except (
+            ValueError,
+            KeyError,
+            IndexError,
+            TypeError,
+            zipfile.BadZipFile,
+            AssertionError,
+            ArithmeticError,
+            SyntaxError,
+        ):
+            fail(
+                422,
+                "invalid_workbook",
+                "Excel formatını, qrupları və enerji balansını yoxlayın",
+            )
+    meta.update(
+        analysis_id=key,
+        created_at=now(),
+        **{k: res[k] for k in ("episode_count", "total_kwh", "excess_kwh")},
+    )
+    res["building"] = b
+    with db() as c:
+        inserted = c.execute(
+            "insert or ignore into analyses values (?,?,?,?)",
+            (
+                key,
+                building_id,
+                json.dumps(meta),
+                json.dumps(res, default=str, allow_nan=False, ensure_ascii=False),
+            ),
+        ).rowcount
+        return dict(
+            **json.loads(
+                c.execute("select meta from analyses where id=?", (key,)).fetchone()[0]
+            ),
+            reused=not inserted,
+        )
+
+
+def load(id: str, u: User):
+    with db() as c:
+        r = c.execute(
+            "select bid,meta,result from analyses where id=?", (id,)
+        ).fetchone()
+        if not r:
+            fail(404, "analysis_missing")
+        permit(u, r[0])
+        a = {**json.loads(r[1]), **json.loads(r[2])}
+        for item in a["episodes"]:
+            item.update(decision=None, decision_history=[])
+        for ep, body in c.execute(
+            "select ep,body from decisions where aid=? order by v", (id,)
+        ):
+            item = a["episodes"][ep - 1]
+            item["decision"] = json.loads(body)
+            item["decision_history"].append(item["decision"])
+        return a
+
+
+Analysis = Annotated[dict, Depends(load)]
+
+
+@app.get(BASE + "/summary")
+def summary(a: Analysis):
+    return {k: v for k, v in a.items() if k not in ("cache", "episodes")}
+
+
+@app.get(BASE + "/episodes")
+def episodes(a: Analysis):
+    return dict(
+        items=[
+            {
+                k: v
+                for k, v in e.items()
+                if k
+                not in (
+                    "decision_history",
+                    "reference_hour",
+                    "peer_hours",
+                    "peer_count",
+                    "comparison_method",
+                )
+            }
+            for e in a["episodes"]
+        ]
+    )
+
+
+def episode(a: Analysis, ep_id: int):
+    if not 1 <= ep_id <= len(a["episodes"]):
+        fail(404, "episode_missing")
+    return a["episodes"][ep_id - 1]
+
+
+@app.get(BASE + "/episodes/{ep_id}")
+def detail(e: Annotated[dict, Depends(episode)]):
+    start = time.monotonic()
+    steps = {
+        "schedule": "İş qrafikini yoxlayın.",
+        "meter": "Alt sayğac göstəricilərini tutuşdurun.",
+    }
+    code, source = "schedule", "template"
+    try:
+        with httpx.Client(
+            timeout=httpx.Timeout(4, connect=0.2), trust_env=False
+        ) as client:
+            result = client.post(
+                "http://127.0.0.1:11434/api/generate",
+                json=dict(
+                    model=assistant.MODEL,
+                    stream=False,
+                    think=False,
+                    prompt="Choose schedule or meter for the next check. " + e["cause"],
+                    format={"type": "string", "enum": list(steps)},
+                ),
+            )
+            choice = json.loads(result.json()["response"])
+            if choice in steps:
+                code, source = choice, "local_llm"
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        pass
+    text = f"{e['start_date']} – {e['end_date']} · {e['excess_kwh']:.2f} kWh. Ehtimal: {e['cause']}. {e['evidence']} {steps[code]}"
+    return dict(
+        **e,
+        explanation=dict(
+            source=source,
+            cause_code="estimated_excess",
+            step_codes=[code],
+            text_az=text,
+            latency_ms=int((time.monotonic() - start) * 1000),
+        ),
+    )
+
+
+@app.post(BASE + "/episodes/{ep_id}/decision")
+def decide(id: str, ep_id: int, p: Decision, u: User, a: Analysis):
+    episode(a, ep_id)
+    if not (
+        u["role"] == "engineer"
+        or (u["role"] == "operator" and p.status == "needs_check")
+    ):
+        fail(403, "forbidden")
+    with db() as c:
+        c.execute("begin immediate")
+        version = c.execute(
+            "select coalesce(max(v),0) from decisions where aid=? and ep=?", (id, ep_id)
+        ).fetchone()[0]
+        if version != p.version:
+            fail(409, "stale_version")
+        body = dict(
+            p.model_dump(),
+            user_id=u["user_id"],
+            timestamp=now(),
+            version=version + 1,
+            sha256=a["sha256"],
+            model_version=MODEL,
+        )
+        c.execute(
+            "insert into decisions values (?,?,?,?)",
+            (id, ep_id, version + 1, json.dumps(body)),
+        )
+        return body
+
+
+@app.post(BASE + "/simulate")
+def run(p: Options, a: Analysis):
+    if not a["cache"]:
+        fail(422, "equipment_required")
+    return simulate(a["cache"], p, a["building"]["tariff"])
+
+
+class ChatContext(Params):
+    intent: Literal["excess", "consumption", "largest", "action", "savings", "unknown"]
+    topic: Literal["cooling", "heating", "ventilation", "lighting", "offday", "all"]
+    month: int | None = Field(None, ge=1, le=12)
+
+
+class Question(Params):
+    question: str = Field(min_length=2, max_length=500)
+    context: ChatContext | None = None
+
+
+@app.post(BASE + "/ask")
+def ask(p: Question, a: Analysis):
+    scenario = (
+        simulate(a["cache"], Options(building_count=1), a["building"]["tariff"])
+        if a["cache"]
+        else None
+    )
+    return assistant.answer(a, p.question, p.context, scenario)
+
+
+@app.get(BASE + "/export")
+def export(
+    a: Analysis, format: Literal["csv", "xlsx"] = "xlsx", include_rejected: bool = False
+):
+    rows = []
+    for e in a["episodes"]:
+        if include_rejected or (e["decision"] or {}).get("status") != "rejected":
+            rows.append(
+                d.er.TableRow(
+                    len(rows) + 1,
+                    date.fromisoformat(e["start_date"]),
+                    date.fromisoformat(e["end_date"]),
+                    e["part_of_day"],
+                    e["excess_kwh"],
+                    e["cause"],
+                    e["evidence"],
+                )
+            )
+    try:
+        if d.er.validate_table_rows(rows):
+            fail(422, "invalid_rows", rows=d.er.validate_table_rows(rows))
+        from exporter import export_rows
+
+        data = export_rows(rows, format)
+    except ValueError as exc:
+        fail(422, "invalid_export", str(exc))
+    mime = (
+        "text/csv"
+        if format == "csv"
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    return Response(
+        data,
+        media_type=mime,
+        headers={"Content-Disposition": "attachment; filename=Energy360." + format},
+    )
+
+
+dist = ROOT / "frontend/dist"
+
+
+class Panel(StaticFiles):
+    async def __call__(self, scope, receive, send):
+        if not (dist / "index.html").is_file():
+            response = JSONResponse(
+                {"service": "Energy360", "api": "/openapi.json", "frontend": "pending"}
+                if scope["path"] == "/"
+                else {"detail": "Not Found"},
+                status_code=200 if scope["path"] == "/" else 404,
+            )
+            return await response(scope, receive, send)
+        return await super().__call__(scope, receive, send)
+
+
+app.mount("/", Panel(directory=dist, html=True, check_dir=False))

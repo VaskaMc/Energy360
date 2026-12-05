@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Energy360 binanın elektrik sərfiyyatını təhlil edir, artıq yükü göstərir və qənaət ssenarilərini müqayisə edir.">
+  <title>Energy360 — İnzibati Binalarda Enerji Anomaliyası və Qənaət Paneli</title>
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHklEQVR42mM44S34H4YFFPRIxgyjBowaMGrAcDEAABVtgjDGCq3yAAAAAElFTkSuQmCC">
+  <link rel="stylesheet" href="./driver.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#overview">Göstəricilərə keç</a><header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-mark" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="15" stroke="currentColor" stroke-width="3" stroke-dasharray="78 17" transform="rotate(-34 18 18)"/><path d="M2 19h9l4-8 5 14 4-8h10" stroke="currentColor" stroke-linejoin="round" stroke-width="2.6"/></svg></div>
+      <div>
+        <div class="brand-title-row">
+          <h1 class="brand-title">Energy360</h1>
+          <span id="connectionBadge" class="status-pill status-pill--neutral">Yoxlanılır…</span>
+        </div>
+        <p id="modelMetaText" class="brand-subtitle">Saatlıq telemetriya diaqnostikası, mühəndis təsdiqi və portfel iqtisadiyyatı</p>
+      </div>
+    </div>
+
+    <nav class="sections" aria-label="Panel bölmələri">
+      <a href="#overview">İcmal</a><a href="#findings">Tapıntılar</a><a href="#simulation">Simulyator</a><a href="#askCard" id="askLink" hidden>Köməkçi</a>
+      <button type="button" id="tourStart">Panel turu</button>
+    </nav>
+    <div class="topbar-controls">
+      <div class="control-field">
+        <label for="userSelect">İstifadəçi və rol</label>
+        <select id="userSelect" aria-label="İstifadəçi və rol seçimi"></select>
+      </div>
+
+      <div class="control-field">
+        <label for="buildingSelect">Bina</label>
+        <div class="inline-group">
+          <select id="buildingSelect" aria-label="Bina seçimi"></select>
+          <button id="openBuildingModalBtn" type="button" class="btn btn-secondary btn-compact" title="Yeni bina konfiqurasiyası əlavə et">Yeni bina</button>
+        </div>
+      </div>
+
+      <div class="control-field" id="analysisFieldWrap">
+        <label for="analysisSelect">Analiz</label>
+        <select id="analysisSelect" aria-label="Analiz seçimi"></select>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="openUploadModalBtn" type="button" class="btn btn-secondary">Excel yüklə</button>
+        <div class="export-group" role="group" aria-label="Rəsmi cədvəl ixracı">
+          <label class="checkbox-inline" title="Rədd edilmiş sətirləri də ixraca daxil et">
+            <input id="includeRejectedToggle" type="checkbox">
+            <span>Rədd edilənlərlə</span>
+          </label>
+          <button id="exportXlsxBtn" type="button" class="btn btn-primary">Excel (.xlsx)</button>
+          <button id="exportCsvBtn" type="button" class="btn btn-secondary">CSV</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="globalBanner" class="banner hidden" role="status" aria-live="polite">
+    <div class="banner-body">
+      <strong id="bannerTitle">Bildiriş</strong>
+      <span id="bannerMessage"></span>
+    </div>
+    <button id="bannerCloseBtn" type="button" class="btn-icon" aria-label="Bildirişi bağla">×</button>
+  </div>
+
+  <main class="workspace">
+    <section id="emptyBuildingState" class="card empty-state hidden">
+      <div>
+        <h2>Bu bina üçün hələ saatlıq analiz yüklənməyib</h2>
+        <p>8 760 saatlıq sayğac cədvəlini və (ixtiyari olaraq) 6 qruplu avadanlıq alt-sayğac faylını yükləyərək anomaliya aşkarlanmasını və V4 qənaət simulyatorunu işə salın.</p>
+      </div>
+      <button id="emptyStateUploadBtn" type="button" class="btn btn-primary">Excel fayllarını yüklə</button>
+    </section>
+
+    <div id="analysisContent">
+      <section class="kpi-strip" id="overview" tabindex="-1" aria-label="Əsas enerji göstəriciləri">
+        <article class="kpi-card">
+          <span class="kpi-label">İllik ümumi sərfiyyat</span>
+          <strong id="kpiTotalKwh" class="kpi-value">—</strong>
+          <span id="kpiBuildingMeta" class="kpi-sub">8 760 saatlıq sayğac balansı</span>
+        </article>
+
+        <article class="kpi-card kpi-card--excess">
+          <span class="kpi-label">Təxmini artıq sərfiyyat</span>
+          <strong id="kpiExcessKwh" class="kpi-value">—</strong>
+          <span id="kpiExcessShare" class="kpi-sub">Kontrafaktual baza modelinə nəzərən</span>
+        </article>
+
+        <article class="kpi-card">
+          <span class="kpi-label">Tapıntılar</span>
+          <strong id="kpiEpisodeCount" class="kpi-value">—</strong>
+          <span id="kpiDecisionSummary" class="kpi-sub">Rəsmi limit: maksimum 25 sətir</span>
+        </article>
+
+        <article class="kpi-card kpi-card--verified">
+          <span class="kpi-label">İllik qənaət potensialı</span>
+          <strong id="kpiSimPerBuilding" class="kpi-value">—</strong>
+          <span id="kpiSimSubtitle" class="kpi-sub">Aktiv kommersiya ssenarisi üzrə</span>
+        </article>
+      </section>
+
+      <div class="overview-grid">
+      <section class="card telemetry-section" aria-label="Saatlıq yüklənmə və baza müqayisəsi">
+        <div class="telemetry-header">
+          <div>
+            <h2 class="section-title">Elektrik sərfiyyatı</h2>
+            <p id="chartSubtitle" class="section-desc">8 760 saat üzrə faktiki sayğac (kVt·saat), sızmasız OOF baza proqnozu və müsbət artıq sərfiyyat sahəsi</p>
+          </div>
+          <div class="telemetry-toolbar">
+            <div class="legend-inline">
+              <span class="legend-item"><i class="swatch swatch--actual"></i>Faktiki yük</span>
+              <span class="legend-item"><i class="swatch swatch--baseline"></i>Normal baza</span>
+              <span class="legend-item"><i class="swatch swatch--excess"></i>Artıq sərfiyyat</span>
+            </div>
+            <button id="focusEpisodeBtn" type="button" class="btn btn-secondary btn-compact">Hadisəyə yaxınlaş</button>
+          </div>
+        </div>
+
+        <div id="monthTabs" class="month-tabs" role="group" aria-label="Ay üzrə süzgəc"></div>
+
+        <div class="chart-stage">
+          <canvas id="telemetryCanvas" height="290" aria-label="Saatlıq enerji telemetriya qrafiki"></canvas>
+          <div id="chartTooltip" class="chart-tooltip hidden" role="tooltip"></div>
+        </div>
+      </section>
+
+      <section class="card equipment-bar-section" aria-label="İllik avadanlıq bölgüsü">
+        <div class="section-head-compact">
+          <div>
+            <h2 class="section-title-sm">İllik sərfiyyatın bölgüsü</h2>
+            <p id="equipmentHashNote" class="muted-note">6 əsas mühəndis qrupu üzrə faktiki illik enerji payı</p>
+          </div>
+          <span id="equipmentTotalBadge" class="mono-tag">—</span>
+        </div>
+        <div id="equipmentStack" class="equipment-stack" role="img" aria-label="Avadanlıq qruplarının payı"></div>
+        <div id="equipmentLegend" class="equipment-legend"></div>
+      </section>
+
+      </div>
+      <section class="ask-card" id="askCard" hidden>
+        <h2 class="section-title-sm">Enerji köməkçisi</h2>
+        <p class="muted-note">Seçilmiş binanın məlumatları ilə lokal işləyir. Rədd edilmiş tapıntılar cavaba daxil edilmir.</p>
+        <div id="askExamples">
+          <button type="button">İyulda çillerlə bağlı nə qədər israf olub?</button>
+          <button type="button">Ən böyük tapıntı hansıdır?</button>
+          <button type="button">İllik qənaət nə qədərdir?</button>
+        </div>
+        <div id="askLog" role="log" aria-live="polite"></div>
+        <form id="askForm">
+          <input id="askInput" aria-label="Enerji haqqında sual" required minlength="2" maxlength="500" placeholder="Məsələn, avqustda ümumi sərfiyyat nə qədər olub?">
+          <button class="btn btn-primary" id="askSend">Soruş</button>
+          <button class="btn btn-secondary" id="askClear" type="button">Təmizlə</button>
+        </form>
+      </section>
+      <details id="modelEvidence" class="model-evidence" hidden>
+        <summary>V2 niyə seçildi? <span>Model sınaqları və mühəndisin 7,91% qiymətləndirməsi</span></summary>
+        <div class="evidence-columns">
+          <section>
+            <h3>Avqust–sentyabr 2025 · A binası</h3>
+            <p>Sayğac məlumatlarına 120 süni hadisə əlavə etdik. Bonus sütunu enerji xətası ±30% daxilində olan düzgün tapıntıları göstərir.</p>
+            <table aria-label="A binası üzrə daxili sınaq">
+              <thead><tr><th>Model</th><th>Tapıntı</th><th>Bonus</th><th>Əlavə saat</th></tr></thead>
+              <tbody><tr><th>V2 · aktiv</th><td>87 / 120</td><td>73</td><td>7</td></tr>
+              <tr><th>V3</th><td>88 / 120</td><td>74</td><td>11</td></tr>
+              <tr><th>V4</th><td>87 / 120</td><td>73</td><td>8</td></tr></tbody>
+            </table>
+            <p>Əlavə saatlar süni hadisədən kənarda yeni işarələnən saatlardır. V2-də bu say ən aşağıdır. 87 uyğunluğun 11-i yük əlavə edilməzdən əvvəl də var idi.</p>
+          </section>
+          <section>
+            <h3>Qənaətin iki ayrı hesabı</h3>
+            <p><b>35 468 kWh · orta ssenari.</b> Saatlıq model 3 saat gecikməni, 50% müdaxiləni və texniki məhdudiyyətləri nəzərə alır.</p>
+            <p><b>94 879 kWh · 7,91% yuxarı hədd.</b> Mühəndis qeyri-iş günlərində artıq yükün 70%-ni, axşam qalıq yükünün 65%-ni, illik soyutmanın 10%-ni və ventilyasiyanın 8%-ni götürür. Cəmdən 10% ehtiyat çıxılır.</p>
+            <p>Bu iki hesabı toplamaq olmaz. Faktiki qənaəti tədbirdən sonra sayğacla yoxlayırıq.</p>
+          </section>
+        </div>
+      </details>
+      <section class="workbench-grid" id="findings" aria-label="Tapıntılar cədvəli və mühəndis sübut paneli">
+        <div class="card findings-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Tapıntılar</h2>
+              <p class="section-desc">Sətirə kliklədikdə sağ paneldə oxşar normal saatlar və mühəndis təsdiq tarixçəsi açılır</p>
+            </div>
+            <div id="statusFilterGroup" class="filter-pills" role="group" aria-label="Status süzgəci">
+              <button type="button" class="pill active" data-filter="all">Hamısı</button>
+              <button type="button" class="pill" data-filter="pending">Gözləyir</button>
+              <button type="button" class="pill" data-filter="approved">Təsdiqləndi</button>
+              <button type="button" class="pill" data-filter="needs_check">Yoxlama</button>
+              <button type="button" class="pill" data-filter="rejected">Rədd edildi</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table" id="episodesTable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Tarix aralığı</th>
+                  <th>Günün hissəsi</th>
+                  <th class="num">Artıq enerji (kVt·saat)</th>
+                  <th>Ehtimal olunan səbəb</th>
+                  <th>Qərar</th>
+                </tr>
+              </thead>
+              <tbody id="episodesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="card inspector-panel" id="episodeInspector" aria-live="polite">
+          <div class="inspector-header">
+            <div>
+              <span id="inspRowBadge" class="mono-tag">Sətir #1</span>
+              <h2 id="inspTitle" class="section-title">Epizod təfərrüatı</h2>
+            </div>
+            <div class="inspector-kwh-box">
+              <span class="kpi-label">Artıq sərfiyyat</span>
+              <strong id="inspExcessKwh" class="inspector-kwh">—</strong>
+            </div>
+          </div>
+
+          <div class="inspector-meta-grid">
+            <div>
+              <span class="meta-label">Günün hissəsi</span>
+              <strong id="inspPartOfDay">—</strong>
+            </div>
+            <div>
+              <span class="meta-label">Müqayisə üsulu</span>
+              <strong id="inspCompMethod">—</strong>
+            </div>
+          </div>
+
+          <div id="inspChronicNote" class="callout callout--info hidden"></div>
+          <div id="inspLowPeerWarning" class="callout callout--warn hidden"></div>
+
+          <div class="explanation-card">
+            <div class="explanation-head">
+              <strong>Avtomatik diaqnostik izah</strong>
+              <div class="explanation-badges">
+                <span id="explSourceBadge" class="status-pill status-pill--neutral">Şablon</span>
+                <span id="explLatencyBadge" class="mono-tag">1 ms</span>
+              </div>
+            </div>
+            <p id="explText" class="explanation-text">—</p>
+            <div id="explStepChips" class="chip-row"></div>
+            <ul id="explStepList" class="step-list hidden"></ul>
+          </div>
+
+          <div class="peer-section">
+            <div class="section-head-compact">
+              <div>
+                <h3 class="subsection-title">İstinad pik saatı və oxşar normal saatlar</h3>
+                <p id="peerSummaryLine" class="muted-note">Eyni rejim və yaxın hava/doluluq şəraitində faktiki paylanma</p>
+              </div>
+              <span id="peerCountBadge" class="mono-tag">n = 0</span>
+            </div>
+
+            <div id="refHourBox" class="ref-hour-box"></div>
+            <canvas id="peerStripCanvas" height="68" aria-label="İstinad saatının normal saatlarla müqayisə şkalası"></canvas>
+
+            <details class="peer-details">
+              <summary>Oxşar normal saatların siyahısı (<span id="peerTableCount">0</span> saat)</summary>
+              <div class="peer-table-wrap">
+                <table class="data-table data-table--compact">
+                  <thead>
+                    <tr>
+                      <th>Tarix və saat</th>
+                      <th class="num">Fakt</th>
+                      <th class="num">Baza</th>
+                      <th class="num">Temp</th>
+                      <th class="num">Doluluq</th>
+                    </tr>
+                  </thead>
+                  <tbody id="peerTableBody"></tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+
+          <div class="decision-section">
+            <div class="section-head-compact">
+              <h3 class="subsection-title">Mühəndis qərarı və audit tarixçəsi</h3>
+              <span id="decisionVersionBadge" class="mono-tag">Versiya v0</span>
+            </div>
+
+            <p id="rolePermissionHint" class="muted-note"></p>
+
+            <form id="decisionForm" class="decision-form">
+              <div class="form-row">
+                <label for="decisionStatusSelect">Qərar statusu</label>
+                <select id="decisionStatusSelect" required>
+                  <option value="approved">Təsdiqləndi (real israf)</option>
+                  <option value="needs_check">Yerində yoxlama tələb olunur</option>
+                  <option value="rejected">Rədd edildi (istisna / planlı rejim)</option>
+                </select>
+              </div>
+
+              <div class="form-row">
+                <label for="decisionReasonInput">Əsaslandırma səbəbi</label>
+                <input id="decisionReasonInput" type="text" maxlength="500" placeholder="Məs.: BMS cədvəlində gecə söndürmə aktiv olmayıb" required>
+                <div class="preset-chips" id="reasonPresets">
+                  <button type="button" class="chip-btn" data-reason="BMS iş cədvəli və termostat həddi pozuntusu təsdiqləndi">BMS cədvəl pozuntusu</button>
+                  <button type="button" class="chip-btn" data-reason="Alt-sayğac və AHU klapanları yerində yoxlanmalıdır">Yerində sayğac yoxlaması</button>
+                  <button type="button" class="chip-btn" data-reason="Həmin gün rəsmi tədbir və növbədənkənar iş rejimi olub">Rəsmi tədbir / istisna</button>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label for="decisionNoteInput">Əlavə mühəndis qeydi (ixtiyari)</label>
+                <textarea id="decisionNoteInput" rows="2" maxlength="2000" placeholder="Tapşırıq nömrəsi, mərtəbə və ya avadanlıq qeydi…"></textarea>
+              </div>
+
+              <button id="decisionSubmitBtn" type="button" class="btn btn-primary">Qərarı qeydə al</button>
+            </form>
+
+            <div id="decisionHistoryList" class="history-list"></div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="card simulator-section" id="simulation" aria-label="Texniki və kommersiya qənaət simulyatoru">
+        <div class="simulator-header">
+          <div>
+            <h2 class="section-title">Qənaət simulyatoru</h2>
+            <p class="section-desc">Müdaxilə gecikməsi, xroniki baza azalması və kommersiya müqavilə modelinə (Dövlət portfeli və ya ESCO) görə xalis maliyyə nəticələri</p>
+          </div>
+
+          <div class="mode-switch" role="group" aria-label="Kommersiya modeli seçimi">
+            <button type="button" id="modePortfolioBtn" class="mode-btn active" data-mode="portfolio">Dövlət portfeli (sabit lisenziya)</button>
+            <button type="button" id="modeEscoBtn" class="mode-btn" data-mode="esco">ESCO modeli (qənaətdən % pay)</button>
+          </div>
+        </div>
+
+        <div id="simEquipmentWarning" class="callout callout--warn hidden">
+          Bu analizdə 6 qruplu avadanlıq alt-sayğac faylı yüklənmədiyi üçün fiziki qənaət simulyasiyası deaktivdir. Yuxarıdakı «Excel yüklə» düyməsi ilə həm saatlıq, həm də avadanlıq faylını yükləyin.
+        </div>
+
+        <div id="simBodyWrap">
+          <div class="preset-bar">
+            <span class="preset-bar-label">Hazır ssenarilər:</span>
+            <button type="button" class="btn btn-secondary btn-compact sim-preset" data-preset="conservative">Konservativ (29,7 min kVt·s)</button>
+            <button type="button" class="btn btn-secondary btn-compact sim-preset active" data-preset="medium">Orta baza (35,5 min kVt·s)</button>
+            <button type="button" class="btn btn-secondary btn-compact sim-preset" data-preset="optimistic">Optimist (48,2 min kVt·s)</button>
+            <button type="button" class="btn btn-secondary btn-compact sim-preset" data-preset="esco_pilot">ESCO Pilot (1 bina · 0 AZN sabit)</button>
+            <button type="button" class="btn btn-secondary btn-compact sim-preset" data-preset="esco_scale">ESCO Miqyas (100 bina)</button>
+          </div>
+
+          <div class="simulator-grid">
+            <div class="sim-controls-pane">
+              <h3 class="subsection-title">Texniki müdaxilə parametrləri</h3>
+
+              <div class="slider-field">
+                <div class="slider-label-row">
+                  <label for="simDelayInput">Reaksiya və müdaxilə gecikməsi</label>
+                  <output id="simDelayOut" class="mono-val">3 saat</output>
+                </div>
+                <input id="simDelayInput" type="range" min="0" max="24" step="1" value="3">
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label-row">
+                  <label for="simCaptureInput">Epizodik HVAC anomaliyalarının tutulma payı</label>
+                  <output id="simCaptureOut" class="mono-val">50%</output>
+                </div>
+                <input id="simCaptureInput" type="range" min="0" max="100" step="5" value="50">
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label-row">
+                  <label for="simChronicInput">Qeyri-iş günü xroniki fərqin azaldılması</label>
+                  <output id="simChronicOut" class="mono-val">50%</output>
+                </div>
+                <input id="simChronicInput" type="range" min="0" max="100" step="5" value="50">
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-label-row">
+                  <label for="simReboundInput">Geri-qayıtma (rebound) ehtiyat payı</label>
+                  <output id="simReboundOut" class="mono-val">10%</output>
+                </div>
+                <input id="simReboundInput" type="range" min="0" max="30" step="5" value="10">
+              </div>
+
+              <h3 class="subsection-title subsection-title--spaced">Portfel və müqavilə şərtləri</h3>
+
+              <div class="sim-num-grid">
+                <div class="form-row">
+                  <label for="simBuildingCount">Bina sayı (portfel)</label>
+                  <input id="simBuildingCount" type="number" min="1" max="1000" step="1" value="20">
+                </div>
+
+                <div class="form-row">
+                  <label for="simTariffInput">Elektrik tarifi (AZN / kVt·s)</label>
+                  <input id="simTariffInput" type="number" min="0.01" max="2" step="0.005" value="0.125">
+                </div>
+
+                <div class="form-row" id="simLicenseWrap">
+                  <label for="simLicenseInput">İllik mərkəzi lisenziya (AZN)</label>
+                  <input id="simLicenseInput" type="number" min="0" max="500000" step="500" value="15000">
+                </div>
+
+                <div class="form-row hidden" id="simEscoShareWrap">
+                  <label for="simEscoShareInput">ESCO qənaət payı (%)</label>
+                  <input id="simEscoShareInput" type="number" min="0" max="90" step="1" value="25">
+                </div>
+
+                <div class="form-row">
+                  <label for="simIntegrationInput">Birdəfəlik inteqrasiya (AZN / bina)</label>
+                  <input id="simIntegrationInput" type="number" min="0" max="20000" step="100" value="1000">
+                </div>
+              </div>
+            </div>
+
+            <div class="sim-results-pane">
+              <div class="sim-cards-grid">
+                <article class="sim-metric-card">
+                  <span class="kpi-label">1 bina üzrə illik qənaət</span>
+                  <strong id="simOutKwhBuilding" class="sim-metric-val">—</strong>
+                  <span id="simOutAznBuilding" class="kpi-sub">—</span>
+                </article>
+
+                <article class="sim-metric-card">
+                  <span class="kpi-label">Portfel üzrə ümumi qənaət</span>
+                  <strong id="simOutGrossAzn" class="sim-metric-val">—</strong>
+                  <span id="simOutTotalKwhPortfolio" class="kpi-sub">—</span>
+                </article>
+
+                <article class="sim-metric-card sim-metric-card--highlight">
+                  <span class="kpi-label">Sifarişçinin 1-ci il xalis faydası</span>
+                  <strong id="simOutFirstYearNet" class="sim-metric-val">—</strong>
+                  <span id="simOutIntegrationNote" class="kpi-sub">—</span>
+                </article>
+
+                <article class="sim-metric-card sim-metric-card--verified">
+                  <span class="kpi-label">Sonrakı illərin illik xalis faydası</span>
+                  <strong id="simOutRecurringNet" class="sim-metric-val">—</strong>
+                  <span id="simOutPaybackNote" class="kpi-sub">—</span>
+                </article>
+              </div>
+
+              <div class="sim-revenue-box">
+                <div class="sim-revenue-row">
+                  <div>
+                    <span class="meta-label">Energy360 illik xidmət gəliri</span>
+                    <strong id="simOutServiceFee" class="sim-revenue-val">—</strong>
+                  </div>
+                  <div>
+                    <span class="meta-label">Birdəfəlik quraşdırma büdcəsi</span>
+                    <strong id="simOutIntegrationTotal" class="sim-revenue-val">—</strong>
+                  </div>
+                  <div>
+                    <span class="meta-label">100 min AZN portfel həddi</span>
+                    <strong id="simOutThresholdStatus" class="sim-revenue-val">—</strong>
+                  </div>
+                </div>
+
+                <div class="split-bar-wrap">
+                  <div class="split-bar-labels">
+                    <span id="splitClientLabel">Sifarişçidə qalan xalis pay</span>
+                    <span id="splitFeeLabel">Xidmət və inteqrasiya xərci</span>
+                  </div>
+                  <div class="split-bar">
+                    <div id="splitClientFill" class="split-fill split-fill--client" style="width: 75%"></div>
+                    <div id="splitFeeFill" class="split-fill split-fill--fee" style="width: 25%"></div>
+                  </div>
+                </div>
+
+                <p class="sim-disclaimer">
+                  Qeyd: Qənaət rəqəmləri V4 fiziki-statistik simulyasiya ssenariləridir (faktiki ölçülmüş qənaət deyil). Portfel hesablaması eyni xüsusiyyətli binalar fərziyyəsinə əsaslanır.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="buildingDialog" class="modal">
+    <form id="buildingForm" method="dialog" class="modal-box">
+      <div class="modal-header">
+        <h2>Yeni bina profili əlavə et</h2>
+        <button type="button" class="btn-icon modal-close" data-close="buildingDialog" aria-label="Bağla">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="newBldName">Binanın adı</label>
+          <input id="newBldName" type="text" required maxlength="120" placeholder="Məs.: C binası — Regional inzibati mərkəz">
+        </div>
+        <div class="sim-num-grid">
+          <div class="form-row">
+            <label for="newBldFloors">Mərtəbə sayı</label>
+            <input id="newBldFloors" type="number" min="1" max="100" value="12" required>
+          </div>
+          <div class="form-row">
+            <label for="newBldRooms">Mərtəbədə otaq sayı</label>
+            <input id="newBldRooms" type="number" min="1" max="500" value="55" required>
+          </div>
+          <div class="form-row">
+            <label for="newBldArea">Ümumi sahə (m²)</label>
+            <input id="newBldArea" type="number" min="100" max="500000" value="18600" required>
+          </div>
+          <div class="form-row">
+            <label for="newBldCommon">Ümumi sahə payı (0–0.9)</label>
+            <input id="newBldCommon" type="number" min="0" max="0.9" step="0.05" value="0.20" required>
+          </div>
+          <div class="form-row">
+            <label for="newBldTariff">Tarif (AZN / kVt·saat)</label>
+            <input id="newBldTariff" type="number" min="0.01" max="2" step="0.005" value="0.125" required>
+          </div>
+          <div class="form-row">
+            <label for="newBldProtected">Qorunan növbətçi otaqlar</label>
+            <input id="newBldProtected" type="number" min="0" max="500" value="12" required>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary modal-close" data-close="buildingDialog">Ləğv et</button>
+        <button id="createBuildingSubmitBtn" type="submit" class="btn btn-primary">Binanı yarat</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="uploadDialog" class="modal">
+    <form id="uploadForm" method="dialog" class="modal-box">
+      <div class="modal-header">
+        <h2>Saatlıq sayğac və alt-sayğac Excel yükləməsi</h2>
+        <button type="button" class="btn-icon modal-close" data-close="uploadDialog" aria-label="Bağla">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-note">Sistem SHA-256 heşini hesablayır: eyni fayl təkrar yükləndikdə yenidən hesablama aparmadan mövcud analizi qaytarır. Sətir və enerji balansı xətaları dərhal yoxlanılır.</p>
+        <div class="form-row">
+          <label for="uploadHourlyInput">Saatlıq sayğac faylı (.xlsx, 8 760 saat — məcburi)</label>
+          <input id="uploadHourlyInput" type="file" accept=".xlsx" required>
+        </div>
+        <div class="form-row">
+          <label for="uploadEquipmentInput">Avadanlıq alt-sayğac faylı (.xlsx, 6 qrup — simulyator üçün tövsiyə olunur)</label>
+          <input id="uploadEquipmentInput" type="file" accept=".xlsx">
+        </div>
+        <div id="uploadFeedbackBox" class="callout hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary modal-close" data-close="uploadDialog">Bağla</button>
+        <button id="uploadSubmitBtn" type="submit" class="btn btn-primary">Yoxla və analiz et</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./demo_snapshot.js"></script>
+  <script src="./app.js"></script>
+  <script src="./driver.js.iife.js"></script>
+  <script src="./tour.js"></script>
+</body>
+</html>

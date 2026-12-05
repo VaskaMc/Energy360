@@ -1,0 +1,14 @@
+__pycache__/
+.venv/
+.env*
+*.db*
+*.sqlite*
+*.xlsx
+*.csv
+*.json
+*.log
+*.docx
+*.pdf
+frontend/dist/
+demo-data/
+.ruff_cache/
