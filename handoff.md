@@ -35,7 +35,7 @@ Check that drove the baseline decision (dataset 1, same segmentation, only the b
 
 The V2-OOF periods match the hand analysis of the data (7 Apr–6 May ≈ 13.4 MWh, 25 Aug–26 Sep ≈ 18.2 MWh, 12–28 Nov ≈ 8.2 MWh).
 
-## Done (2026-12-06)
+## Done (2026-12-06, pushed to `main` in b572052)
 
 - [x] `e360/` package (from the Sentinel prototype): `ingest.py` tolerant reader, `detect.py` segmentation and
       cross-regime checks, `classify.py` cause classes, `run.py` glue (`regularize`, `regimes`, `findings`).
@@ -84,7 +84,7 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - [ ] Findings table "Ehtimal olunan səbəb" column is long now; show the short class name in the table, full text in the inspector.
 - [ ] Evidence strings use decimal points inside Azerbaijani text (`30.0 °C`); switch to commas.
 - [ ] Assistant (`backend/assistant.py`) topics map to V2 cause texts; check routing with the new cause classes.
-- [ ] Commit on a branch and open a PR for the team (nothing committed yet).
+
 
 ## How to run
 
