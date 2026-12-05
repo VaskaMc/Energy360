@@ -31,7 +31,7 @@ DB = Path(
     )
 )
 DB.parent.mkdir(parents=True, exist_ok=True)
-MODEL = "detector_v2+scenario_v4.1"
+MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof)") + "+scenario_v4.1"
 BASE = "/api/analyses/{id}"
 roles = ["engineer", "operator", "analyst", "executive"]
 
@@ -348,13 +348,16 @@ def detail(e: Annotated[dict, Depends(episode)]):
                 code, source = choice, "local_llm"
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         pass
-    text = f"{e['start_date']} – {e['end_date']} · {e['excess_kwh']:.2f} kWh. Ehtimal: {e['cause']}. {e['evidence']} {steps[code]}"
+    text = f"{e['start_date']} – {e['end_date']}, {e['excess_kwh']:.2f} kVt·saat. Ehtimal: {e['cause']}. {e['evidence']}."
+    # e360 findings carry a work order per cause class; the generic step stays as the last check
+    actions = [a.strip().rstrip(".") + "." for a in e.get("action", "").split(";") if a.strip()]
     return dict(
         **e,
         explanation=dict(
             source=source,
-            cause_code="estimated_excess",
+            cause_code=e.get("cause_class", "estimated_excess"),
             step_codes=[code],
+            steps_az=actions + [steps[code]],
             text_az=text,
             latency_ms=int((time.monotonic() - start) * 1000),
         ),

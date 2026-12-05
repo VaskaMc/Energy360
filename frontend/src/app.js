@@ -158,6 +158,19 @@
     return fmt.format(Number(val)) + " AZN";
   }
 
+  // A finding that spans the whole file (chronic non-working-day load) has no single window to zoom to.
+  function isWholeYear(ep) {
+    if (ep.kind === "nonwork_uplift") return true;
+    const s = state.series || [];
+    return s.length > 0 && ep.start_date === s[0].timestamp.slice(0, 10) && ep.end_date === s[s.length - 1].timestamp.slice(0, 10);
+  }
+
+  // Chart colours live in CSS (paper.css); canvas code reads them by role.
+  function cv(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  const FONT = '"IBM Plex Mono", "Cascadia Mono", Consolas, monospace';
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -485,6 +498,9 @@
         $("simTariffInput").value = summary.building.tariff;
       }
       renderAllAnalysisViews();
+      if (Array.isArray(summary.issues) && summary.issues.length) {
+        showBanner("warn", "Fayl düzəlişlərlə oxundu", summary.issues.join(". ") + ".");
+      }
     } catch (err) {
       handleApiError(err, "Analiz məlumatları yüklənmədi");
     }
@@ -548,6 +564,7 @@
   }
 
   function renderEquipmentBar() {
+    // Spec-sheet list: one row per group, a hairline meter scaled to the largest group.
     const eq = (state.summary && state.summary.equipment) || [];
     const stack = $("equipmentStack");
     const legend = $("equipmentLegend");
@@ -562,46 +579,25 @@
 
     const sum = eq.reduce((acc, item) => acc + Number(item.kwh || 0), 0);
     const sorted = eq.slice().sort((a, b) => Number(b.kwh) - Number(a.kwh));
+    const top = Number(sorted[0].kwh) || 1;
     $("equipmentTotalBadge").textContent = formatKwh(sum, 0);
-    const ring = document.createElement("div");
-    ring.className = "energy-ring";
-    ring.setAttribute("aria-hidden","true");
-    let arc=0;
-    const stops=sorted.map((item,i)=>{
-      const from=arc;
-      arc+=100*Number(item.kwh)/sum;
-      return EQ_COLORS[i% EQ_COLORS.length]+" "+from+"% "+arc+"%";
-    });
-    ring.style.background="conic-gradient("+stops.join(",")+")";
-    const center=document.createElement("span");
-    center.textContent=fmtNum.format(sum/1000)+" MWh";
-    ring.append(center);
-    stack.append(ring);
     const eqSha = (state.summary.equipment_sha256 || "").slice(0, 10);
-    $("equipmentHashNote").textContent = eqSha ? "SHA-256 · "+eqSha : "İllik göstəricilər";
+    $("equipmentHashNote").textContent = eqSha ? "Alt-sayğaclar, SHA-256 " + eqSha : "İllik göstəricilər";
 
-    sorted.forEach((item, idx) => {
+    sorted.forEach((item) => {
       const val = Number(item.kwh || 0);
       const pct = sum > 0 ? (val / sum) * 100 : 0;
-      const color = EQ_COLORS[idx % EQ_COLORS.length];
-
-      const seg = document.createElement("div");
-      seg.className = "eq-seg";
-      seg.style.width = pct.toFixed(2) + "%";
-      seg.style.backgroundColor = color;
-      seg.title = item.name + ": " + formatKwh(val, 1) + " (" + fmtNum.format(pct) + "%)";
-      stack.appendChild(seg);
-
-      const leg = document.createElement("div");
-      leg.className = "eq-legend-item";
-      leg.innerHTML =
-        '<span class="eq-legend-name"><i class="eq-dot" style="background:' + color + '"></i>' +
-        escapeHtml(item.name) +
-        "</span>" +
-        '<span class="eq-legend-val">' + fmtNum.format(pct) + "% · " + fmtInt.format(val) + " kVt·s</span>";
-      legend.appendChild(leg);
+      const row = document.createElement("div");
+      row.className = "eq-row";
+      row.innerHTML =
+        '<span class="eq-row-name">' + escapeHtml(item.name) + "</span>" +
+        '<span class="eq-row-pct">' + fmtNum.format(pct) + " %</span>" +
+        '<span class="eq-row-val">' + fmtInt.format(val) + "</span>" +
+        '<span class="eq-row-meter"><i style="width:' + ((100 * val) / top).toFixed(1) + '%"></i></span>';
+      legend.appendChild(row);
     });
   }
+
 
   function renderMonthTabs() {
     const wrap = $("monthTabs");
@@ -635,7 +631,7 @@
     if (all.length === 0) return [];
 
     const selEp = state.episodes.find((e) => e.ep_id === state.selectedEpId);
-    if (state.focusEpisode && selEp && selEp.start_date !== "2025-01-01" && selEp.end_date !== "2025-12-31") {
+    if (state.focusEpisode && selEp && !isWholeYear(selEp)) {
       const sdMs = Date.parse(selEp.start_date + "T00:00:00+04:00") - 48 * 3600000;
       const edMs = Date.parse(selEp.end_date + "T23:59:59+04:00") + 48 * 3600000;
       const sub = all.filter((pt) => {
@@ -667,8 +663,8 @@
     ctx.clearRect(0, 0, cssW, cssH);
 
     if (rawSlice.length === 0) {
-      ctx.fillStyle = "#64748B";
-      ctx.font = '13px "Segoe UI", sans-serif';
+      ctx.fillStyle = cv("--chart-text");
+      ctx.font = '13px ' + FONT;
       ctx.fillText("Saatlıq telemetriya seriyası mövcud deyil.", 24, cssH / 2);
       state.chartViewPoints = [];
       return;
@@ -718,10 +714,10 @@
     const yOf = (v) => padT + plotH - (v / maxY) * plotH;
 
     // Horizontal gridlines & Y labels
-    ctx.strokeStyle = "#E2E8F0";
+    ctx.strokeStyle = cv("--chart-grid");
     ctx.lineWidth = 1;
-    ctx.fillStyle = "#64748B";
-    ctx.font = '11px "Segoe UI", sans-serif';
+    ctx.fillStyle = cv("--chart-text");
+    ctx.font = '11px ' + FONT;
     ctx.textAlign = "right";
     const ySteps = 4;
     for (let s = 0; s <= ySteps; s++) {
@@ -736,7 +732,7 @@
 
     // Highlight selected episode window on chart
     const selEp = state.episodes.find((e) => e.ep_id === state.selectedEpId);
-    if (selEp && !(selEp.start_date === "2025-01-01" && selEp.end_date === "2025-12-31")) {
+    if (selEp && !isWholeYear(selEp)) {
       let firstIdx = -1, lastIdx = -1;
       for (let i = 0; i < points.length; i++) {
         const dStr = points[i].timestamp.slice(0, 10);
@@ -748,7 +744,7 @@
       if (firstIdx !== -1) {
         const x1 = xOf(firstIdx);
         const x2 = Math.max(x1 + 4, xOf(lastIdx));
-        ctx.fillStyle = "rgba(200, 75, 17, 0.09)";
+        ctx.fillStyle = cv("--chart-focus");
         ctx.fillRect(x1, padT, x2 - x1, plotH);
         ctx.strokeStyle = "rgba(200, 75, 17, 0.45)";
         ctx.setLineDash([4, 3]);
@@ -758,7 +754,7 @@
     }
 
     // Shaded positive excess segments (actual > baseline)
-    ctx.fillStyle = "rgba(200, 75, 17, 0.28)";
+    ctx.fillStyle = cv("--chart-excess-fill");
     for (let i = 0; i < points.length - 1; i++) {
       const p0 = points[i];
       const p1 = points[i + 1];
@@ -774,9 +770,10 @@
       }
     }
 
-    // Baseline line (Caspian blue)
-    ctx.strokeStyle = "#0E6BA8";
-    ctx.lineWidth = 1.4;
+    // Baseline (shadow building): dashed graphite
+    ctx.strokeStyle = cv("--chart-baseline");
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     for (let i = 0; i < points.length; i++) {
       const x = xOf(i), y = yOf(points[i].baseline);
@@ -785,8 +782,9 @@
     }
     ctx.stroke();
 
-    // Actual load line (Slate ink)
-    ctx.strokeStyle = "#10202E";
+    ctx.setLineDash([]);
+    // Actual load: measured blue
+    ctx.strokeStyle = cv("--chart-actual");
     ctx.lineWidth = bucketHours > 1 ? 1.2 : 1.5;
     ctx.beginPath();
     for (let i = 0; i < points.length; i++) {
@@ -797,7 +795,7 @@
     ctx.stroke();
 
     // X-axis date ticks
-    ctx.fillStyle = "#64748B";
+    ctx.fillStyle = cv("--chart-text");
     ctx.textAlign = "center";
     const tickCount = Math.min(8, points.length);
     for (let t = 0; t < tickCount; t++) {
@@ -812,19 +810,19 @@
       const hi = state.hoverIndex;
       const hp = points[hi];
       const hx = Math.round(xOf(hi)) + 0.5;
-      ctx.strokeStyle = "#485B6B";
+      ctx.strokeStyle = cv("--chart-text");
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(hx, padT);
       ctx.lineTo(hx, padT + plotH);
       ctx.stroke();
 
-      ctx.fillStyle = "#0E6BA8";
+      ctx.fillStyle = cv("--chart-baseline");
       ctx.beginPath();
       ctx.arc(hx, yOf(hp.baseline), 3.5, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = hp.actual > hp.baseline + 5 ? "#C84B11" : "#10202E";
+      ctx.fillStyle = hp.actual > hp.baseline + 5 ? cv("--chart-excess") : cv("--chart-actual");
       ctx.beginPath();
       ctx.arc(hx, yOf(hp.actual), 4, 0, Math.PI * 2);
       ctx.fill();
@@ -922,7 +920,7 @@
     $("inspPartOfDay").textContent = ep.part_of_day;
     $("inspCompMethod").textContent = ep.comparison_method || "Eyni saat və rejim üzrə oxşar normal saatlar";
 
-    const isChronicAnnual = ep.start_date === "2025-01-01" && ep.end_date === "2025-12-31";
+    const isChronicAnnual = ep.kind === "nonwork_uplift" || (ep.part_of_day === "qeyri-iş günü" && ep.start_date.slice(5) === "01-01" && ep.end_date.slice(5) === "12-31");
     const chrEl = $("inspChronicNote");
     if (ep.comparison_note || isChronicAnnual) {
       chrEl.textContent = ep.comparison_note ||
@@ -1042,8 +1040,8 @@
     ctx.clearRect(0, 0, cssW, cssH);
 
     if (!ref || peers.length === 0) {
-      ctx.fillStyle = "#64748B";
-      ctx.font = '12px "Segoe UI", sans-serif';
+      ctx.fillStyle = cv("--chart-text");
+      ctx.font = '12px ' + FONT;
       ctx.fillText("Oxşar saat paylanması mövcud deyil.", 14, 38);
       return;
     }
@@ -1059,7 +1057,7 @@
     const xOf = (v) => padL + ((v - minV) / span) * (cssW - padL - padR);
 
     // Axis track
-    ctx.strokeStyle = "#CBD5E1";
+    ctx.strokeStyle = cv("--chart-grid");
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(padL, midY);
@@ -1067,7 +1065,7 @@
     ctx.stroke();
 
     // Peer dots
-    ctx.fillStyle = "rgba(14, 107, 168, 0.45)";
+    ctx.fillStyle = cv("--chart-peer");
     for (const v of vals) {
       ctx.beginPath();
       ctx.arc(xOf(v), midY, 4.5, 0, Math.PI * 2);
@@ -1076,7 +1074,7 @@
 
     // Median marker
     const mx = xOf(med);
-    ctx.strokeStyle = "#0E6BA8";
+    ctx.strokeStyle = cv("--chart-actual");
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(mx, midY - 12);
@@ -1085,7 +1083,7 @@
 
     // Reference peak hour diamond
     const rx = xOf(Number(ref.actual));
-    ctx.fillStyle = "#C84B11";
+    ctx.fillStyle = cv("--chart-excess");
     ctx.beginPath();
     ctx.moveTo(rx, midY - 9);
     ctx.lineTo(rx + 8, midY);
@@ -1094,12 +1092,12 @@
     ctx.closePath();
     ctx.fill();
 
-    ctx.font = '11px "Segoe UI", sans-serif';
-    ctx.fillStyle = "#0E6BA8";
+    ctx.font = '11px ' + FONT;
+    ctx.fillStyle = cv("--chart-actual");
     ctx.textAlign = "left";
     ctx.fillText("Normal median: " + fmtNum.format(med) + " kVt·s", padL, 58);
 
-    ctx.fillStyle = "#C84B11";
+    ctx.fillStyle = cv("--chart-excess");
     ctx.textAlign = "right";
     ctx.fillText("İstinad pik: " + fmtNum.format(ref.actual) + " kVt·s", cssW - padR, 58);
   }
@@ -1362,12 +1360,12 @@
       opts.building_count + " bina üzrə cəmi " + fmtInt.format(totalKwhPortfolio) + " kVt·saat";
 
     $("simOutFirstYearNet").textContent = formatAzn(res.first_year_net_azn, 0);
-    $("simOutFirstYearNet").style.color = res.first_year_net_azn >= 0 ? "#10202E" : "#B91C1C";
+    $("simOutFirstYearNet").style.color = res.first_year_net_azn >= 0 ? cv("--ink-primary") : cv("--signal-danger");
     $("simOutIntegrationNote").textContent =
       "Xidmət haqqı (" + formatAzn(res.fee_azn, 0) + ") və inteqrasiya (" + formatAzn(res.integration_azn, 0) + ") çıxıldıqdan sonra";
 
     $("simOutRecurringNet").textContent = formatAzn(res.recurring_net_azn, 0);
-    $("simOutRecurringNet").style.color = res.recurring_net_azn >= 0 ? "#157347" : "#B91C1C";
+    $("simOutRecurringNet").style.color = res.recurring_net_azn >= 0 ? cv("--signal-verified") : cv("--signal-danger");
 
     if (res.integration_azn > 0 && res.recurring_net_azn > 0) {
       const months = (res.integration_azn / res.recurring_net_azn) * 12;
@@ -1384,14 +1382,14 @@
     const targetMetric = opts.commercial_mode === "esco" ? res.fee_azn : res.recurring_net_azn;
     if (targetMetric >= 100000) {
       $("simOutThresholdStatus").textContent = "Keçildi (" + formatAzn(targetMetric, 0) + ")";
-      $("simOutThresholdStatus").style.color = "#157347";
+      $("simOutThresholdStatus").style.color = cv("--signal-verified");
     } else {
       const perBldUnit = opts.commercial_mode === "esco" ? azn1 * opts.esco_share : azn1;
       const needed = opts.commercial_mode === "esco"
         ? Math.ceil(100000 / Math.max(1, perBldUnit))
         : Math.ceil((100000 + opts.annual_license_azn) / Math.max(1, azn1));
       $("simOutThresholdStatus").textContent = "Min. " + needed + " oxşar bina lazımdır";
-      $("simOutThresholdStatus").style.color = "#485B6B";
+      $("simOutThresholdStatus").style.color = cv("--ink-secondary");
     }
 
     const grossPos = Math.max(1, Number(res.gross_azn || 0));

@@ -13,6 +13,13 @@ from scenario import excel_rows
 
 from .simulation import prepare
 
+try:  # the findings engine needs pandas; without it the app falls back to the V2 path
+    import pandas as pd
+    from e360 import ingest as e_ingest
+    from e360 import run as e_run
+except ImportError:  # pragma: no cover
+    e_ingest = e_run = None
+
 
 class Invalid(ValueError):
     def __init__(self, message, rows):
@@ -30,7 +37,8 @@ def read(path, header, column):
     return rows[1:]
 
 
-def analyze(hourly, equipment, config):
+def analyze_v2(hourly, equipment, config):
+    """Original strict reader + Detector V2 segmentation (reference; ENERGY360_DETECTOR=v2)."""
     data = read(hourly, 10, 2)
     times, bad = [], []
     for i, r in enumerate(data):
@@ -166,4 +174,119 @@ def analyze(hourly, equipment, config):
         series=series,
         episodes=episodes,
         cache=cache,
+    )
+
+
+def read_equipment(equipment):
+    totals = {}
+    if not equipment:
+        return totals
+    for n, r in enumerate(read(equipment, 4, 1), 5):
+        if not r[0] or r[0] in totals or not isinstance(r[1], (float, int)) or not np.isfinite(r[1]) or r[1] < 0:
+            raise Invalid("Avadanlıq sətri yanlışdır", [n])
+        totals[r[0]] = r[1]
+    if "CƏMİ" in totals and abs(totals.pop("CƏMİ") - sum(totals.values())) > 0.01:
+        raise Invalid("Avadanlıq cəmi yanlışdır", [n])
+    if len(totals) != 6:
+        raise Invalid("Altı avadanlıq qrupu gözlənilir", [])
+    return totals
+
+
+def analyze(hourly, equipment, config):
+    """Tolerant reader → V2 leak-free OOF baseline → e360 findings, in the same episode schema."""
+    if e_run is None or os.environ.get("ENERGY360_DETECTOR", "e360") == "v2":
+        return analyze_v2(hourly, equipment, config)
+    with zipfile.ZipFile(hourly) as book:
+        if sum(i.file_size for i in book.infolist()) > 64000000:
+            raise Invalid("Excel faylı çox böyükdür", [])
+    try:
+        ds = e_ingest.load(hourly)
+        df, issues = e_run.regularize(ds)
+    except ValueError as exc:
+        raise Invalid(str(exc), []) from exc
+    totals = read_equipment(equipment)
+
+    times = [t.to_pydatetime() for t in df["ts"]]
+    y = df["kwh"].to_numpy(float)
+    temp = df["temp"].to_numpy(float)
+    occ = df["occ"].to_numpy(float)
+    regime = e_run.regimes(df)
+    hours = df["h"].to_numpy()
+    off = regime == e_run.REGIME_OFF_DAY
+    design = d.build_design_matrix(regime, hours, temp, occ)
+    pred, sigma = d.run_oof_12m(times, y, regime, hours, np.arange(len(y)) // 24, design)
+    eq = [dict(group=k, kwh=v, share=v / max(sum(totals.values()), 1)) for k, v in totals.items()] or None
+    found = e_run.findings(df, pred, sigma, eq, ds.meta.get("staff"))
+
+    series = [
+        dict(timestamp=t.isoformat() + "+04:00", actual=float(y[i]), baseline=float(pred[i]),
+             temperature=float(temp[i]), occupancy=float(occ[i]), regime=str(regime[i]))
+        for i, t in enumerate(times)
+    ]
+    episodes = []
+    age, excess = np.zeros_like(y), np.zeros_like(y)
+    chronic_kwh = 0.0
+
+    def add(f, active, annual=False):
+        ref = active[np.argmax((y - pred)[active])]
+        mask = (hours == hours[ref]) & ((~off) if annual else (regime == regime[ref]))
+        mask[active] = False
+        peers = np.flatnonzero(mask)
+        distance = abs(temp[peers] - temp[ref]) / 5 + abs(occ[peers] - occ[ref]) / 50
+        nearest = peers[np.argsort(distance, kind="stable")[:30]]
+        monthly = {}
+        for idx in active:
+            key = series[idx]["timestamp"][:7]
+            monthly[key] = monthly.get(key, 0.0) + float(excess[idx])
+        episodes.append(dict(
+            row_no=len(episodes) + 1,
+            ep_id=len(episodes) + 1,
+            start_date=f.start.date(),
+            end_date=f.end.date(),
+            part_of_day=f.part,
+            excess_kwh=round(f.kwh, 2),
+            cause=f.cause,
+            evidence=f.evidence,
+            cause_class=f.cls,
+            equipment_hint=f.equipment,
+            action=f.action,
+            confidence=f.confidence,
+            signal_z=round(float(f.z), 1),
+            kind=f.kind,
+            monthly_kwh=monthly,
+            reference_hour=series[ref],
+            peer_hours=[series[i] for i in nearest],
+            peer_count=len(nearest),
+            comparison_method="İş günlərinin eyni gecə saatı" if annual else "Eyni saat və rejim, yaxın temperatur və doluluq",
+        ))
+
+    for f in found[:25]:
+        idx = np.sort(f.hours)
+        order = np.argsort(f.hours)
+        excess[idx] = np.asarray(f.excess_by_hour)[order]
+        age[idx] = idx - idx[0]
+        if f.kind == "nonwork_uplift":
+            chronic_kwh += f.kwh
+        add(f, idx, annual=f.kind == "nonwork_uplift")
+
+    cache = None
+    if totals:
+        gap = abs(sum(totals.values()) - y.sum()) / max(y.sum(), 1)
+        if 0.0001 < gap < 0.02:  # a few interpolated hours: keep the split, match the meter
+            k = y.sum() / sum(totals.values())
+            totals = {g: v * k for g, v in totals.items()}
+            issues.append(f"Alt-sayğac cəmi sayğacdan {gap:.2%} fərqlənir; bölgü sayğaca uyğun miqyaslandı")
+        try:
+            cache = prepare(config, totals, times, y, temp, occ, regime, excess, age, chronic_kwh)
+        except ValueError as exc:  # e.g. sub-meter totals no longer match after interpolated hours
+            issues.append(f"Simulyator söndürüldü: {exc}")
+    return dict(
+        total_kwh=float(y.sum()),
+        excess_kwh=round(sum(e["excess_kwh"] for e in episodes), 2),
+        episode_count=len(episodes),
+        equipment=[dict(name=k, kwh=v) for k, v in totals.items()],
+        series=series,
+        episodes=episodes,
+        cache=cache,
+        issues=issues,
     )

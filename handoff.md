@@ -1,0 +1,104 @@
+# Handoff
+
+Living document. Whoever touches the repo updates it before stopping: what changed, why, what is next.
+
+Last update: 2026-12-06, evening (Claude session with Artoghrul). Live final: **2026-12-11**, new Excel on the day.
+
+## Where things stand
+
+The app in this repo (FastAPI + vanilla JS dashboard, Detector V2, Scenario V4 simulator, Ollama assistant, tour)
+is the product. A parallel prototype ("Sentinel", `../socar-energy-hackathon/`) was built in the same week. We are
+merging the better half of each into this repo, component by component.
+
+## Comparison: what is better where
+
+| Component | This repo (V2) | Sentinel prototype | Decision |
+|---|---|---|---|
+| Reading the Excel | Fixed header row 10, fixed columns, exact regime strings, rejects the file on any gap or duplicate hour | Finds the header and columns by content, tolerates moved headers, gaps, duplicates, missing columns; reports issues instead of failing | **Sentinel ingest.** On 11 Dec the file is "same structure, different numbers"; a strict reader is the biggest single risk |
+| Baseline | Leak-free 12-fold OOF Huber per regime/hour (MAE 7.4 kWh on normal hours) | Self-cleaning change-point + gradient boosting ensemble (MAE 5.6) | **V2 OOF baseline.** Less accurate hour to hour, but an anomalous month never trains its own baseline, so long blocks keep their full length (see check below). Also the better argument for judges |
+| Turning residuals into findings | Multi-scale scan; 24 fragments on dataset 1 (e.g. the July chiller block is 4 rows; January is 2 single days ≈ 0.9 MWh vs ≈ 6 MWh) | Day × official day-part runs, separate non-working-day track, "bütün gün" merge, spikes, cross-regime checks (non-working day vs workday night; unoccupied shoulder hours vs the same night) | **Sentinel segmentation** on the V2 baseline |
+| Chronic non-working-day load | Always one full-year row | Only when present, segmented by month | **Sentinel** (no forced row on a clean file) |
+| Cause text | 3 classes by temperature | Signature classes: ramp → chiller degradation, onset at 09:00 → plug heaters, mild weather → changeover, night/early/evening/24 h/holiday classes, equipment cap from the annual split | **Sentinel classifier** |
+| Evidence for one finding | Reference peak hour + 30 most similar normal hours (same hour/regime, near temperature and occupancy) | Same-weather "twin days" sentence, daily and hourly actual vs expected | **Keep V2 peer hours** (best explainability) and add the Sentinel evidence sentence |
+| Engineer workflow | Roles, approve / needs-check / reject with reason, versioned audit trail | none | **Keep V2** |
+| Savings | Scenario V4 simulator: reaction delay, capture shares, portfolio vs ESCO business model | Replay: causal alarm day per finding, saved after alarm + lag × fixability | **Keep V4 simulator**, fed with the new excess/age arrays; replay numbers can be added as a preset later |
+| Assistant | Local Ollama (qwen3:4b), intent routing, numbers computed by the server, rule fallback | Claude with tools, template fallback | **Keep V2 local assistant** (privacy answer for judges) |
+| Visual design | Rounded cards, KPI tiles, donut, pills, teal/blue | Grid-paper style: paper/graphite, hairlines, Plex Sans/Mono offline, blue = measured, red = waste | **Restyle V2 frontend** with the grid-paper rules (`docs/STYLE.md` will be added) |
+| Tests | Rubric evaluator, synthetic suites V1/V2, API check | Injection bench (9 anomaly types, jury rules): 96 % found, 89 % within ±30 % kWh | Keep both; add the bench later |
+
+Check that drove the baseline decision (dataset 1, same segmentation, only the baseline swapped):
+
+| Baseline | Rows | Total kWh | Apr block | Aug–Sep block | Nov block |
+|---|---|---|---|---|---|
+| Sentinel ensemble | 13 | 77 973 | 8 545 (two pieces) | 13 601 | 6 680 |
+| V2 OOF | 10 | 90 677 | 12 228 (7 Apr–2 May) | 19 116 (25 Aug–26 Sep) | 8 489 (12–28 Nov) |
+
+The V2-OOF periods match the hand analysis of the data (7 Apr–6 May ≈ 13.4 MWh, 25 Aug–26 Sep ≈ 18.2 MWh, 12–28 Nov ≈ 8.2 MWh).
+
+## Done (2026-12-06)
+
+- [x] `e360/` package (from the Sentinel prototype): `ingest.py` tolerant reader, `detect.py` segmentation and
+      cross-regime checks, `classify.py` cause classes, `run.py` glue (`regularize`, `regimes`, `findings`).
+      `baseline.py` is only used for the `Baseline` container and the unoccupied-hour reference; its sklearn
+      ensemble is not used by the app (sklearn not required).
+- [x] `backend/analysis.py`: `analyze()` = tolerant reader → **V2 OOF baseline** (`detector_v2.run_oof_12m`) →
+      e360 findings → the same episode schema as before (peer hours, monthly kWh, excess/age arrays for the
+      simulator). New fields per episode: `cause_class`, `action`, `equipment_hint`, `confidence`, `signal_z`, `kind`.
+      Result has `issues` (shown as a yellow banner). Old path kept verbatim as `analyze_v2()`.
+- [x] `ENERGY360_DETECTOR=v2` switches the whole app back to the original detector. Model label in the header shows
+      which one ran (`e360(v2-oof)+scenario_v4.1` or `detector_v2+scenario_v4.1`).
+- [x] Small sub-meter/meter mismatch (after interpolated hours) rescales the equipment split instead of disabling the
+      simulator; a large one disables only the simulator, with the reason in `issues`.
+- [x] `backend/main.py` episode explanation: steps now include the finding's own work order, then the generic check.
+- [x] `backend/check.py`: pinned simulator numbers and "exactly 25 export rows" now apply only to the V2 path (they
+      were snapshots of V2 output). **Both paths pass** with dataset 1.
+- [x] Frontend: `paper.css` layer after `styles.css` (remove the `<link>` to get the old look), IBM Plex bundled in
+      `frontend/src/fonts` (offline, OFL), canvas charts read colours from CSS roles (`--chart-actual`, `--chart-baseline`,
+      `--chart-excess`…), equipment donut replaced by a ruled list with hairline meters, `2025` hardcodes replaced by a
+      whole-file check, preset labels no longer carry V2-specific kWh numbers. `build.py` copies `paper.css` and `fonts/`.
+
+### Results on dataset 1 (merged path)
+
+| # | Period | Part | kWh | Class |
+|---|---|---|---|---|
+| 1 | 23 Jun – 16 Jul | iş saatları | 21 579 | chiller degradation (ramp) |
+| 2 | 25 Aug – 26 Sep | iş saatları | 19 116 | changeover / cooling in mild weather |
+| 3 | whole year | qeyri-iş günü | 18 036 | weekend setback missing |
+| 4 | 7 Apr – 2 May | iş saatları | 12 228 | changeover overlap |
+| 5 | 12 – 28 Nov | iş saatları | 8 489 | heating overrun |
+| 6 | 21 – 31 Jan | iş saatları | 4 905 | plug-in heaters (excess starts 09:00) |
+| 7 | 13 – 20 Aug | iş saatları | 4 384 | chiller fault |
+| 8 | 4 – 6 Nov | iş saatları | 1 135 | plug-in heaters |
+
+Total 89 874 kWh (7.5 %). V2 alone: 25 rows, 69 175 kWh, with January as two single days (≈ 0.9 MWh).
+
+Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 path rejects the file
+("Enerji vahidi kVt·saat olmalıdır"); merged path returns the same 8 findings within a few kWh, with the gaps listed.
+
+## Next (in order)
+
+- [ ] **Bench the merged detector** on injected anomalies (the prototype's bench: `../socar-energy-hackathon/engine/sentinel/bench.py`,
+      9 anomaly types scored with the jury rules). The prototype pipeline scored 96 % found / 89 % kWh within ±30 %;
+      the merged one (V2 baseline) has not been benched yet. Also run V2's own suites (`detector_v2.py --self-test`).
+- [ ] "V2 niyə seçildi?" panel (`index.html`, model evidence) still describes V2 only; rewrite for the merged model.
+- [ ] Findings table "Ehtimal olunan səbəb" column is long now; show the short class name in the table, full text in the inspector.
+- [ ] Evidence strings use decimal points inside Azerbaijani text (`30.0 °C`); switch to commas.
+- [ ] Assistant (`backend/assistant.py`) topics map to V2 cause texts; check routing with the new cause classes.
+- [ ] Commit on a branch and open a PR for the team (nothing committed yet).
+
+## How to run
+
+See README. Real data files are git-ignored; put them anywhere and upload through the UI.
+
+```bash
+python -m venv .venv && .venv/bin/pip install -r requirements.txt      # pandas is new
+.venv/bin/python frontend/build.py                                      # copies paper.css + fonts into dist
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
+.venv/bin/python -m backend.check hourly.xlsx equipment.xlsx            # API test, merged path
+ENERGY360_DETECTOR=v2 .venv/bin/python -m backend.check hourly.xlsx equipment.xlsx   # original path
+```
+
+## Open questions
+
+- Official code-freeze time and submission platform
+- Tariff for government buildings (0.125 AZN/kWh assumed everywhere)
