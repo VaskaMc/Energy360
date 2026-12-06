@@ -21,6 +21,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from .analysis import Invalid, analyze, d
 from .simulation import simulate
 from . import assistant
+from .verification import Record, measure
+from .seasonal import Settings, compute
 
 app = FastAPI(docs_url=None, redoc_url=None)
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +33,7 @@ DB = Path(
     )
 )
 DB.parent.mkdir(parents=True, exist_ok=True)
-MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof)") + "+scenario_v4.1"
+MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof,mv1)") + "+scenario_v4.1"
 BASE = "/api/analyses/{id}"
 roles = ["engineer", "operator", "analyst", "executive"]
 
@@ -109,6 +111,7 @@ with db() as con:
     CREATE TABLE IF NOT EXISTS buildings(id TEXT PRIMARY KEY, config TEXT);
     CREATE TABLE IF NOT EXISTS analyses(id TEXT PRIMARY KEY,bid TEXT,meta TEXT,result TEXT);
     CREATE TABLE IF NOT EXISTS decisions(aid TEXT,ep INTEGER,v INTEGER,body TEXT,PRIMARY KEY(aid,ep,v));
+    CREATE TABLE IF NOT EXISTS interventions(aid TEXT,ep INTEGER,v INTEGER,body TEXT,PRIMARY KEY(aid,ep,v));
     """)
     con.execute(
         "INSERT OR IGNORE INTO buildings VALUES (?,?)",
@@ -277,6 +280,11 @@ def load(id: str, u: User):
         a = {**json.loads(r[1]), **json.loads(r[2])}
         for item in a["episodes"]:
             item.update(decision=None, decision_history=[])
+        a["interventions"] = []
+        for row in c.execute(
+            "select body from interventions where aid=? order by rowid desc", (id,)
+        ):
+            a["interventions"].append(json.loads(row[0]))
         for ep, body in c.execute(
             "select ep,body from decisions where aid=? order by v", (id,)
         ):
@@ -298,18 +306,7 @@ def summary(a: Analysis):
 def episodes(a: Analysis):
     return dict(
         items=[
-            {
-                k: v
-                for k, v in e.items()
-                if k
-                not in (
-                    "decision_history",
-                    "reference_hour",
-                    "peer_hours",
-                    "peer_count",
-                    "comparison_method",
-                )
-            }
+            {k: v for k, v in e.items() if k != "decision_history"}
             for e in a["episodes"]
         ]
     )
@@ -392,6 +389,59 @@ def decide(id: str, ep_id: int, p: Decision, u: User, a: Analysis):
             (id, ep_id, version + 1, json.dumps(body)),
         )
         return body
+
+
+@app.post(BASE + "/episodes/{ep_id}/intervention")
+def intervene(id: str, ep_id: int, p: Record, a: Analysis, u: User):
+    if u["role"] != "engineer":
+        fail(403, "forbidden")
+    e = episode(a, ep_id)
+    if p.notice.date() < date.fromisoformat(e["start_date"]):
+        fail(422, "too_early", "Bildiriş tapıntıdan əvvəl ola bilməz")
+    post = load(p.post_id, u) if p.post_id and p.post_id != id else a
+    if post["building_id"] != a["building_id"]:
+        fail(403, "building_forbidden")
+    stats = measure(a, post, p)
+    with db() as c:
+        c.execute("begin immediate")
+        last = c.execute(
+            "select body from decisions where aid=? and ep=? order by v desc limit 1",
+            (id, ep_id),
+        ).fetchone()
+        if not last or json.loads(last[0])["status"] != "approved":
+            fail(409, "approval_required", "Əvvəl tapıntını təsdiqləyin")
+        if p.decision_version != json.loads(last[0])["version"]:
+            fail(409, "stale_decision", "Mühəndis qərarı dəyişib. Səhifəni yeniləyin")
+        version = c.execute(
+            "select coalesce(max(v),0) from interventions where aid=? and ep=?",
+            (id, ep_id),
+        ).fetchone()[0]
+        if p.version != version:
+            fail(409, "stale_version", "Qeyd yenilənib. Səhifəni yeniləyin")
+        body = dict(
+            p.model_dump(mode="json"),
+            version=version + 1,
+            ep_id=ep_id,
+            decision_version=json.loads(last[0])["version"],
+            user_id=u["user_id"],
+            timestamp=now(),
+            sha256=a["sha256"],
+            post_sha256=post["sha256"],
+            measurement=stats,
+        )
+        c.execute(
+            "insert into interventions values (?,?,?,?)",
+            (id, ep_id, version + 1, json.dumps(body)),
+        )
+    return body
+
+
+@app.post(BASE + "/seasonal")
+def seasonal(a: Analysis, p: Settings):
+    try:
+        return compute(a, p)
+    except ValueError as exc:
+        fail(422, "allocation", str(exc))
 
 
 @app.post(BASE + "/simulate")

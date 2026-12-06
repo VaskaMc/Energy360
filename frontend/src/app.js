@@ -507,6 +507,7 @@
   }
 
   function renderAllAnalysisViews() {
+    Engineering.start(state, apiFetch);
     clearChat();
     $("askLink").hidden = $("askCard").hidden = state.mode !== "live";
     renderHeaderMeta();
@@ -870,6 +871,7 @@
         '<td><span class="status-pill ' + pillClass + '">' + STATUS_LABELS[st] + "</span></td>";
 
       const open = document.createElement("button");
+      Engineering.badge(tr.querySelector(".cause-cell"),ep);
       open.className = "row-open";
       open.type = "button";
       open.textContent = tr.cells[0].textContent;
@@ -887,6 +889,9 @@
   }
 
   async function selectEpisode(epId, redrawChart) {
+    const original = state.currentAnalysisId;
+    const originalUser = state.currentUserId;
+    Engineering.clear();
     state.selectedEpId = epId;
     renderEpisodesTable();
     if (redrawChart) {
@@ -900,6 +905,7 @@
           "/api/analyses/" + encodeURIComponent(state.currentAnalysisId) + "/episodes/" + encodeURIComponent(epId)
         );
         detail = await res.json();
+          if (state.currentAnalysisId !== original || state.currentUserId !== originalUser || state.selectedEpId !== epId) return;
         state.episodeDetailsCache[epId] = detail;
       } catch (err) {
         handleApiError(err, "Epizod təfərrüatı yüklənmədi");
@@ -913,6 +919,7 @@
   }
 
   function renderEpisodeInspector(ep) {
+    Engineering.inspect(ep);
     $("inspRowBadge").textContent = "Sətir #" + ep.row_no;
     const range = ep.start_date === ep.end_date ? ep.start_date : ep.start_date + " – " + ep.end_date;
     $("inspTitle").textContent = range;
@@ -1188,6 +1195,7 @@
       // Update summary row & reload detail
       const rowInList = state.episodes.find((e) => e.ep_id === ep.ep_id);
       if (rowInList) rowInList.decision = saved;
+      Engineering.summary();
       delete state.episodeDetailsCache[ep.ep_id];
       renderKpiStrip();
       await selectEpisode(ep.ep_id, false);

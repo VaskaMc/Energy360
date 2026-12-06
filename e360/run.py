@@ -18,6 +18,7 @@ def regularize(ds: ingest.Dataset) -> tuple[pd.DataFrame, list[str]]:
     df = ds.df.set_index("ts")
     issues = list(ds.issues)
     full = pd.date_range(df.index.min(), df.index.max(), freq="h")
+    df["meter_observed"] = df["kwh"].notna()
     missing = full.difference(df.index)
     if len(missing):
         if len(missing) > 0.05 * len(full):

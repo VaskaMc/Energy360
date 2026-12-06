@@ -500,7 +500,7 @@ def main() -> None:
     fonts = SRC_DIR / "fonts"
     if fonts.is_dir():
         shutil.copytree(fonts, DIST_DIR / "fonts", dirs_exist_ok=True)
-    for asset in ("index.html", "styles.css", "paper.css", "app.js", "driver.css", "driver.js.iife.js", "driver-LICENSE.txt", "tour.js"):
+    for asset in ("index.html", "styles.css", "paper.css", "app.js", "driver.css", "driver.js.iife.js", "driver-LICENSE.txt", "tour.js", "engineering.js", "engineering.css"):
         src_file = SRC_DIR / asset
         if not src_file.exists():
             raise FileNotFoundError(f"Missing frontend source asset: {src_file}")

@@ -219,7 +219,7 @@ def analyze(hourly, equipment, config):
     found = e_run.findings(df, pred, sigma, eq, ds.meta.get("staff"))
 
     series = [
-        dict(timestamp=t.isoformat() + "+04:00", actual=float(y[i]), baseline=float(pred[i]),
+        dict(timestamp=t.isoformat() + "+04:00", meter_observed=bool(df["meter_observed"].iat[i] == True), actual=float(y[i]), baseline=float(pred[i]),
              temperature=float(temp[i]), occupancy=float(occ[i]), regime=str(regime[i]))
         for i, t in enumerate(times)
     ]

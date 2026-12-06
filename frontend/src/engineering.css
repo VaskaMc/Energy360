@@ -1,0 +1,27 @@
+.eng-summary,.eng-box{font-size:14px;line-height:1.55;overflow-wrap:anywhere;color:#25435a}
+.eng-summary{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;border-left:4px solid #107769}
+.eng-summary h2,.eng-box h3,.eng-box h4{font-size:16px;margin:0;color:#10334c}
+.eng-summary strong{color:#006453;font-size:19px}
+.eng-summary span{color:#475d70}
+.eng-box p{margin:9px 0}
+.eng-box summary{color:#075b7e;cursor:pointer;font-weight:650;padding:6px 0}
+.eng-box details + details{border-top:1px solid #d4dfe6}
+.eng-tag{display:block;width:fit-content;padding:3px 8px;border-radius:6px;background:#e5f3f6;color:#085268;font-size:12px;font-weight:650;margin:6px 0;white-space:normal}
+.eng-safe{background:#e5f5ee;border-left:3px solid #207557;padding:10px}
+.eng-box ol{padding-left:20px}
+.eng-box li{margin:5px 0}
+.eng-box label{display:block;font-size:13px;font-weight:600}
+.eng-box select,.eng-box input:not([type=checkbox]){display:block;width:100%;min-width:0;font:inherit;font-weight:400;color:#142f44;padding:9px;border:1px solid #a7bac6;border-radius:7px;background:white;margin-top:4px}
+.eng-form{display:grid;gap:10px}
+.eng-form label,.eng-grid>div,.eng-inputs label{min-width:0}
+.eng-grid,.eng-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin:14px 0}
+.eng-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))}
+.eng-grid>div,.eng-inputs{background:#f3f7fa;border-radius:10px;padding:15px;overflow:auto}
+.eng-box table{width:100%;font-size:13px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.eng-box th,.eng-box td{text-align:right;border-bottom:1px solid #d2dfe7;padding:4px}
+.eng-box input:disabled{opacity:.55}
+#diagnosis,#verification{border-top:1px solid #cfdce4;padding-top:14px}
+#verification:empty,#diagnosis:empty{display:none}
+#seasonal>details>summary{font-size:17px}
+#seasonal[hidden]{display:none}
+@media(max-width:600px){#inspTitle,.inspector-kwh,.kpi-value{white-space:normal;overflow-wrap:anywhere}.eng-box,.eng-summary{min-width:0}}

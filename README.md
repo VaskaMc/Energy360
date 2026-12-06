@@ -26,3 +26,9 @@ Ollama ilə `ollama pull qwen3:4b` icra edin və lokal xidməti işə salın. Xi
 ## Məxfilik
 
 Rol seçimi nümayiş üçündür. Serveri yalnız 127.0.0.1 üzərində işlədin. Real məlumatları, demo_snapshot.js və açarları Git-ə əlavə etməyin. Driver.js 1.14.0 MIT lisenziyası frontend/src/driver-LICENSE.txt faylındadır.
+
+## Mühəndis yoxlaması
+
+[Siqnal, müdaxilə və ölçmə qaydaları](MUHENDIS-MV.md). Canlı rejimdə Excel fayllarını yenidən idxal edin ki, yeni e360 versiyası ölçülmüş saatları interpolasiya edilmiş saatlardan ayırsın. Əvvəlki analizlər öz versiyaları ilə qalır. Oflayn nümunə V2 əsasında hazırlanır və canlı e360 nəticələri ilə fərqlənə bilər.
+
+Edge quraşdırılmış Windows-da demo.py-dan sonra əlavə sınaq üçün `python -m pip install playwright` və `python -m backend.check_engineering` işlədin.

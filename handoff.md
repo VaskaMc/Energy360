@@ -103,3 +103,9 @@ ENERGY360_DETECTOR=v2 .venv/bin/python -m backend.check hourly.xlsx equipment.xl
 
 - Official code-freeze time and submission platform
 - Tariff for government buildings (0.125 AZN/kWh assumed everywhere)
+
+## 2026-12-06 · Engineering integration on top of 84c0077
+
+Kept e360 ingestion, classification, actions, OOF baseline, paper.css and fonts. Added peer evidence, engineer decisions linked to a versioned intervention journal, matched-hour comparison and an independent seasonal simulator. See MUHENDIS-MV.md. Reimport to use the mv1 observation flags. Estimated meter hours cannot complete a new M&V window. No physical BMS control.
+
+The static demo still runs V2. For live e360 use the API upload. Do not compare those totals as if they used the same episode set. The V4 test checks incremental savings against detected excess after subtracting schedule-only lighting and AHU measures. Next validation needs actual intervention records and a second building.

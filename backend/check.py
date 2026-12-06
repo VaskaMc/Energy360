@@ -47,7 +47,11 @@ def check():
         if os.environ.get("ENERGY360_DETECTOR") == "v2":  # pinned to the V2 detector's episodes
             assert abs(result["gross_azn"] - (88671 if rate == 0.5 else 120595)) < 2
         else:
-            assert result["gross_azn"] > 0 and result["annual_kwh_per_building"] < summary["excess_kwh"]
+            # Scheduled lighting and AHU measures also apply outside detected episodes.
+            schedule = client.post(url + "/simulate", json={"capture_rate":0, "chronic_share":0}).json()
+            annual = result["annual_kwh_per_building"]
+            assert result["gross_azn"] > 0 and 0 < annual < summary["total_kwh"]
+            assert -0.01 <= annual - schedule["annual_kwh_per_building"] <= summary["excess_kwh"] + 0.5
     ep = url + "/episodes/1"
     body = {"version": 0, "status": "rejected", "reason": "test"}
     assert (

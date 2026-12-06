@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./driver.css">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./paper.css">
+  <link rel="stylesheet" href="./engineering.css">
 </head>
 <body>
   <a class="skip" href="#overview">Göstəricilərə keç</a><header class="topbar">
@@ -104,6 +105,7 @@
         </article>
       </section>
 
+      <section class="card eng-summary" id="mvSummary" aria-live="polite"></section>
       <div class="overview-grid">
       <section class="card telemetry-section" aria-label="Saatlıq yüklənmə və baza müqayisəsi">
         <div class="telemetry-header">
@@ -282,6 +284,7 @@
             </details>
           </div>
 
+          <section class="eng-box" id="diagnosis"></section>
           <div class="decision-section">
             <div class="section-head-compact">
               <h3 class="subsection-title">Mühəndis qərarı və audit tarixçəsi</h3>
@@ -320,9 +323,11 @@
 
             <div id="decisionHistoryList" class="history-list"></div>
           </div>
+          <section class="eng-box" id="verification"></section>
         </aside>
       </section>
 
+      <section class="card eng-box" id="seasonal"></section>
       <section class="card simulator-section" id="simulation" aria-label="Texniki və kommersiya qənaət simulyatoru">
         <div class="simulator-header">
           <div>
@@ -552,6 +557,7 @@
   </dialog>
 
   <script src="./demo_snapshot.js"></script>
+  <script src="./engineering.js"></script>
   <script src="./app.js"></script>
   <script src="./driver.js.iife.js"></script>
   <script src="./tour.js"></script>
