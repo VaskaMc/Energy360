@@ -9,6 +9,7 @@ Last update: 2026-12-06, evening (Claude session with Artoghrul). Live final: **
 The app in this repo (FastAPI + vanilla JS dashboard, Detector V2, Scenario V4 simulator, Ollama assistant, tour)
 is the product. A parallel prototype ("Sentinel", `../socar-energy-hackathon/`) was built in the same week. We are
 merging the better half of each into this repo, component by component.
+The full prototype is on the branch `sentinel-prototype` (reference only, unrelated history; do not merge it into `main`).
 
 ## Comparison: what is better where
 
