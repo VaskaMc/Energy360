@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Sentinel, "grid paper". An engineering printout for one building's meter:
+ * paper, graphite ink, hairlines, square edges. Blue is measured energy; red is
+ * reserved for waste (energy above the shadow building). Rules: docs/STYLE.md.
+ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f1ec;
+  --bg-sunken: #e9e7e1;
+  --panel: #fbfaf7;
+  --panel-hover: #f6f4ef;
+  --line: rgba(22, 24, 27, 0.12);
+  --line-strong: rgba(22, 24, 27, 0.28);
+  --text: #16181b;
+  --text-dim: #4d5157;
+  --text-faint: #767a80;
+  --fill: #16181b;
+  --fill-text: #fbfaf7;
+  --measured: #1f4fd1;
+  --measured-soft: rgba(31, 79, 209, 0.1);
+  --waste: #d6342c;
+  --waste-soft: rgba(214, 52, 44, 0.1);
+  --ok: #2f7d4f;
+  --warn: #9a6a0c;
+  --grid: rgba(22, 24, 27, 0.07);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111315;
+  --bg-sunken: #0c0d0f;
+  --panel: #15171a;
+  --panel-hover: #1b1e22;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --text: #eceae4;
+  --text-dim: rgba(236, 234, 228, 0.68);
+  --text-faint: rgba(236, 234, 228, 0.48);
+  --fill: #eceae4;
+  --fill-text: #111315;
+  --measured: #6f8cf5;
+  --measured-soft: rgba(111, 140, 245, 0.14);
+  --waste: #f2554b;
+  --waste-soft: rgba(242, 85, 75, 0.14);
+  --ok: #5fae7f;
+  --warn: #d9a441;
+  --grid: rgba(255, 255, 255, 0.07);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-sunken: var(--bg-sunken);
+  --color-panel: var(--panel);
+  --color-panel-hover: var(--panel-hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--text);
+  --color-dim: var(--text-dim);
+  --color-faint: var(--text-faint);
+  --color-fill: var(--fill);
+  --color-fill-text: var(--fill-text);
+  --color-measured: var(--measured);
+  --color-measured-soft: var(--measured-soft);
+  --color-waste: var(--waste);
+  --color-waste-soft: var(--waste-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--measured-soft);
+}
+
+:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Titles: Plex light, set tight. */
+.display {
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+/* Every number, date and unit. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Labels name a thing and nothing more. */
+.label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--text-faint);
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 56px);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* An honest progress line: indeterminate, 1 px. */
+@keyframes scan {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+.scan {
+  animation: scan 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Answers from the analyst: plain document type, no bubbles. */
+.prose-answer p { margin: 0 0 0.6em; }
+.prose-answer h1, .prose-answer h2, .prose-answer h3 {
+  font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--text-faint); margin: 1.2em 0 0.4em;
+}
+.prose-answer ul, .prose-answer ol { margin: 0 0 0.6em; padding-left: 1.2em; }
+.prose-answer li { margin: 0.15em 0; }
+.prose-answer strong { font-weight: 500; color: var(--text); }
+.prose-answer table { border-collapse: collapse; margin: 0.6em 0; font-size: 12.5px; }
+.prose-answer th, .prose-answer td { border-bottom: 1px solid var(--line); padding: 4px 10px 4px 0; text-align: left; }
+.prose-answer th { font-weight: 500; color: var(--text-faint); }
+.prose-answer em { color: var(--text-faint); font-style: normal; font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

@@ -1,0 +1,13 @@
+.venv/
+node_modules/
+web/dist/
+out/
+__pycache__/
+*.pyc
+.playwright-mcp/
+.DS_Store
+
+# organizer data (not ours to publish)
+data/*.xlsx
+*.xlsx
+analysis/*.csv
