@@ -129,6 +129,12 @@ function CauseBars({ e }: { e: Episode }) {
         </div>
       ))}
       {!ranked && <p className="text-[12.5px] text-ink-3">Siqnal səviyyəsi: {e.confidence}</p>}
+      {ranked && causes[0].code !== e.cause_class && (
+        <p className="text-[13px] leading-relaxed text-ink-4">
+          Model iki səbəb arasında tərəddüd edir (60 %-dən az əminlik); başlıqda qayda əsaslı səbəb saxlanılıb.
+        </p>
+      )}
+      {ranked && <p className="text-[12.5px] text-ink-4">Səbəb modeli sintetik test dəstində yoxlanılıb (710 tapılmış hal): göstərilən səbəb 94 % düzgündür.</p>}
     </div>
   );
 }

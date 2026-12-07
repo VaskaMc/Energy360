@@ -17,6 +17,7 @@ export const CAUSE_TITLE: Record<string, string> = {
   HEATING_OVERRUN: "İsitmə artıq işləyir",
   ONE_OFF: "Birdəfəlik artım",
   SPIKE: "Qısa pik",
+  BASELOAD_CREEP: "Baza yükü tədricən artır",
 };
 
 export function causeTitle(code: string) {

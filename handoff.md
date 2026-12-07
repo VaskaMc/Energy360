@@ -96,6 +96,24 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - No Ollama on the server (not enough RAM): the assistant uses its rule fallback there. Run Qwen locally for the live demo.
 - Public, no login (roles are a header). Fine for judging; do not upload anything confidential.
 
+## 2026-12-07 · Robustness suite + trained cause model (merged)
+
+- `python -m backend.check_robust hourly.xlsx equipment.xlsx`: 24 altered copies of the organisers' file (moved header,
+  renamed/shuffled columns, gaps, duplicates, Wh units, comma-text numbers, leap year 2024, 2026, July start, 11 months,
+  no occupancy / temperature / calendar / note columns, regime text case, totals row, blank cells, meter glitches, extra
+  sheet). **24/24 PASS** (same findings as the original). Fixed on the way in `e360/ingest.py`: text numbers with decimal
+  comma, Wh/MWh headers, table on any sheet, one "Tarix və saat" column, typical Baku temperature when the column is
+  missing, work-schedule occupancy when it is missing (the organisers' header says occupancy is "mövcuddursa"); with
+  estimated occupancy the shoulder-hour check is skipped (it needs real occupancy).
+- Cause model (`e360/models/cause_hgb.joblib`, scikit-learn 1.9.1, trained on the synthetic bench in `ml/`): sets the
+  label only when its top probability ≥ 0.6, else the rule class stays; every episode carries `causes` (top 3 with p).
+  Held-out synthetic test (300 years, 935 planted anomalies, jury rules): detection unchanged (recall 0.759, kWh ±30 %
+  0.811 of found, 3.8 wrong rows/yr); shown cause correct 0.939 vs 0.746 rules. Tuned thresholds and per-file baseline
+  selection were tested and NOT adopted (lower recall / more wrong rows). Full tables: `ml/README.md` on branch
+  `ml-training` (repo clone `../e360-ml`), results in `../e360-ml/ml/data_server/`.
+- Biggest remaining gap from the bench: 67 of 935 anomalies are found at the right time but with the wrong part of day
+  (7 points of recall). Spikes (24 %), early start (53 %), evening overrun (57 %) are the weakest types.
+
 ## Next (in order)
 
 - [ ] **Bench the merged detector** on injected anomalies (the prototype's bench: `../socar-energy-hackathon/engine/sentinel/bench.py`,
