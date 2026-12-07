@@ -92,7 +92,7 @@ export default function FindingsPage() {
             Bu, illik sərfiyyatın <span className="num font-medium text-ink">{pct(share)}</span>-idir. {sorted.length} tapıntıdan ən böyük üçü itkinin{" "}
             <span className="num font-medium text-ink">{pct(top3 / summary.excess_kwh, 0)}</span>-ni izah edir:{" "}
             {sorted.slice(0, 3).map((e, i, arr) => (
-              <span key={e.ep_id}>
+              <span key={e.ep_id} className="whitespace-nowrap">
                 <button className="inline font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink" onClick={() => setOpen(e.ep_id)}>
                   {causeTitle(e.cause_class).toLowerCase()}
                 </button>
