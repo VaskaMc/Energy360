@@ -546,7 +546,7 @@ def forecast(a: dict, days: int = 30, today: date | None = None) -> dict:
     fut["temp"] = [clim[date(2024, t.month, t.day).timetuple().tm_yday - 1, t.hour] for t in fut["ts"]]
     source = "climatology"
     today = today or date.today()
-    lo, hi = max(start, today), min(end, today + timedelta(days=16))
+    lo, hi = max(start, today), min(end, today + timedelta(days=15))  # API allows today..+15
     if lo <= hi:
         live = open_meteo(lo, hi)
         if live:
