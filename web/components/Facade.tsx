@@ -7,7 +7,7 @@ import { causeTitle } from "@/lib/causes";
 import { num } from "@/lib/format";
 
 /** The building's year as a lit facade: 52 weeks × 24 hours. Brightness = consumption;
- *  amber = hours inside a finding where the meter ran above the expected (shadow-building) load. */
+ *  mercan (coral) = hours inside a finding where the meter ran above the expected (shadow-building) load. */
 
 const WEEKS = 52;
 const HOURS = 24;
@@ -130,8 +130,8 @@ export function Facade({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, gridW, gridH);
-    const amber = cssVar("--amber") || "#e8a23a";
-    const lit = cssVar("--lit") || "255, 241, 214";
+    const waste = cssVar("--mercan") || "#ff6f59";
+    const lit = cssVar("--lit") || "214, 243, 240";
     const dark = theme !== "light";
     for (const c of data.cells) {
       const x = c.w * (cw + gap);
@@ -139,7 +139,7 @@ export function Facade({
       const future = c.w >= revealWeek;
       if (c.waste > 0.04 && !future) {
         ctx.globalAlpha = Math.min(1, 0.45 + 0.55 * Math.min(1, c.waste / 0.35));
-        ctx.fillStyle = amber;
+        ctx.fillStyle = waste;
       } else {
         const lvl = Math.pow(c.actual / data.max, 1.35);
         const a = future ? 0.03 : (dark ? 0.05 : 0.05) + (dark ? 0.5 : 0.42) * lvl;
@@ -195,7 +195,7 @@ export function Facade({
           <canvas
             ref={canvas}
             role="img"
-            aria-label="Binanın ili: sütunlar həftələr, sətirlər saatlar; kəhrəba pəncərələr tapıntılardakı artıq sərfiyyatdır"
+            aria-label="Binanın ili: sütunlar həftələr, sətirlər saatlar; mərcan rəngli pəncərələr tapıntılardakı artıq sərfiyyatdır"
             className="absolute top-0 cursor-crosshair"
             style={{ left: axisW, width: gridW, height: gridH }}
             onMouseMove={(e) => setHover(at(e))}
@@ -229,7 +229,7 @@ export function Facade({
                 <span className="num text-ink">{num(hover.c.expected, 1)} kVt·s</span>
               </p>
               {hover.c.ep && hover.c.waste > 0.04 && (
-                <p className="mt-2 border-t border-line pt-2 text-amber">
+                <p className="mt-2 border-t border-line pt-2 text-mercan">
                   {rank.get(hover.c.ep)}. {epName.get(hover.c.ep)} · aç →
                 </p>
               )}

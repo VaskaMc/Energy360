@@ -91,7 +91,7 @@ function PeerStrip({ e }: { e: Episode }) {
     <div className="border border-line p-5">
       <p className="text-[15px] text-ink-2">
         Ən yüksək saat <span className="font-medium text-ink">{day(ref.timestamp, true)}, {ref.timestamp.slice(11, 16)}</span>:{" "}
-        <span className="num text-amber">{num(ref.actual, 1)}</span> kVt·s. Eyni saatda, oxşar hava və doluluqda {peers.length} normal saatın
+        <span className="num text-mercan">{num(ref.actual, 1)}</span> kVt·s. Eyni saatda, oxşar hava və doluluqda {peers.length} normal saatın
         medianı <span className="num font-medium text-ink">{num(median, 1)}</span> kVt·s.
       </p>
       <div className="relative mt-4 h-8">
@@ -100,11 +100,11 @@ function PeerStrip({ e }: { e: Episode }) {
           <span key={i} className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink/40" style={{ left: `${x(v)}%` }} />
         ))}
         <span className="absolute top-1/2 h-5 w-px -translate-y-1/2 bg-ink" style={{ left: `${x(median)}%` }} />
-        <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-amber" style={{ left: `${x(ref.actual)}%` }} />
+        <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-mercan" style={{ left: `${x(ref.actual)}%` }} />
       </div>
       <div className="mt-2 flex justify-between text-[12.5px] text-ink-4">
         <span>normal saatlar ({e.comparison_method.toLowerCase()})</span>
-        <span className="text-amber">bu tapıntı</span>
+        <span className="text-mercan">bu tapıntı</span>
       </div>
     </div>
   );
@@ -123,7 +123,7 @@ function CauseBars({ e }: { e: Episode }) {
           </div>
           {ranked && (
             <div className="mt-2 h-[3px] bg-line">
-              <div className="h-[3px]" style={{ width: `${Math.max(c.p * 100, 2)}%`, background: i === 0 ? "var(--amber)" : "var(--amber-line)" }} />
+              <div className="h-[3px]" style={{ width: `${Math.max(c.p * 100, 2)}%`, background: i === 0 ? "var(--mercan)" : "var(--mercan-line)" }} />
             </div>
           )}
         </div>
@@ -293,7 +293,7 @@ export function FindingDrawer({
       <div className="absolute inset-0 bg-[var(--scrim)]" onClick={onClose} />
       <aside className="relative flex h-full w-[min(780px,100vw)] flex-col border-l border-line-strong bg-panel shadow-[var(--shadow-pop)]">
         <header className="flex items-start gap-5 border-b border-line px-8 py-6">
-          <span className="numeral mt-1 text-[40px] text-amber">{String(rank).padStart(2, "0")}</span>
+          <span className="numeral mt-1 text-[40px] text-mercan">{String(rank).padStart(2, "0")}</span>
           <div className="min-w-0 flex-1">
             <p className="eyebrow text-ink-4">
               {period(e.start_date, e.end_date)} · {e.part_of_day}
@@ -308,7 +308,7 @@ export function FindingDrawer({
           <div className="grid grid-cols-3 border-y border-line">
             <div className="py-5 pr-4">
               <p className="eyebrow text-ink-4">Artıq sərfiyyat</p>
-              <p className="numeral mt-3 text-[34px] text-amber">{num(e.excess_kwh)}</p>
+              <p className="numeral mt-3 text-[34px] text-mercan">{num(e.excess_kwh)}</p>
               <p className="eyebrow mt-2 text-ink-4">kVt·saat</p>
             </div>
             <div className="border-l border-line py-5 pl-5 pr-4">

@@ -1,66 +1,68 @@
 @import "tailwindcss";
 
-/* Energy360 · "Gecə növbəsi" (ch4nges family).
+/* Energy360 · "Gecə növbəsi" (ch4nges family), palette "Xəzər".
    League Spartan, light headlines and thin numerals; small spaced capitals only name things.
-   Night by default, fog/paper as the light theme. One accent, Kəhrəba (amber): waste and heat only, never "click me".
+   Caspian night by default, sea fog as the light theme. One accent, mercan (coral): waste only, never "click me".
    Square corners, 1 px hairlines, spec-sheet tables, meters = hairline + 3 px fill. No gradients, glow or glass. */
 
 :root,
 [data-theme="dark"] {
-  --bg: #0e0f10;
-  --surface: #131416;
-  --panel: #17181a;
-  --sunken: rgba(255, 255, 255, 0.05);
-  --line: rgba(255, 255, 255, 0.12);
-  --line-strong: rgba(255, 255, 255, 0.26);
-  --ink: #f4f4f2;
-  --ink-2: rgba(244, 244, 242, 0.8);
-  --ink-3: rgba(244, 244, 242, 0.62);
-  --ink-4: rgba(244, 244, 242, 0.46);
-  --fill: #f4f4f2;
-  --fill-text: #111213;
-  --amber: #e8a23a;
-  --amber-soft: rgba(232, 162, 58, 0.14);
-  --amber-line: rgba(232, 162, 58, 0.4);
-  --ok: #49b07c;
-  --ok-soft: rgba(73, 176, 124, 0.14);
-  --info: #6cc0d4;
-  --info-soft: rgba(108, 192, 212, 0.12);
-  --coral: #e6765a;
-  --danger: #ef5a4c;
-  --danger-soft: rgba(239, 90, 76, 0.14);
-  --lit: 255, 241, 214; /* lit window rgb */
-  --scrim: rgba(0, 0, 0, 0.55);
-  --band: rgba(255, 255, 255, 0.1);
+  /* Xəzər: the Caspian at night. Coral (mercan) = waste only; sea green = savings; aqua windows. */
+  --bg: #08141a;
+  --surface: #0b1a21;
+  --panel: #0e1e26;
+  --sunken: rgba(214, 243, 240, 0.05);
+  --line: rgba(214, 243, 240, 0.13);
+  --line-strong: rgba(214, 243, 240, 0.27);
+  --ink: #e6f0f2;
+  --ink-2: rgba(230, 240, 242, 0.82);
+  --ink-3: rgba(230, 240, 242, 0.63);
+  --ink-4: rgba(230, 240, 242, 0.47);
+  --fill: #e6f0f2;
+  --fill-text: #08141a;
+  --mercan: #ff6f59;
+  --mercan-soft: rgba(255, 111, 89, 0.15);
+  --mercan-line: rgba(255, 111, 89, 0.42);
+  --ok: #7fd1a8;
+  --ok-soft: rgba(127, 209, 168, 0.14);
+  --info: #7cc7d9;
+  --info-soft: rgba(124, 199, 217, 0.12);
+  --coral: #e7b768; /* status "approved" (confirmed): sand, so it never reads as waste */
+  --danger: #ff5c7a;
+  --danger-soft: rgba(255, 92, 122, 0.14);
+  --lit: 214, 243, 240; /* window light rgb */
+  --scrim: rgba(2, 8, 11, 0.6);
+  --band: rgba(214, 243, 240, 0.1);
   color-scheme: dark;
 }
 
 [data-theme="light"] {
-  --bg: #e9ebea;
-  --surface: #f5f5f3;
-  --panel: #f5f5f3;
-  --sunken: rgba(17, 18, 19, 0.05);
-  --line: rgba(17, 18, 19, 0.14);
-  --line-strong: rgba(17, 18, 19, 0.3);
-  --ink: #111213;
-  --ink-2: #33373b;
-  --ink-3: #55595d;
-  --ink-4: #6a6d70;
-  --fill: #111213;
-  --fill-text: #f5f5f3;
-  --amber: #a9660f;
-  --amber-soft: rgba(169, 102, 15, 0.12);
-  --amber-line: rgba(169, 102, 15, 0.4);
-  --ok: #2f7d55;
-  --ok-soft: rgba(47, 125, 85, 0.12);
-  --info: #2b7f93;
-  --info-soft: rgba(43, 127, 147, 0.1);
-  --coral: #b4533a;
-  --danger: #c2402f;
-  --danger-soft: rgba(194, 64, 47, 0.1);
-  --lit: 60, 52, 40;
-  --scrim: rgba(17, 18, 19, 0.35);
-  --band: rgba(17, 18, 19, 0.09);
+  /* Xəzər by day: sea fog, deep teal ink, darker coral for contrast. */
+  --bg: #e6eeee;
+  --surface: #f2f7f7;
+  --panel: #f2f7f7;
+  --sunken: rgba(8, 20, 26, 0.05);
+  --line: rgba(8, 20, 26, 0.14);
+  --line-strong: rgba(8, 20, 26, 0.3);
+  --ink: #08141a;
+  --ink-2: #26383f;
+  --ink-3: #47585e;
+  --ink-4: #5d6c71;
+  --fill: #08141a;
+  --fill-text: #f2f7f7;
+  --mercan: #c8442f;
+  --mercan-soft: rgba(200, 68, 47, 0.12);
+  --mercan-line: rgba(200, 68, 47, 0.4);
+  --ok: #1f7a55;
+  --ok-soft: rgba(31, 122, 85, 0.12);
+  --info: #22778b;
+  --info-soft: rgba(34, 119, 139, 0.1);
+  --coral: #9a6b14;
+  --danger: #c22d4a;
+  --danger-soft: rgba(194, 45, 74, 0.1);
+  --lit: 11, 40, 52;
+  --scrim: rgba(8, 20, 26, 0.35);
+  --band: rgba(8, 20, 26, 0.09);
   color-scheme: light;
 }
 
@@ -85,10 +87,10 @@
   --color-accent: var(--ink);
   --color-accent-strong: var(--ink);
   --color-accent-weak: var(--sunken);
-  --color-waste: var(--amber);
-  --color-waste-weak: var(--amber-soft);
-  --color-waste-line: var(--amber-line);
-  --color-amber: var(--amber);
+  --color-waste: var(--mercan);
+  --color-waste-weak: var(--mercan-soft);
+  --color-waste-line: var(--mercan-line);
+  --color-mercan: var(--mercan);
   --color-ok: var(--ok);
   --color-ok-weak: var(--ok-soft);
   --color-warn: var(--info);
@@ -150,7 +152,7 @@ body {
 }
 
 ::selection {
-  background: var(--amber-soft);
+  background: var(--mercan-soft);
 }
 
 /* Native select: hairline frame, room for the chevron. */

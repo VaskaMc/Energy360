@@ -79,7 +79,7 @@ export default function FindingsPage() {
   const medianLead = leads.length ? [...leads].sort((a, b) => a.lead_days! - b.lead_days!)[Math.floor(leads.length / 2)].lead_days! : null;
 
   const stats = [
-    { value: num(summary.excess_kwh), label: ["kVt·saat", "artıq"], amber: true },
+    { value: num(summary.excess_kwh), label: ["kVt·saat", "artıq"], waste: true },
     { value: num(summary.excess_kwh * tariff), label: ["AZN", "itki"] },
     { value: `${num(share * 100, 1)} %`, label: ["illik", "sərfiyyatın"] },
     medianLead != null
@@ -100,16 +100,16 @@ export default function FindingsPage() {
 
       <section>
         <p className="eyebrow flex items-center gap-4 text-ink-3">
-          <span className="h-px w-10 bg-amber" aria-hidden />
+          <span className="h-px w-10 bg-mercan" aria-hidden />
           {summary.building.name} · {year} · {num(summary.series.length)} saat
         </p>
         <h1 className="display mt-6 text-[52px] md:text-[76px]">Görünməyən itkini tapın.</h1>
         <p className="mt-5 max-w-[920px] text-[20px] font-light leading-[1.5] text-ink-2 md:text-[23px]">
-          {year}-ci ildə bina gözləniləndən <span className="text-amber">{num(summary.excess_kwh)} kVt·saat</span> artıq sərf edib. Ən böyük üç tapıntı itkinin{" "}
+          {year}-ci ildə bina gözləniləndən <span className="text-mercan">{num(summary.excess_kwh)} kVt·saat</span> artıq sərf edib. Ən böyük üç tapıntı itkinin{" "}
           {pct(top3 / summary.excess_kwh, 0)}-ni izah edir:{" "}
           {sorted.slice(0, 3).map((e, i, arr) => (
             <span key={e.ep_id} className="whitespace-nowrap">
-              <button className="inline text-ink underline decoration-line-strong decoration-1 underline-offset-[6px] hover:decoration-amber" onClick={() => setOpen(e.ep_id)}>
+              <button className="inline text-ink underline decoration-line-strong decoration-1 underline-offset-[6px] hover:decoration-mercan" onClick={() => setOpen(e.ep_id)}>
                 {causeTitle(e.cause_class).toLowerCase()}
               </button>
               {i < arr.length - 2 ? ", " : i === arr.length - 2 ? " və " : "."}
@@ -123,7 +123,7 @@ export default function FindingsPage() {
               <path d="M2 7h10M8 3l4 4-4 4" />
             </svg>
           </Button>
-          <button className="eyebrow border-b border-line-strong pb-1.5 text-ink hover:border-amber" onClick={() => facadeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+          <button className="eyebrow border-b border-line-strong pb-1.5 text-ink hover:border-mercan" onClick={() => facadeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
             Canlı təkrar
           </button>
         </div>
@@ -132,8 +132,8 @@ export default function FindingsPage() {
       <section aria-label="Əsas rəqəmlər" className="mt-16 grid grid-cols-2 border-y border-line md:grid-cols-4">
         {stats.map((s, i) => (
           <div key={i} className={cx("flex items-center gap-3.5 py-7 pr-4", i > 0 && "md:border-l md:border-line md:pl-6")}>
-            <span className={cx("numeral text-[44px] md:text-[54px]", s.amber ? "text-amber" : "text-ink")}>{s.value}</span>
-            <span className="text-[30px] font-extralight text-amber" aria-hidden>
+            <span className={cx("numeral text-[44px] md:text-[54px]", s.waste ? "text-mercan" : "text-ink")}>{s.value}</span>
+            <span className="text-[30px] font-extralight text-mercan" aria-hidden>
               /
             </span>
             <span className="eyebrow text-[10.5px] text-ink-3">
@@ -262,7 +262,7 @@ function FacadeSection({
       <div className="mb-5 flex flex-wrap items-end justify-between gap-5">
         <div>
           <h2 className="eyebrow text-ink-3">Binanın ili · hər pəncərə bir saat</h2>
-          <p className="mt-2 text-[15px] text-ink-4">Sütunlar həftələr, sətirlər günün saatları. Kəhrəba pəncərəyə klikləyin: tapıntı açılır.</p>
+          <p className="mt-2 text-[15px] text-ink-4">Sütunlar həftələr, sətirlər günün saatları. Mərcan rəngli pəncərəyə klikləyin: tapıntı açılır.</p>
         </div>
         <div className="flex items-center gap-6 text-[13px] text-ink-3">
           <span className="flex items-center gap-2">
@@ -270,7 +270,7 @@ function FacadeSection({
             normal saat
           </span>
           <span className="flex items-center gap-2">
-            <span className="h-[7px] w-3 bg-amber" aria-hidden />
+            <span className="h-[7px] w-3 bg-mercan" aria-hidden />
             artıq sərfiyyat
           </span>
         </div>
@@ -328,7 +328,7 @@ function FacadeSection({
             .slice(0, 4)
             .map((a) => (
               <li key={a.e.ep_id} className="grid grid-cols-[150px_1fr_auto] items-baseline gap-6 py-3.5 text-[15px]">
-                <span className="eyebrow text-amber">{day(a.at)} · siqnal</span>
+                <span className="eyebrow text-mercan">{day(a.at)} · siqnal</span>
                 <button className="text-left hover:underline" onClick={() => onPick(a.e.ep_id)}>
                   {rank.get(a.e.ep_id)}. {causeTitle(a.e.cause_class)} <span className="text-ink-4">· {a.e.part_of_day}</span>
                 </button>
@@ -387,7 +387,7 @@ function FindingsTable({
                 </td>
                 <td className="num py-5 text-right text-ink-2">{num(e.excess_kwh)}</td>
                 <td className="py-5 pl-6">
-                  <p className="num text-right text-[17px] text-amber">{num(e.excess_kwh * tariff)}</p>
+                  <p className="num text-right text-[17px] text-mercan">{num(e.excess_kwh * tariff)}</p>
                   <div className="mt-2">
                     <Meter value={e.excess_kwh / max} />
                   </div>
@@ -425,7 +425,7 @@ function ReportTable({ rows, onOpen }: { rows: Episode[]; onOpen: (id: number) =
               <td className="num whitespace-nowrap py-4 pr-4">{e.start_date}</td>
               <td className="num whitespace-nowrap py-4 pr-4">{e.end_date}</td>
               <td className="whitespace-nowrap py-4 pr-4 text-ink-2">{e.part_of_day}</td>
-              <td className="num py-4 text-right text-amber">{num(e.excess_kwh, 1)}</td>
+              <td className="num py-4 text-right text-mercan">{num(e.excess_kwh, 1)}</td>
               <td className="py-4 pl-6 pr-4">{causeTitle(e.cause_class)}</td>
               <td className="max-w-[380px] py-4 text-[14px] text-ink-3">{e.evidence}</td>
             </tr>

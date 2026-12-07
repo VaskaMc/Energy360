@@ -45,7 +45,7 @@ export function PageHeader({ kicker, title, sub, right }: { kicker: string; titl
     <header className="mb-12 flex flex-wrap items-end justify-between gap-6">
       <div className="min-w-0">
         <p className="eyebrow flex items-center gap-4 text-ink-3">
-          <span className="h-px w-10 bg-amber" aria-hidden />
+          <span className="h-px w-10 bg-mercan" aria-hidden />
           {kicker}
         </p>
         <h1 className="display mt-5 text-[44px] text-ink md:text-[56px]">{title}</h1>
@@ -153,7 +153,7 @@ export function Empty({ title, body, action }: { title: string; body?: React.Rea
   return (
     <div className="border-y border-line py-20">
       <p className="eyebrow flex items-center gap-4 text-ink-3">
-        <span className="h-px w-10 bg-amber" aria-hidden />
+        <span className="h-px w-10 bg-mercan" aria-hidden />
         ENERGY360
       </p>
       <h1 className="display mt-5 text-[48px]">{title}</h1>
@@ -213,11 +213,11 @@ export function Notice({ tone = "warn", children }: { tone?: "warn" | "info" | "
 }
 
 /** Hairline meter with a 3 px fill. */
-export function Meter({ value, tone = "amber" }: { value: number; tone?: "amber" | "ink" | "ok" }) {
+export function Meter({ value, tone = "waste" }: { value: number; tone?: "waste" | "ink" | "ok" }) {
   return (
     <div className="relative h-[3px] bg-line" aria-hidden>
       <div
-        className={cx("absolute inset-y-0 left-0", tone === "amber" ? "bg-amber" : tone === "ok" ? "bg-ok" : "bg-ink-2")}
+        className={cx("absolute inset-y-0 left-0", tone === "waste" ? "bg-mercan" : tone === "ok" ? "bg-ok" : "bg-ink-2")}
         style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }}
       />
     </div>

@@ -8,9 +8,9 @@ import { isChronic, type Day } from "@/lib/series";
 const C = {
   actual: "var(--ink)",
   expected: "var(--ink-4)",
-  waste: "var(--amber)",
-  wasteFill: "var(--amber-soft)",
-  wasteStrong: "var(--amber-line)",
+  waste: "var(--mercan)",
+  wasteFill: "var(--mercan-soft)",
+  wasteStrong: "var(--mercan-line)",
   band: "var(--band)",
   grid: "var(--line)",
   axis: "var(--ink-4)",

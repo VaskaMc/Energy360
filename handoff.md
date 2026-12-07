@@ -142,13 +142,14 @@ table), which judges and the team found tiring and unorganised. The new UI tells
   are in the account menu (top right).
 - Design "Gecə növbəsi" (ch4nges family, picked by Artoghrul from the comparison canvas
   https://claude.ai/artifact/PxupxVXH3hJp63XQK9pNij): **League Spartan** (Jost was the first pick but has no ə/Ə),
-  headlines 300, big numerals 200 (`.numeral`), small spaced capitals only to name things (`.eyebrow`), night palette by
-  default with fog/paper light theme (toggle in the top bar, saved in localStorage), ONE accent amber "Kəhrəba" = waste
-  only, square corners, hairlines, spec-sheet tables, meters = hairline + 3 px fill (`Meter`), status colours fixed:
-  approved coral, needs-check cyan, rejected grey, verified/measured green, always with their word. Tokens and theme
-  variables in `web/app/globals.css`; legacy token names (accent, waste…) map onto the new palette.
+  headlines 300, big numerals 200 (`.numeral`), small spaced capitals only to name things (`.eyebrow`), square corners,
+  hairlines, spec-sheet tables, meters = hairline + 3 px fill (`Meter`). **Palette "Xəzər"** (also picked on the canvas):
+  Caspian night `#08141a` / panel `#0e1e26`, ink `#e6f0f2`, ONE accent **mərcan** (coral) `#ff6f59` = waste only
+  (CSS `--mercan`, Tailwind `mercan`), sea green `#7fd1a8` = savings/verified, aqua window light; sea-fog light theme
+  (toggle in the top bar). Status colours fixed: approved sand, needs-check cyan, rejected grey, measured green, always
+  with their word. All tokens in `web/app/globals.css`; legacy names (accent, waste…) map onto the palette.
 - Signature visual: `components/Facade.tsx`, the building's year as windows (52 weeks × 24 hours, real data). Amber =
-  hours inside a finding where the meter ran above the expected load, so it always matches the findings table. ▶ replays
+  hours (mərcan) inside a finding where the meter ran above the expected load, so it always matches the findings table. ▶ replays
   the year week by week; alerts appear at the early-warning alarm time (`/early-warning`), with avoidable AZN.
 - Dev: `ENERGY360_DEV_CORS=1 .venv/bin/uvicorn backend.main:app --port 8765` and in `web/`:
   `NEXT_PUBLIC_API_BASE=http://127.0.0.1:8765 npm run dev` → http://localhost:3000. Build: `cd web && npm run build`.

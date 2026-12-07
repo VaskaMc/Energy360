@@ -42,7 +42,7 @@ export function TopBar() {
     <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
       <div className="mx-auto flex h-[72px] max-w-[1440px] items-center gap-10 px-6 md:px-16">
         <Link href="/" className="shrink-0 text-[19px] font-light tracking-[0.3em] text-ink" aria-label="Energy360">
-          ENERGY<span className="text-amber">360</span>
+          ENERGY<span className="text-mercan">360</span>
         </Link>
         <nav className="mx-auto hidden items-center gap-8 lg:flex" aria-label="Bölmələr">
           {NAV.map((n) => {
@@ -50,7 +50,7 @@ export function TopBar() {
             return (
               <Link key={n.href} href={n.href} className={cx("eyebrow transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink")} aria-current={active ? "page" : undefined}>
                 {n.label}
-                <span className={cx("mx-auto mt-1 block h-px", active ? "w-full bg-amber" : "w-0")} aria-hidden />
+                <span className={cx("mx-auto mt-1 block h-px", active ? "w-full bg-mercan" : "w-0")} aria-hidden />
               </Link>
             );
           })}
@@ -157,7 +157,7 @@ function AccountMenu() {
                 <span className="block text-[16px] font-light text-ink">{ROLE_LABEL[p.role]}</span>
                 <span className="block text-[13px] text-ink-4">{ROLE_HINT[p.role]}</span>
               </span>
-              {p.user_id === me.user_id ? <span className="h-[7px] w-[7px] rounded-full bg-amber" aria-hidden /> : <span className="text-ink-4">→</span>}
+              {p.user_id === me.user_id ? <span className="h-[7px] w-[7px] rounded-full bg-mercan" aria-hidden /> : <span className="text-ink-4">→</span>}
             </button>
           ))}
           {analyses.length > 1 && (
