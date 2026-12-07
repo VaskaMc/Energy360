@@ -126,6 +126,24 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - [ ] Assistant (`backend/assistant.py`) topics map to V2 cause texts; check routing with the new cause classes.
 
 
+## 2026-12-08 · Logo, brand folder, favicon, OG image
+
+- **Logo:** ENER + buta + Y360, the buta (redrawn from Buta.az's public-domain "Paisley muster 01", last hand edit in
+  Illustrator by Artoghrul) takes the G's place. League Spartan Light letters as outlines; buta = cap height × 1.3,
+  centred on the mid-line, 410 font units from R and Y (same as the E–N–E–R gaps).
+- **`brand/`** (repo root): every logo/symbol/app-icon/favicon/social file in SVG + PNG, `favicon.ico`, the master SVG
+  in `source/`, `README.md` (rules + colours + contrast), `energy360-logobook.pdf` (12 pages).
+  Logobook page with downloads: https://claude.ai/artifact/XKCWechkCpyvvPZNKewR4B
+- **Three cuts by size:** Full (buta ≥ 64 px), Simple (thick outline = letter stem weight, 20–63 px), Badge (night tile
+  + solid buta, favicon 16–48 px). Don't use the Full cut small: the dot ring turns to noise.
+- **In the app:** `web/components/Logo.tsx` (Simple wordmark in the top bar, generated from `brand/`; colours from
+  `--buta` and `--mercan`, so it follows the theme), `web/app/favicon.ico`, `icon.svg`, `apple-icon.png`,
+  `opengraph-image.png` + `twitter-image.png` (with `.alt.txt`), `manifest.ts`, `public/icons/`. `layout.tsx` now sets
+  `metadataBase` (https://energy360.artoghrul.com), Open Graph / Twitter text, and theme-color per scheme.
+- The OG image's facade strip is a screenshot of the live app's real facade (demo building), not a drawing.
+- Motion (a4ed656, 2026-12-07): facade dusk intro, count-up numerals, drawn hairlines/chart lines, rising rows, sliding
+  drawer, flashing replay alerts; everything is off under `prefers-reduced-motion`.
+
 ## 2026-12-07 · New frontend: Next.js in `web/` (main UI at `/`, old UI at `/classic/`)
 
 Why: the old single-page UI showed everything at once (8 equal panels, mono + spaced capitals, long cause text in the

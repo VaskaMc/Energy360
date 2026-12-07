@@ -17,5 +17,7 @@ demo-data/
 !web/package.json
 !web/package-lock.json
 !web/tsconfig.json
+# brand book PDF
+!brand/*.pdf
 ml/data/
 ml/data_server/

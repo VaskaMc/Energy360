@@ -7,6 +7,7 @@ import { ROLE_HINT, ROLE_LABEL, useApp } from "@/lib/store";
 import { dateTime, num } from "@/lib/format";
 import { cx } from "./ui";
 import { UploadDialog } from "./UploadDialog";
+import { Logo } from "./Logo";
 
 const NAV = [
   { href: "/", label: "Tapıntılar" },
@@ -41,8 +42,8 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
       <div className="mx-auto flex h-[72px] max-w-[1440px] items-center gap-10 px-6 md:px-16">
-        <Link href="/" className="shrink-0 text-[19px] font-light tracking-[0.3em] text-ink" aria-label="Energy360">
-          ENERGY<span className="text-mercan">360</span>
+        <Link href="/" className="shrink-0 text-ink" aria-label="Energy360 · ana səhifə">
+          <Logo height={22} className="block" />
         </Link>
         <nav className="mx-auto hidden items-center gap-8 lg:flex" aria-label="Bölmələr">
           {NAV.map((n) => {
