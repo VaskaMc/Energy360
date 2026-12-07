@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+/* Energy360 visual system: calm, light, made for long reading.
+   One sans for all interface text; tabular figures for numbers; colour carries meaning only:
+   blue = measured, grey dashed = expected, red = waste, green = done/verified, amber = needs attention. */
+
+@theme {
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-sunken: #f9fafb;
+  --color-line: #e6e8ec;
+  --color-line-strong: #d0d5dd;
+  --color-ink: #101828;
+  --color-ink-2: #475467;
+  --color-ink-3: #667085;
+  --color-ink-4: #98a2b3;
+
+  --color-accent: #3056d3;
+  --color-accent-strong: #2545b0;
+  --color-accent-weak: #eef2ff;
+
+  --color-waste: #d92d20;
+  --color-waste-weak: #fef3f2;
+  --color-waste-line: #fecdca;
+
+  --color-ok: #067647;
+  --color-ok-weak: #ecfdf3;
+  --color-warn: #b54708;
+  --color-warn-weak: #fffaeb;
+
+  --radius-card: 14px;
+  --radius-control: 9px;
+
+  --shadow-pop: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 4px 8px -4px rgb(16 24 40 / 0.08);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  font-feature-settings: "kern";
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Native select with room for the chevron (fixes the cramped arrow of the old UI). */
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--color-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23667085' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  padding: 0 40px 0 12px;
+  height: 38px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.select:hover {
+  border-color: var(--color-ink-4);
+}
+
+.field {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-size: 14px;
+  width: 100%;
+}
+textarea.field {
+  height: auto;
+  padding: 10px 12px;
+}
+
+input[type="range"] {
+  accent-color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

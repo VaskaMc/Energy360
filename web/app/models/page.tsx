@@ -1,0 +1,200 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { download, get, post } from "@/lib/api";
+import { dateTime, num, pctPoints } from "@/lib/format";
+import { useApp } from "@/lib/store";
+import type { ModelEntry } from "@/lib/types";
+import { Button, Card, Empty, Label, Notice, Segmented, cx } from "@/components/ui";
+
+const KIND: Record<ModelEntry["kind"], string> = {
+  builtin: "Energy360",
+  onnx: "ONNX fayl",
+  endpoint: "HTTPS servis",
+  csv: "CSV proqnoz",
+};
+
+export default function ModelsPage() {
+  const { analysisId, summary, me, reloadAll } = useApp();
+  const [rows, setRows] = useState<ModelEntry[] | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [kind, setKind] = useState<"onnx" | "endpoint" | "csv">("onnx");
+  const [name, setName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: "info" | "error"; text: string } | null>(null);
+
+  const load = useCallback(() => {
+    if (!analysisId) return;
+    get<ModelEntry[]>(`/api/analyses/${analysisId}/models`)
+      .then((r) => {
+        setRows(r);
+        setMissing(false);
+      })
+      .catch(() => setMissing(true));
+  }, [analysisId]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (!summary) return <Empty title="Əvvəlcə fayl yükləyin" body="Modellər eyni binanın eyni saatları üzərində müqayisə olunur." />;
+  const canAdd = me?.role === "engineer" || me?.role === "analyst";
+
+  const add = async () => {
+    const fd = new FormData();
+    fd.append("kind", kind);
+    fd.append("name", name.trim() || KIND[kind]);
+    if (kind === "endpoint") fd.append("url", url.trim());
+    else if (file) fd.append("file", file);
+    setBusy(true);
+    setMsg(null);
+    try {
+      await post(`/api/analyses/${analysisId}/models`, fd);
+      setName("");
+      setFile(null);
+      setUrl("");
+      setMsg({ tone: "info", text: "Model yoxlanıldı və cədvələ əlavə edildi." });
+      load();
+    } catch (e) {
+      setMsg({ tone: "error", text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const activate = async (m: ModelEntry) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await post<{ analysis_id: string }>(`/api/analyses/${analysisId}/models/${m.model_id}/activate`);
+      await reloadAll(r.analysis_id);
+      setMsg({ tone: "info", text: `Tapıntılar "${m.name}" modeli ilə yenidən hesablandı. Yeni təhlil açıldı.` });
+    } catch (e) {
+      setMsg({ tone: "error", text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const best = rows?.[0];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Modellər</h1>
+        <p className="mt-1 max-w-[800px] text-ink-2">
+          Öz modelinizi gətirin. Bütün modellər eyni binanın, anomaliya olmayan eyni saatları üzərində ASHRAE Guideline 14 ölçüləri ilə yoxlanılır. Ən
+          dəqiq modeli seçib tapıntıları onunla yenidən hesablaya bilərsiniz.
+        </p>
+      </div>
+
+      {missing && <Notice tone="info">Model müqayisəsi xidməti bu serverdə hələ aktiv deyil.</Notice>}
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+
+      {rows && (
+        <Card>
+          <div className="border-b border-line px-6 py-4">
+            <h2 className="text-[16px] font-semibold">Müqayisə</h2>
+            <p className="text-[13px] text-ink-3">Kiçik CV(RMSE) daha yaxşıdır; saatlıq məlumat üçün hədd 30 %, NMBE üçün ±10 %</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-[13.5px]">
+              <thead className="text-[12.5px] text-ink-3">
+                <tr className="border-b border-line">
+                  <th className="px-6 py-2.5 font-medium">Model</th>
+                  <th className="px-3 py-2.5 text-right font-medium">CV(RMSE)</th>
+                  <th className="px-3 py-2.5 text-right font-medium">NMBE</th>
+                  <th className="px-3 py-2.5 text-right font-medium">MAE, kVt·s</th>
+                  <th className="px-3 py-2.5 text-right font-medium">R²</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Saat</th>
+                  <th className="px-6 py-2.5" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((m) => (
+                  <tr key={m.model_id} className={cx("border-b border-line last:border-0", m.active && "bg-accent-weak/50")}>
+                    <td className="px-6 py-3">
+                      <p className="font-medium">
+                        {m.name} {m === best && <span className="ml-1.5 text-[12px] font-medium text-ok">ən dəqiq</span>}
+                      </p>
+                      <p className="text-[12.5px] text-ink-3">
+                        {KIND[m.kind]}
+                        {m.kind !== "builtin" && ` · ${dateTime(m.created_at)}`}
+                      </p>
+                    </td>
+                    <td className={cx("num px-3 py-3 text-right font-medium", m.cv_rmse > 30 && "text-warn")}>{pctPoints(m.cv_rmse, 1)}</td>
+                    <td className={cx("num px-3 py-3 text-right", Math.abs(m.nmbe) > 10 && "text-warn")}>{pctPoints(m.nmbe, 1)}</td>
+                    <td className="num px-3 py-3 text-right">{num(m.mae, 1)}</td>
+                    <td className="num px-3 py-3 text-right">{num(m.r2, 3)}</td>
+                    <td className="num px-3 py-3 text-right text-ink-3">{num(m.n_hours)}</td>
+                    <td className="px-6 py-3 text-right">
+                      {m.active ? (
+                        <span className="text-[13px] font-medium text-accent">aktiv</span>
+                      ) : (
+                        canAdd && (
+                          <Button size="sm" disabled={busy} onClick={() => activate(m)}>
+                            Bununla hesabla
+                          </Button>
+                        )
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {canAdd && !missing && (
+        <Card className="p-7">
+          <h2 className="text-[16px] font-semibold">Model əlavə et</h2>
+          <p className="mt-1 text-[13.5px] text-ink-3">
+            Giriş: hər saat üçün <code className="font-mono text-[12.5px]">hour, dow, month, is_workday, temperature, occupancy</code>. Çıxış: gözlənilən
+            kVt·saat. Python pickle faylları qəbul edilmir (təhlükəsizlik).
+          </p>
+          <div className="mt-5">
+            <Segmented
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: "onnx", label: "ONNX fayl" },
+                { value: "endpoint", label: "HTTPS servis" },
+                { value: "csv", label: "CSV proqnoz" },
+              ]}
+            />
+          </div>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <div>
+              <Label htmlFor="m-name">Ad</Label>
+              <input id="m-name" className="field" placeholder="məs. SOCAR data komandası, XGBoost v3" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            {kind === "endpoint" ? (
+              <div>
+                <Label htmlFor="m-url">Ünvan (https)</Label>
+                <input id="m-url" className="field" placeholder="https://…/predict" value={url} onChange={(e) => setUrl(e.target.value)} />
+              </div>
+            ) : (
+              <div>
+                <Label htmlFor="m-file">{kind === "onnx" ? "ONNX faylı" : "CSV (timestamp, expected_kwh)"}</Label>
+                <input id="m-file" type="file" accept={kind === "onnx" ? ".onnx" : ".csv"} className="field pt-1.5" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              </div>
+            )}
+          </div>
+          <p className="mt-3 text-[13px] text-ink-3">
+            {kind === "endpoint" && "Servisə POST {\"features\": [...]} göndərilir (1000 sətirlik hissələrlə), cavab {\"expected_kwh\": [...]} gözlənilir. Limit 10 saniyə."}
+            {kind === "csv" && "Şablonu yükləyin, expected_kwh sütununu öz modelinizlə doldurun və geri yükləyin."}
+            {kind === "onnx" && "float32 matris, sütunlar yuxarıdakı sırada. Nümunə: ml/examples/ qovluğunda."}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button variant="primary" disabled={busy || (kind === "endpoint" ? !url : !file)} onClick={add}>
+              {busy ? "Yoxlanılır…" : "Yoxla və əlavə et"}
+            </Button>
+            <Button onClick={() => download(`/api/analyses/${analysisId}/models/template.csv`, "energy360-template.csv")}>Şablon CSV</Button>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}

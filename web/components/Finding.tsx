@@ -1,0 +1,408 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { get, post } from "@/lib/api";
+import { causeTitle, rankedCauses, statusOf } from "@/lib/causes";
+import { alarmDay, azn, day, daysBetween, kwh, num, period } from "@/lib/format";
+import { findingDaily, hoursBetween, isChronic, shiftDate } from "@/lib/series";
+import { useApp } from "@/lib/store";
+import type { EarlyWarning, Episode, EpisodeDetail, Hour } from "@/lib/types";
+import { DetailChart, Legend, Spark, CHART } from "./charts";
+import { InterventionSection } from "./Intervention";
+import { Button, Notice, StatusText, cx } from "./ui";
+
+type EW = EarlyWarning["items"][number];
+
+export function FindingRow({
+  e,
+  rank,
+  tariff,
+  series,
+  ew,
+  active,
+  onOpen,
+}: {
+  e: Episode;
+  rank: number;
+  tariff: number;
+  series: Hour[];
+  ew?: EW;
+  active: boolean;
+  onOpen: () => void;
+}) {
+  const daily = useMemo(() => findingDaily(series, e).map((d) => d.v), [series, e]);
+  const top = rankedCauses(e)[0];
+  const chronic = isChronic(e);
+  return (
+    <button
+      onClick={onOpen}
+      className={cx(
+        "group grid w-full grid-cols-[36px_1fr_auto] items-center gap-4 border-b border-line px-5 py-4 text-left transition-colors last:border-b-0 hover:bg-sunken",
+        active && "bg-accent-weak/60",
+      )}
+    >
+      <span className="flex h-7 w-7 items-center justify-center rounded-full border border-waste-line bg-waste-weak text-[12.5px] font-semibold text-waste">
+        {rank}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-[15px] font-semibold text-ink">{causeTitle(e.cause_class)}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
+          <span>{period(e.start_date, e.end_date)}</span>
+          <span className="text-ink-4">·</span>
+          <span>{e.part_of_day}</span>
+          {top.p && e.causes?.length ? (
+            <>
+              <span className="text-ink-4">·</span>
+              <span>ehtimal {num(top.p * 100)} %</span>
+            </>
+          ) : null}
+          {ew?.lead_days != null && !chronic && (
+            <>
+              <span className="text-ink-4">·</span>
+              <span className="text-accent">siqnal {alarmDay(ew.lead_days)}</span>
+            </>
+          )}
+          <span className="text-ink-4">·</span>
+          <StatusText status={statusOf(e)} />
+        </span>
+      </span>
+      <span className="flex items-center gap-5">
+        <span className="hidden md:block">
+          <Spark values={chronic ? [] : daily} width={110} height={30} />
+        </span>
+        <span className="w-[130px] text-right">
+          <span className="num block text-[16px] font-semibold text-ink">{azn(e.excess_kwh * tariff)}</span>
+          <span className="num block text-[12.5px] text-ink-3">{kwh(e.excess_kwh)}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function PeerStrip({ e }: { e: Episode }) {
+  const ref = e.reference_hour;
+  const peers = e.peer_hours.map((p) => p.actual).sort((a, b) => a - b);
+  if (!ref || !peers.length) return null;
+  const median = peers[Math.floor(peers.length / 2)];
+  const lo = Math.min(...peers, ref.actual) * 0.95;
+  const hi = Math.max(...peers, ref.actual) * 1.03;
+  const x = (v: number) => 4 + ((v - lo) / (hi - lo)) * 92;
+  return (
+    <div className="rounded-lg border border-line p-4">
+      <p className="text-[13.5px] text-ink-2">
+        Ən yüksək saat <span className="font-medium text-ink">{day(ref.timestamp, true)}, {ref.timestamp.slice(11, 16)}</span>:{" "}
+        <span className="num font-medium text-waste">{num(ref.actual, 1)}</span> kVt·s. Eyni saatda, oxşar hava və doluluqda {peers.length} normal saatın
+        medianı <span className="num font-medium text-ink">{num(median, 1)}</span> kVt·s.
+      </p>
+      <div className="relative mt-4 h-8">
+        <div className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
+        {peers.map((v, i) => (
+          <span key={i} className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/45" style={{ left: `${x(v)}%` }} />
+        ))}
+        <span className="absolute top-1/2 h-5 w-[2px] -translate-y-1/2 bg-accent" style={{ left: `${x(median)}%` }} />
+        <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-waste" style={{ left: `${x(ref.actual)}%` }} />
+      </div>
+      <div className="mt-1 flex justify-between text-[12px] text-ink-3">
+        <span>normal saatlar ({e.comparison_method.toLowerCase()})</span>
+        <span className="text-waste">bu tapıntı</span>
+      </div>
+    </div>
+  );
+}
+
+function CauseBars({ e }: { e: Episode }) {
+  const causes = rankedCauses(e);
+  const ranked = Boolean(e.causes?.length);
+  return (
+    <div className="space-y-2.5">
+      {causes.map((c, i) => (
+        <div key={c.code}>
+          <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
+            <span className={i === 0 ? "font-medium text-ink" : "text-ink-2"}>{c.label_az || causeTitle(c.code)}</span>
+            {ranked && <span className="num text-ink-3">{num(c.p * 100)} %</span>}
+          </div>
+          {ranked && (
+            <div className="mt-1 h-1.5 rounded-full bg-sunken">
+              <div className="h-1.5 rounded-full" style={{ width: `${Math.max(c.p * 100, 2)}%`, background: i === 0 ? CHART.waste : "#fda29b" }} />
+            </div>
+          )}
+        </div>
+      ))}
+      {!ranked && <p className="text-[12.5px] text-ink-3">Siqnal səviyyəsi: {e.confidence}</p>}
+    </div>
+  );
+}
+
+const REASONS = {
+  approved: ["Səbəb yerində təsdiqləndi", "BMS jurnalı ilə uyğun gəlir", "Alt-sayğac göstərir"],
+  needs_check: ["Yerində yoxlama lazımdır", "Alt-sayğac məlumatı lazımdır", "Əlavə kontekst lazımdır"],
+  rejected: ["Planlı tədbir idi", "Sayğac xətası", "Qəbul edilən istismar rejimi"],
+};
+
+function DecisionPanel({ d, onSaved }: { d: EpisodeDetail; onSaved: () => void }) {
+  const { me, analysisId } = useApp();
+  const [status, setStatus] = useState<keyof typeof REASONS | null>(null);
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const role = me?.role;
+  const can = (s: keyof typeof REASONS) => role === "engineer" || (role === "operator" && s === "needs_check");
+
+  const save = async () => {
+    if (!status) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await post(`/api/analyses/${analysisId}/episodes/${d.ep_id}/decision`, {
+        status,
+        reason: reason || REASONS[status][0],
+        note,
+        version: d.decision?.version ?? 0,
+      });
+      setStatus(null);
+      setNote("");
+      onSaved();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section>
+      <h3 className="mb-2 text-[14px] font-semibold">Mühəndis qərarı</h3>
+      {d.decision ? (
+        <p className="mb-3 text-[13.5px] text-ink-2">
+          <StatusText status={statusOf(d)} /> · {d.decision.reason}
+          {d.decision.note ? ` · ${d.decision.note}` : ""} <span className="text-ink-4">(v{d.decision.version})</span>
+        </p>
+      ) : (
+        <p className="mb-3 text-[13.5px] text-ink-3">Hələ qərar verilməyib.</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant={status === "approved" ? "primary" : "secondary"} disabled={!can("approved")} onClick={() => setStatus("approved")}>
+          Təsdiqlə
+        </Button>
+        <Button size="sm" variant={status === "needs_check" ? "primary" : "secondary"} disabled={!can("needs_check")} onClick={() => setStatus("needs_check")}>
+          Yoxlama istə
+        </Button>
+        <Button size="sm" variant={status === "rejected" ? "primary" : "danger"} disabled={!can("rejected")} onClick={() => setStatus("rejected")}>
+          Rədd et
+        </Button>
+      </div>
+      {role !== "engineer" && role !== "operator" && <p className="mt-2 text-[12.5px] text-ink-4">Bu rol yalnız baxa bilər.</p>}
+      {status && (
+        <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+          <select className="select w-full" value={reason} onChange={(e) => setReason(e.target.value)}>
+            {REASONS[status].map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <textarea className="field" rows={2} placeholder="Qeyd (istəyə bağlı)" value={note} onChange={(e) => setNote(e.target.value)} />
+          {err && <Notice tone="error">{err}</Notice>}
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setStatus(null)}>
+              Ləğv et
+            </Button>
+            <Button size="sm" variant="primary" onClick={save} disabled={busy}>
+              {busy ? "Yazılır…" : "Qərarı yaz"}
+            </Button>
+          </div>
+        </div>
+      )}
+      {d.decision_history.length > 1 && (
+        <details className="mt-3 text-[13px] text-ink-3">
+          <summary className="cursor-pointer">Qərar tarixçəsi ({d.decision_history.length})</summary>
+          <ul className="mt-2 space-y-1">
+            {d.decision_history.map((h) => (
+              <li key={h.version}>
+                v{h.version} · {h.status} · {h.reason} · {h.user_id} · {h.timestamp.slice(0, 16).replace("T", " ")}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+export function FindingDrawer({
+  e,
+  rank,
+  ew,
+  onClose,
+}: {
+  e: Episode | null;
+  rank: number;
+  ew?: EW;
+  onClose: () => void;
+}) {
+  const { summary, analysisId, reloadEpisodes, reloadAll } = useApp();
+  const [detail, setDetail] = useState<EpisodeDetail | null>(null);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!e || !analysisId) return setDetail(null);
+    let alive = true;
+    get<EpisodeDetail>(`/api/analyses/${analysisId}/episodes/${e.ep_id}`).then((d) => alive && setDetail(d));
+    return () => {
+      alive = false;
+    };
+  }, [e, analysisId, tick]);
+
+  useEffect(() => {
+    const esc = (k: KeyboardEvent) => k.key === "Escape" && onClose();
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+
+  const hours = useMemo(() => {
+    if (!e || !summary) return [];
+    if (isChronic(e)) {
+      // a representative 4 weeks for a whole-year pattern
+      return hoursBetween(summary.series, shiftDate(e.end_date, -27), e.end_date);
+    }
+    const len = daysBetween(e.start_date, e.end_date);
+    const padDays = Math.min(4, Math.max(2, Math.round(len / 4)));
+    const h = hoursBetween(summary.series, shiftDate(e.start_date, -padDays), shiftDate(e.end_date, padDays));
+    return h.length > 24 * 60 ? h.filter((_, i) => i % 3 === 0) : h;
+  }, [e, summary]);
+
+  if (!e || !summary) return null;
+  const tariff = summary.building.tariff;
+  const chronic = isChronic(e);
+  const saved = async () => {
+    setTick((t) => t + 1);
+    await reloadEpisodes();
+    await reloadAll();
+  };
+  const steps = (detail?.explanation?.steps_az ?? e.action.split(";")).map((s) => s.trim()).filter(Boolean);
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={`Tapıntı ${rank}`}>
+      <div className="absolute inset-0 bg-[rgb(16_24_40/0.28)]" onClick={onClose} />
+      <aside className="relative flex h-full w-[min(760px,100vw)] flex-col bg-surface shadow-[var(--shadow-pop)]">
+        <header className="flex items-start gap-4 border-b border-line px-7 py-5">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-waste-line bg-waste-weak text-[13px] font-semibold text-waste">
+            {rank}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[19px] font-semibold leading-snug">{causeTitle(e.cause_class)}</h2>
+            <p className="mt-1 text-[13.5px] text-ink-3">
+              {period(e.start_date, e.end_date)} · {e.part_of_day} · {e.equipment_hint}
+            </p>
+          </div>
+          <button onClick={onClose} className="rounded-md p-1.5 text-ink-3 hover:bg-sunken hover:text-ink" aria-label="Bağla">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
+            </svg>
+          </button>
+        </header>
+
+        <div className="flex-1 space-y-7 overflow-y-auto px-7 py-6">
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <p className="text-[12.5px] text-ink-3">Artıq sərfiyyat</p>
+              <p className="num text-[20px] font-semibold text-waste">{kwh(e.excess_kwh)}</p>
+            </div>
+            <div>
+              <p className="text-[12.5px] text-ink-3">Dəyəri</p>
+              <p className="num text-[20px] font-semibold">{azn(e.excess_kwh * tariff)}</p>
+            </div>
+            <div>
+              <p className="text-[12.5px] text-ink-3">{ew && !chronic ? "Erkən siqnal" : "Müddət"}</p>
+              <p className="num text-[20px] font-semibold">
+                {ew?.lead_days != null && !chronic ? alarmDay(ew.lead_days) : `${num(daysBetween(e.start_date, e.end_date))} gün`}
+              </p>
+            </div>
+          </div>
+          {ew && !chronic && ew.lead_days != null && (
+            <Notice tone="info">
+              Energy360 bunu canlı rejimdə {day(ew.alarm_at ?? e.start_date)} tarixində ({alarmDay(ew.lead_days)}) siqnal edərdi. Siqnaldan sonra
+              reaksiya verilsəydi təxminən <b className="num">{kwh(ew.avoidable_kwh)}</b> (<b className="num">{azn(ew.avoidable_azn)}</b>) qənaət olunardı.
+            </Notice>
+          )}
+
+          <section>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-[14px] font-semibold">{chronic ? "Son 4 həftə, saatlıq" : "Dövr, saatlıq"}</h3>
+              <Legend
+                items={[
+                  { label: "Faktiki", color: CHART.actual },
+                  { label: "Gözlənilən", color: CHART.expected, dash: true },
+                  { label: "Artıq", color: "rgba(217,45,32,0.35)", fill: true },
+                ]}
+              />
+            </div>
+            <DetailChart hours={hours} episode={chronic ? { ...e, start_date: hours[0]?.timestamp.slice(0, 10) ?? e.start_date } : e} />
+          </section>
+
+          <section className="grid gap-6 md:grid-cols-2">
+            <div>
+              <h3 className="mb-3 text-[14px] font-semibold">Ehtimal olunan səbəb</h3>
+              <CauseBars e={e} />
+              <p className="mt-3 text-[13.5px] leading-relaxed text-ink-2">{e.cause}</p>
+            </div>
+            <div>
+              <h3 className="mb-3 text-[14px] font-semibold">Nə etməli</h3>
+              <ol className="space-y-2 text-[13.5px] text-ink-2">
+                {steps.map((s, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span className="num mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sunken text-[11.5px] font-semibold text-ink-3">{i + 1}</span>
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-[14px] font-semibold">Sübut</h3>
+            <PeerStrip e={e} />
+            <p className="mt-3 text-[13.5px] text-ink-2">{e.evidence}</p>
+            <details className="mt-2 text-[13px] text-ink-3">
+              <summary className="cursor-pointer">Müqayisə olunan {e.peer_count} normal saat</summary>
+              <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-line">
+                <table className="w-full text-left text-[12.5px]">
+                  <thead className="sticky top-0 bg-sunken text-ink-3">
+                    <tr>
+                      <th className="px-3 py-1.5 font-medium">Saat</th>
+                      <th className="px-3 py-1.5 text-right font-medium">Faktiki</th>
+                      <th className="px-3 py-1.5 text-right font-medium">°C</th>
+                      <th className="px-3 py-1.5 text-right font-medium">Nəfər</th>
+                    </tr>
+                  </thead>
+                  <tbody className="num">
+                    {e.peer_hours.map((p) => (
+                      <tr key={p.timestamp} className="border-t border-line">
+                        <td className="px-3 py-1.5">
+                          {day(p.timestamp, true)} {p.timestamp.slice(11, 16)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right">{num(p.actual, 1)}</td>
+                        <td className="px-3 py-1.5 text-right">{num(p.temperature, 1)}</td>
+                        <td className="px-3 py-1.5 text-right">{num(p.occupancy)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+
+          {detail ? (
+            <>
+              <DecisionPanel d={detail} onSaved={saved} />
+              <InterventionSection detail={detail} onSaved={saved} />
+            </>
+          ) : (
+            <p className="text-[13px] text-ink-4">Qərar məlumatı yüklənir…</p>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}

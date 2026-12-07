@@ -25,6 +25,10 @@ from .verification import Record, measure
 from .seasonal import Settings, compute
 
 app = FastAPI(docs_url=None, redoc_url=None)
+if os.environ.get("ENERGY360_DEV_CORS"):  # local Next.js dev server on another port
+    from fastapi.middleware.cors import CORSMiddleware
+
+    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"], allow_methods=["*"], allow_headers=["*"])
 ROOT = Path(__file__).resolve().parents[1]
 DB = Path(
     os.getenv(
@@ -510,12 +514,13 @@ def export(
     )
 
 
-dist = ROOT / "frontend/dist"
+dist = ROOT / "frontend/dist"  # classic UI (vanilla JS), kept at /classic/
+web = ROOT / "web/out"  # Next.js static export, the main UI at /
 
 
 class Panel(StaticFiles):
     async def __call__(self, scope, receive, send):
-        if not (dist / "index.html").is_file():
+        if not (Path(self.directory) / "index.html").is_file():
             response = JSONResponse(
                 {"service": "Energy360", "api": "/openapi.json", "frontend": "pending"}
                 if scope["path"] == "/"
@@ -526,4 +531,5 @@ class Panel(StaticFiles):
         return await super().__call__(scope, receive, send)
 
 
-app.mount("/", Panel(directory=dist, html=True, check_dir=False))
+app.mount("/classic", Panel(directory=dist, html=True, check_dir=False))
+app.mount("/", Panel(directory=web if (web / "index.html").is_file() else dist, html=True, check_dir=False))

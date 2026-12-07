@@ -1,0 +1,167 @@
+export type Role = "engineer" | "operator" | "analyst" | "executive";
+
+export interface Me {
+  user_id: string;
+  role: Role;
+  building_ids: string[];
+  demo_profiles: { user_id: string; role: Role; building_ids: string[] }[];
+}
+
+export interface Building {
+  building_id: string;
+  name: string;
+  floors: number;
+  rooms_per_floor: number;
+  area: number;
+  common_ratio: number;
+  tariff: number;
+  protected_rooms: number;
+}
+
+export interface AnalysisMeta {
+  analysis_id: string;
+  building_id: string;
+  sha256: string;
+  equipment_sha256?: string | null;
+  model_version: string;
+  created_at: string;
+  episode_count: number;
+  total_kwh: number;
+  excess_kwh: number;
+}
+
+export interface Hour {
+  timestamp: string;
+  meter_observed: boolean;
+  actual: number;
+  baseline: number;
+  temperature: number;
+  occupancy: number;
+  regime: string;
+}
+
+export interface Summary extends AnalysisMeta {
+  equipment: { name: string; kwh: number }[];
+  series: Hour[];
+  issues: string[];
+  building: Building;
+  interventions: Intervention[];
+  baseline_model?: string;
+}
+
+export interface Cause {
+  code: string;
+  label_az: string;
+  p: number;
+}
+
+export interface Decision {
+  status: "approved" | "rejected" | "needs_check";
+  reason: string;
+  note: string;
+  version: number;
+  user_id: string;
+  timestamp: string;
+}
+
+export interface Episode {
+  row_no: number;
+  ep_id: number;
+  start_date: string;
+  end_date: string;
+  part_of_day: string;
+  excess_kwh: number;
+  cause: string;
+  evidence: string;
+  cause_class: string;
+  causes?: Cause[];
+  equipment_hint: string;
+  action: string;
+  confidence: string;
+  signal_z: number;
+  kind: string;
+  monthly_kwh: Record<string, number>;
+  reference_hour: Hour;
+  peer_hours: Hour[];
+  peer_count: number;
+  comparison_method: string;
+  decision: Decision | null;
+}
+
+export interface EpisodeDetail extends Episode {
+  decision_history: Decision[];
+  explanation: { source: string; steps_az: string[]; text_az: string };
+}
+
+export interface Intervention {
+  ep_id: number;
+  version: number;
+  route: "bms" | "site";
+  equipment: string;
+  notice: string;
+  diagnosis: string;
+  completion: string | null;
+  action: string;
+  measurement?: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface SimResult {
+  annual_kwh_per_building: number;
+  gross_azn: number;
+  fee_azn: number;
+  integration_azn: number;
+  first_year_net_azn: number;
+  recurring_net_azn: number;
+}
+
+export interface EarlyWarning {
+  method: string;
+  false_alarms_per_year?: number;
+  items: {
+    ep_id: number;
+    start: string;
+    end: string;
+    alarm_at: string | null;
+    lead_days: number | null;
+    duration_days: number;
+    excess_kwh: number;
+    kwh_after_alarm: number;
+    avoidable_kwh: number;
+    avoidable_azn: number;
+  }[];
+}
+
+export interface Trajectory {
+  items: {
+    ep_id: number;
+    slope_kwh_per_day: number;
+    r2: number;
+    days_to_threshold: number | null;
+    next_30d_kwh: number;
+    next_30d_azn: number;
+    projection: { date: string; excess_kwh: number }[];
+  }[];
+}
+
+export interface Forecast {
+  from: string;
+  to: string;
+  weather_source: "open-meteo" | "climatology";
+  daily: { date: string; expected_kwh: number; p10: number; p90: number; if_unfixed_kwh: number }[];
+  total: { expected_kwh: number; expected_azn: number; unfixed_extra_kwh: number; unfixed_extra_azn: number };
+  backtest: { mape_daily: number; cv_rmse_hourly: number; nmbe: number; window: string };
+}
+
+export interface ModelEntry {
+  model_id: string;
+  name: string;
+  kind: "builtin" | "onnx" | "endpoint" | "csv";
+  cv_rmse: number;
+  nmbe: number;
+  mae: number;
+  r2: number;
+  n_hours: number;
+  active: boolean;
+  created_at: string;
+}

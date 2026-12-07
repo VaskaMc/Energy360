@@ -1,0 +1,66 @@
+// Same origin in production (FastAPI serves this app). In development set NEXT_PUBLIC_API_BASE,
+// e.g. http://127.0.0.1:8765, and start the API with ENERGY360_DEV_CORS=1.
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
+
+let currentUser = "u_engineer";
+export function setApiUser(id: string) {
+  currentUser = id;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function handle<T>(res: Response): Promise<T> {
+  if (res.ok) return (await res.json()) as T;
+  let code = "error";
+  let message = `Sorğu alınmadı (${res.status})`;
+  try {
+    const body = await res.json();
+    const d = body?.detail;
+    if (typeof d === "string") message = d;
+    else if (d) {
+      code = d.code ?? code;
+      message = d.message ?? d.code ?? message;
+    }
+  } catch {
+    /* not json */
+  }
+  throw new ApiError(res.status, code, message);
+}
+
+export async function get<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(API_BASE + path, { ...init, headers: { "X-User-Id": currentUser, ...(init?.headers ?? {}) } });
+  return handle<T>(res);
+}
+
+export async function post<T>(path: string, body?: unknown): Promise<T> {
+  const isForm = body instanceof FormData;
+  const res = await fetch(API_BASE + path, {
+    method: "POST",
+    headers: { "X-User-Id": currentUser, ...(isForm ? {} : { "Content-Type": "application/json" }) },
+    body: isForm ? body : JSON.stringify(body ?? {}),
+  });
+  return handle<T>(res);
+}
+
+export function fileUrl(path: string) {
+  return API_BASE + path;
+}
+
+export async function download(path: string, filename: string) {
+  const res = await fetch(API_BASE + path, { headers: { "X-User-Id": currentUser } });
+  if (!res.ok) return handle(res);
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

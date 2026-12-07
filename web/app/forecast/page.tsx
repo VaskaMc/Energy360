@@ -1,0 +1,215 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { get } from "@/lib/api";
+import { causeTitle } from "@/lib/causes";
+import { alarmDay, azn, day, kwh, num, pctPoints, period } from "@/lib/format";
+import { useApp } from "@/lib/store";
+import type { EarlyWarning, Forecast, Trajectory } from "@/lib/types";
+import { Legend, LineChart, CHART } from "@/components/charts";
+import { Card, Empty, Notice, Segmented, Skeleton } from "@/components/ui";
+
+export default function ForecastPage() {
+  const { analysisId, summary, episodes } = useApp();
+  const [days, setDays] = useState<"14" | "30">("30");
+  const [fc, setFc] = useState<Forecast | null>(null);
+  const [ew, setEw] = useState<EarlyWarning | null>(null);
+  const [tr, setTr] = useState<Trajectory | null>(null);
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    if (!analysisId) return;
+    let alive = true;
+    setFc(null);
+    get<Forecast>(`/api/analyses/${analysisId}/forecast?days=${days}`)
+      .then((r) => alive && setFc(r))
+      .catch(() => alive && setMissing(true));
+    return () => {
+      alive = false;
+    };
+  }, [analysisId, days]);
+
+  useEffect(() => {
+    if (!analysisId) return;
+    get<EarlyWarning>(`/api/analyses/${analysisId}/early-warning`).then(setEw).catch(() => setEw(null));
+    get<Trajectory>(`/api/analyses/${analysisId}/trajectory`).then(setTr).catch(() => setTr(null));
+  }, [analysisId]);
+
+  const byId = useMemo(() => new Map(episodes.map((e) => [e.ep_id, e])), [episodes]);
+  const rank = useMemo(() => new Map([...episodes].sort((a, b) => b.excess_kwh - a.excess_kwh).map((e, i) => [e.ep_id, i + 1])), [episodes]);
+
+  if (!summary) return <Empty title="Əvvəlcə fayl yükləyin" body="Proqnoz binanın öyrənilmiş modelinə əsaslanır." />;
+
+  const ewItems = (ew?.items ?? []).filter((i) => i.lead_days != null).sort((a, b) => b.avoidable_kwh - a.avoidable_kwh);
+  const ewSaved = ewItems.reduce((s, i) => s + i.avoidable_azn, 0);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Proqnoz</h1>
+        <p className="mt-1 max-w-[780px] text-ink-2">
+          Eyni model üç sual cavablandırır: itkini nə qədər tez tutmaq olardı, açıq problem hara gedir və gələn ay nə qədər enerji və pul lazım olacaq.
+        </p>
+      </div>
+
+      {missing && <Notice tone="info">Proqnoz xidməti bu serverdə hələ aktiv deyil.</Notice>}
+
+      <Card className="p-7">
+        <div className="mb-1 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-[17px] font-semibold">Erkən xəbərdarlıq</h2>
+            <p className="mt-1 max-w-[680px] text-[13.5px] text-ink-3">
+              İl saat-saat yenidən oynadılır, model yalnız keçmişi görür. Hər tapıntı üçün siqnalın neçənci gün çıxacağı və reaksiya verilsəydi nə qədər
+              qənaət olunacağı göstərilir.
+            </p>
+          </div>
+          {ewItems.length > 0 && (
+            <div className="text-right">
+              <p className="text-[12.5px] text-ink-3">Vaxtında reaksiya ilə qənaət</p>
+              <p className="num text-[24px] font-semibold text-ok">{azn(ewSaved)}</p>
+            </div>
+          )}
+        </div>
+        {ew ? (
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-[13.5px]">
+              <thead className="text-[12.5px] text-ink-3">
+                <tr className="border-b border-line">
+                  <th className="py-2 pr-3 font-medium">Tapıntı</th>
+                  <th className="px-3 py-2 font-medium">Dövr</th>
+                  <th className="px-3 py-2 text-right font-medium">Siqnal</th>
+                  <th className="px-3 py-2 text-right font-medium">Davam etdi</th>
+                  <th className="py-2 pl-3 text-right font-medium">Qarşısı alınardı</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ewItems.map((i) => {
+                  const e = byId.get(i.ep_id);
+                  return (
+                    <tr key={i.ep_id} className="border-b border-line last:border-0">
+                      <td className="py-3 pr-3">
+                        <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-waste-weak text-[11px] font-semibold text-waste">{rank.get(i.ep_id)}</span>
+                        {e ? causeTitle(e.cause_class) : `#${i.ep_id}`}
+                      </td>
+                      <td className="px-3 py-3 text-ink-2">{period(i.start, i.end)}</td>
+                      <td className="num px-3 py-3 text-right font-medium text-accent">{alarmDay(i.lead_days ?? 0)}</td>
+                      <td className="num px-3 py-3 text-right text-ink-2">{num(i.duration_days)} gün</td>
+                      <td className="num py-3 pl-3 text-right">
+                        <span className="font-medium">{azn(i.avoidable_azn)}</span> <span className="text-ink-3">· {kwh(i.avoidable_kwh)}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="mt-3 text-[12.5px] text-ink-3">
+              {ew.method}
+              {ew.false_alarms_per_year != null && ` Normal dövrlərdə yalançı siqnal: ildə ${num(ew.false_alarms_per_year, 1)}.`}
+            </p>
+          </div>
+        ) : (
+          !missing && <Skeleton className="mt-5 h-40 w-full" />
+        )}
+      </Card>
+
+      {tr && tr.items.length > 0 && (
+        <Card className="p-7">
+          <h2 className="text-[17px] font-semibold">Açıq problem hara gedir</h2>
+          <p className="mt-1 text-[13.5px] text-ink-3">Tədricən artan itkilər üçün trend davam etsə nə olacaq (düzəldilməsə)</p>
+          <div className="mt-5 grid gap-6 md:grid-cols-2">
+            {tr.items.map((t) => {
+              const e = byId.get(t.ep_id);
+              return (
+                <div key={t.ep_id} className="rounded-lg border border-line p-5">
+                  <p className="font-medium">
+                    {rank.get(t.ep_id)}. {e ? causeTitle(e.cause_class) : `#${t.ep_id}`}
+                  </p>
+                  <p className="mt-1 text-[13.5px] text-ink-2">
+                    İtki hər gün təxminən <span className="num font-medium text-ink">{num(t.slope_kwh_per_day, 1)} kVt·s</span> artır
+                    {t.days_to_threshold != null && (
+                      <>
+                        ; <span className="num font-medium text-ink">{num(t.days_to_threshold)} gün</span> sonra gözləniləndən 30 % yuxarı olar
+                      </>
+                    )}
+                    . Növbəti 30 gündə <span className="num font-medium text-waste">{azn(t.next_30d_azn)}</span> ({kwh(t.next_30d_kwh)}).
+                  </p>
+                  <div className="mt-3">
+                    <LineChart
+                      height={140}
+                      labels={t.projection.map((p) => p.date)}
+                      lines={[{ name: "Gündəlik itki", values: t.projection.map((p) => p.excess_kwh), color: CHART.waste }]}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      <Card className="p-7">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-[17px] font-semibold">Gələn {days} gün</h2>
+            <p className="mt-1 text-[13.5px] text-ink-3">
+              {fc ? `${day(fc.from, true)} – ${day(fc.to, true)} · hava: ${fc.weather_source === "open-meteo" ? "Open-Meteo proqnozu" : "bu günlərin tipik havası"}` : "Gözlənilən gündəlik sərfiyyat və ehtimal aralığı"}
+            </p>
+          </div>
+          <Segmented
+            value={days}
+            onChange={setDays}
+            options={[
+              { value: "14", label: "14 gün" },
+              { value: "30", label: "30 gün" },
+            ]}
+          />
+        </div>
+        {fc ? (
+          <>
+            <div className="mb-5 grid gap-6 sm:grid-cols-3">
+              <div>
+                <p className="text-[12.5px] text-ink-3">Gözlənilən sərfiyyat</p>
+                <p className="num text-[20px] font-semibold">{kwh(fc.total.expected_kwh)}</p>
+                <p className="num text-[13px] text-ink-3">{azn(fc.total.expected_azn)}</p>
+              </div>
+              <div>
+                <p className="text-[12.5px] text-ink-3">Problemlər düzəldilməsə əlavə</p>
+                <p className="num text-[20px] font-semibold text-waste">+{kwh(fc.total.unfixed_extra_kwh)}</p>
+                <p className="num text-[13px] text-ink-3">{azn(fc.total.unfixed_extra_azn)}</p>
+              </div>
+              <div>
+                <p className="text-[12.5px] text-ink-3">Modelin keçmiş dəqiqliyi</p>
+                <p className="num text-[20px] font-semibold">±{pctPoints(fc.backtest.mape_daily, 1)}</p>
+                <p className="text-[13px] text-ink-3">
+                  gündəlik xəta · saatlıq CV(RMSE) {pctPoints(fc.backtest.cv_rmse_hourly, 1)}
+                </p>
+              </div>
+            </div>
+            <Legend
+              items={[
+                { label: "Gözlənilən", color: CHART.actual },
+                { label: "Düzəldilməsə", color: CHART.waste, dash: true },
+                { label: "Ehtimal aralığı (P10–P90)", color: "rgba(48,86,211,0.18)", fill: true },
+              ]}
+            />
+            <div className="mt-2">
+              <LineChart
+                labels={fc.daily.map((d) => d.date)}
+                band={{ lo: fc.daily.map((d) => d.p10), hi: fc.daily.map((d) => d.p90), name: "P10–P90" }}
+                lines={[
+                  { name: "Gözlənilən", values: fc.daily.map((d) => d.expected_kwh), color: CHART.actual, width: 2 },
+                  { name: "Düzəldilməsə", values: fc.daily.map((d) => d.if_unfixed_kwh), color: CHART.waste, dash: true },
+                ]}
+              />
+            </div>
+            <p className="mt-3 text-[12.5px] text-ink-3">
+              Dəqiqlik {fc.backtest.window} dövründə yoxlanılıb (model həmin dövrü görməyib). ASHRAE Guideline 14 həddi saatlıq CV(RMSE) üçün 30 %-dir.
+            </p>
+          </>
+        ) : (
+          !missing && <Skeleton className="h-[260px] w-full" />
+        )}
+      </Card>
+    </div>
+  );
+}
