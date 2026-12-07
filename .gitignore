@@ -17,3 +17,5 @@ demo-data/
 !web/package.json
 !web/package-lock.json
 !web/tsconfig.json
+ml/data/
+ml/data_server/

@@ -248,6 +248,7 @@ def analyze(hourly, equipment, config):
             cause=f.cause,
             evidence=f.evidence,
             cause_class=f.cls,
+            causes=f.causes,  # ranked [{"code", "label_az", "p"}]; p is None without the learned model
             equipment_hint=f.equipment,
             action=f.action,
             confidence=f.confidence,

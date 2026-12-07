@@ -50,22 +50,25 @@ def regimes(df: pd.DataFrame) -> np.ndarray:
 
 
 def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: list[dict] | None = None,
-             staff: int | None = None, occ_estimated: bool = False) -> list[detect.Finding]:
-    """Residuals of the given baseline → classified findings, largest first."""
+             staff: int | None = None, params: dict | None = None, use_model: bool = True,
+             occ_estimated: bool = False) -> list[detect.Finding]:
+    """Residuals of the given baseline → classified findings, largest first.
+    `params` overrides detect.DEFAULTS (thresholds tuned on the synthetic bench)."""
+    p = detect.params(params)
     y = df["kwh"].to_numpy(float)
     sigma = np.maximum(np.asarray(sigma, float), 0.5)
-    clean = np.abs(y - pred) < 3 * sigma
+    clean = np.abs(y - pred) < p["clean_k"] * sigma
     base = Baseline(np.asarray(pred, float), sigma, clean, 0.0, 0.0, pred, pred, {})
-    out = detect.detect_all(df, base, staff, shoulder=not occ_estimated)
-    out = _net_chronic(out)
-    floor = max(50.0, 2e-4 * float(np.nansum(y)))
+    out = detect.detect_all(df, base, staff, p, shoulder=not occ_estimated)
+    out = _net_chronic(out, p["net_chronic_min"])
+    floor = max(p["floor_abs"], p["floor_rel"] * float(np.nansum(y)))
     out = sorted((f for f in out if f.kwh >= floor), key=lambda f: -f.kwh)
     for f in out:
-        classify.classify(df, base, f, equipment)
+        classify.classify(df, base, f, equipment, use_model)
     return out
 
 
-def _net_chronic(out: list[detect.Finding]) -> list[detect.Finding]:
+def _net_chronic(out: list[detect.Finding], min_kwh: float = 300.0) -> list[detect.Finding]:
     """A non-working-day run inside a chronic non-working-day uplift already contains that uplift.
     Count only what is above it; drop the run if what is left is small."""
     chronic = [f for f in out if f.kind == "nonwork_uplift"]
@@ -79,7 +82,7 @@ def _net_chronic(out: list[detect.Finding]) -> list[detect.Finding]:
     for f in out:
         if f.kind == "run" and f.part == detect.NONWORK:
             adj = np.array([v - per_hour.get(int(i), 0.0) for i, v in zip(f.hours, f.excess_by_hour)])
-            if adj.sum() < 300:
+            if adj.sum() < min_kwh:
                 continue
             f.excess_by_hour, f.kwh = adj, float(adj.sum())
         kept.append(f)

@@ -23,6 +23,31 @@ NONWORK = "qeyri-iş günü"
 ALLDAY = "bütün gün"
 WORK_PARTS = ["gecə", "səhər tezdən", "iş saatları", "axşam"]
 
+# Detection thresholds, exposed so the bench (ml/bench.py) can tune them on synthetic years.
+DEFAULTS: dict[str, float] = {
+    "z_unit": 3.0,  # a day × day-part unit is flagged at this z
+    "z_bridge": 1.5,  # one weaker unit between two flagged ones keeps the run going
+    "z_run": 5.0,  # a multi-day run must reach this combined z
+    "z_single": 4.5,  # a single-day run must reach this z
+    "min_kwh": 25.0,  # a run must carry at least this excess
+    "spike_z": 6.0,  # hourly z for spikes
+    "spike_min_kwh": 15.0,
+    "allday_overlap": 0.6,  # day-part runs overlapping this share are one 24-hour problem
+    "allday_min_parts": 3,
+    "extend_z": 2.0,  # off-hours runs extend to non-working days when those hours reach this z
+    "nw_min_kwh_h": 2.0,  # non-working-day uplift: minimum kWh/h above the workday night
+    "nw_min_months": 2,
+    "sh_min_kwh_h": 3.0,  # shoulder hours: minimum kWh/h above the same day's night
+    "clean_k": 3.0,  # hours within clean_k·sigma are "clean" for references
+    "floor_abs": 50.0,  # findings below max(floor_abs, floor_rel·annual kWh) are dropped
+    "floor_rel": 2e-4,
+    "net_chronic_min": 300.0,  # a non-working-day run left after netting the chronic uplift
+}
+
+
+def params(over: dict | None = None) -> dict:
+    return {**DEFAULTS, **(over or {})}
+
 
 @dataclass
 class Finding:
@@ -42,6 +67,7 @@ class Finding:
     evidence: str = ""
     confidence: str = "orta"
     fixability: float = 0.9
+    causes: list = field(default_factory=list)  # ranked [{"code", "label_az", "p"}]
 
     @property
     def days(self) -> int:
@@ -95,12 +121,14 @@ def _hours_in(df, track, dates):
     return np.flatnonzero(d & df["work"].to_numpy() & (df["part"].to_numpy() == track))
 
 
-def find_runs(df: pd.DataFrame, base: Baseline) -> list[Finding]:
+def find_runs(df: pd.DataFrame, base: Baseline, p: dict | None = None) -> list[Finding]:
+    p = params(p)
     r = df["kwh"].to_numpy(float) - base.expected
     r = np.nan_to_num(r)
     units = _units(df, r, base.sigma**2)
     out = []
-    for track, seg in _segment(units):
+    segs = _segment(units, p["z_unit"], p["z_bridge"], p["z_run"], p["z_single"], p["min_kwh"])
+    for track, seg in segs:
         idx = _hours_in(df, track, set(seg["date"]))
         ex = r[idx]
         out.append(
@@ -122,10 +150,10 @@ def find_runs(df: pd.DataFrame, base: Baseline) -> list[Finding]:
                 },
             )
         )
-    return _merge_allday(df, out)
+    return _merge_allday(df, out, p["allday_overlap"], p["allday_min_parts"])
 
 
-def _merge_allday(df: pd.DataFrame, runs: list[Finding]) -> list[Finding]:
+def _merge_allday(df: pd.DataFrame, runs: list[Finding], overlap=0.6, min_parts=3) -> list[Finding]:
     """If the same days are flagged in ≥3 day-parts (or night+evening+non-work), it is one
     24-hour problem, which the official table calls 'bütün gün'."""
     used: set[int] = set()
@@ -138,11 +166,11 @@ def _merge_allday(df: pd.DataFrame, runs: list[Finding]) -> list[Finding]:
             if j == i or j in used or b.part == a.part:
                 continue
             ov = (min(a.end, b.end) - max(a.start, b.start)).days + 1
-            if ov >= 0.6 * min(a.days, b.days):
+            if ov >= overlap * min(a.days, b.days):
                 group.append(j)
         parts = {runs[k].part for k in group}
         offparts = parts & {"gecə", "axşam", "səhər tezdən", NONWORK}
-        if len(parts) >= 3 and len(offparts) >= 2:
+        if len(parts) >= min_parts and len(offparts) >= 2:
             used.update(group)
             hours = np.concatenate([runs[k].hours for k in group])
             ex = np.concatenate([runs[k].excess_by_hour for k in group])
@@ -342,7 +370,7 @@ def _merge_shoulder(fs: list[Finding]) -> list[Finding]:
 OFF_PARTS = {"gecə": [23, 0, 1, 2, 3, 4], "səhər tezdən": [5, 6, 7], "axşam": [18, 19, 20, 21, 22]}
 
 
-def _extend_to_all_days(df: pd.DataFrame, base: Baseline, runs: list[Finding]) -> list[Finding]:
+def _extend_to_all_days(df: pd.DataFrame, base: Baseline, runs: list[Finding], extend_z=2.0) -> list[Finding]:
     """A unit left on at night is left on every night, working day or not. Off-hours runs
     found on working days are extended to the same hours of non-working days in their
     period when those hours are also elevated; 'bütün gün' findings count every hour of
@@ -356,7 +384,7 @@ def _extend_to_all_days(df: pd.DataFrame, base: Baseline, runs: list[Finding]) -
         in_rng = (d >= np.datetime64(f.start)) & (d <= np.datetime64(f.end))
         if f.kind == "run" and f.part in OFF_PARTS:
             extra = np.flatnonzero(in_rng & ~work & np.isin(h, OFF_PARTS[f.part]))
-            if len(extra) and r[extra].sum() / np.sqrt(var[extra].sum()) >= 2.0:
+            if len(extra) and r[extra].sum() / np.sqrt(var[extra].sum()) >= extend_z:
                 f.hours = np.concatenate([f.hours, extra])
                 f.excess_by_hour = np.concatenate([f.excess_by_hour, r[extra]])
                 f.kwh = float(f.excess_by_hour.sum())
@@ -387,15 +415,18 @@ def _extend_to_all_days(df: pd.DataFrame, base: Baseline, runs: list[Finding]) -
     return keep
 
 
-def detect_all(df: pd.DataFrame, base: Baseline, staff: int | None = None, shoulder: bool = True) -> list[Finding]:
-    runs = _extend_to_all_days(df, base, find_runs(df, base))
+def detect_all(df: pd.DataFrame, base: Baseline, staff: int | None = None, p: dict | None = None,
+               shoulder: bool = True) -> list[Finding]:
+    p = params(p)
+    runs = _extend_to_all_days(df, base, find_runs(df, base, p), p["extend_z"])
     taken = np.zeros(len(df), bool)
     for f in runs:
         taken[f.hours] = True
-    spikes = find_spikes(df, base, taken)
+    spikes = find_spikes(df, base, taken, p["spike_z"], p["spike_min_kwh"])
     cross = []
     # The shoulder-hour check needs real occupancy ("unoccupied" evening hours); skip it when occupancy is estimated.
-    for f in find_nonwork_uplift(df, base) + (find_shoulder_hours(df, base, staff) if shoulder else []):
+    shoulders = find_shoulder_hours(df, base, staff, p["sh_min_kwh_h"]) if shoulder else []
+    for f in find_nonwork_uplift(df, base, p["nw_min_kwh_h"], int(p["nw_min_months"])) + shoulders:
         # a cross-regime finding that mostly re-counts hours a run already explains is a duplicate
         if f.kind == "shoulder_hours" and taken[f.hours].mean() > 0.3:
             keep = ~taken[f.hours]

@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import causes as learned
 from .baseline import Baseline
 from .detect import ALLDAY, NONWORK, Finding
 
@@ -108,6 +109,12 @@ CLASSES: dict[str, tuple[str, list[str], str, float]] = {
         "Həmin gün üçün istismar jurnalını yoxlayın; təkrarlanarsa avtomatik bilet açılır",
         0.3,
     ),
+    "BASELOAD_CREEP": (
+        "Baza yükü tədricən artır: gecə və qeyri-iş saatlarında da daimi yük gündən-günə böyüyür (yeni daimi avadanlıq, söndürülməyən server/İT yükü, nasos və ya klapan nasazlığı)",
+        ["light", "server"],
+        "Gecə 02:00 baza yükünü həftəlik izləyin; son vaxtlar əlavə olunmuş daimi yükləri (server, nasos, kompressor) və klapanları yoxlayın",
+        0.7,
+    ),
     "SPIKE": (
         "Qısa müddətli pik (avadanlığın işə düşməsi, nasazlıq və ya sayğac xətası)",
         ["ahu", "chiller"],
@@ -157,7 +164,8 @@ def _twin_days(df: pd.DataFrame, base: Baseline, f: Finding) -> str:
     return f"; eyni temperaturda {len(tw)} normal gün ({span}): {tw['k'].mean():.0f} kVt·saat/saat"
 
 
-def classify(df: pd.DataFrame, base: Baseline, f: Finding, equipment: list[dict] | None = None) -> Finding:
+def classify(df: pd.DataFrame, base: Baseline, f: Finding, equipment: list[dict] | None = None,
+             use_model: bool = True) -> Finding:
     t = f.detail.get("mean_temp", np.nan)
     daily = _daily(df, f)
     ramp = _ramp(daily)
@@ -188,6 +196,14 @@ def classify(df: pd.DataFrame, base: Baseline, f: Finding, equipment: list[dict]
         cls = "CHANGEOVER_OVERLAP"
     else:
         cls = "PLUG_HEATERS" if _onset_late(df, f) else "HEATING_OVERRUN"
+
+    f.detail["rule_cls"] = cls
+    ranked = learned.rank(df, base.expected, f) if use_model else None
+    if ranked and ranked[0]["code"] in CLASSES:
+        cls = ranked[0]["code"]
+        f.causes = ranked
+    else:  # no model (file or scikit-learn missing): the rule class, uncalibrated
+        f.causes = [{"code": cls, "label_az": learned.LABELS_AZ.get(cls, cls), "p": None}]
 
     cause, eq_keys, action, fix = CLASSES[cls]
     f.cls, f.cause, f.action, f.fixability = cls, cause, action, fix
