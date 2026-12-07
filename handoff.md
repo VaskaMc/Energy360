@@ -2,7 +2,7 @@
 
 Living document. Whoever touches the repo updates it before stopping: what changed, why, what is next.
 
-Last update: 2026-12-07 (Claude session with Artoghrul): deployed, autodeploy on push to main. Live final: **2026-12-11**, new Excel on the day.
+Last update: 2026-12-07 (Claude session with Artoghrul): deployed, autodeploy on push to main. Branch `predict-arena`: forecast + model arena (section below). Live final: **2026-12-11**, new Excel on the day.
 
 ## Where things stand
 
@@ -106,6 +106,27 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - [ ] Evidence strings use decimal points inside Azerbaijani text (`30.0 °C`); switch to commas.
 - [ ] Assistant (`backend/assistant.py`) topics map to V2 cause texts; check routing with the new cause classes.
 
+
+## 2026-12-07 · Prediction + model arena (branch `predict-arena`, not merged)
+
+New modules only: `backend/forecast.py`, `backend/arena.py` (FastAPI routers), included at the bottom of `main.py`
+just before the static mount (they import `User`/`Analysis`/`fail`/`db` from main, so import `backend.main` first).
+Test: `python -m backend.check_predict hourly.xlsx equipment.xlsx` (offline, temp DB). `backend.check` still passes.
+
+- `GET /api/analyses/{id}/early-warning?lag_hours=24` — causal hourly CUSUM per regime on z = (actual − stored baseline)/σ;
+  h picked as the smallest value with ≤ 2 false alarms/year on clean hours (dataset 1: h=5, 2 false alarms). Chronic
+  non-working-day rows alarm after 21 days of evidence. Dataset 1: July chiller ramp alarmed 0.54 days after start.
+- `GET .../trajectory` — Theil–Sen + Mann–Kendall (z ≥ 2.33) on daily excess of run/allday findings; 30-day projection.
+  Dataset 1: only the chiller degradation (+34 kWh/day per workday).
+- `GET .../forecast?days=30` — ridge per (workday, hour) on hinge temperatures, occupancy, annual harmonic; trained on
+  "clean" consumption (baseline inside findings, chronic uplift removed). Weather: Open-Meteo only if the window touches
+  today..+16 d, else climatology from the stored year. Backtest Jan–Oct → Nov–Dec: daily MAPE 2.6 %, CV(RMSE) 9.5 %.
+- Arena: `GET /api/models/schema`, `GET .../models/template.csv`, `GET/POST .../models` (onnx | endpoint | csv),
+  `POST .../models/{model_id}/activate` (re-runs e360 findings with that model as baseline → new analysis id; meta has
+  `source_analysis_id`, `source_model_id`). Table `user_models`. `onnxruntime` added to requirements.
+  Demo model: `ml/examples/gbr_example.onnx` (made by `ml/examples/make_onnx_example.py`, needs sklearn + skl2onnx).
+- Caveat for the demo: an uploaded model trained on the same year scores in-sample and absorbs waste. The demo GBR beats
+  the built-in on CV(RMSE) (10.9 vs 12.7 %) but finds 57 MWh in 16 fragments instead of 90 MWh in 8 findings.
 
 ## How to run
 
