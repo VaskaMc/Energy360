@@ -50,9 +50,9 @@ export default function AssistantPage() {
   return (
     <div className="mx-auto max-w-[820px] space-y-5">
       <PageHeader
-        kicker="Köməkçi · yerli model"
+        kicker="Köməkçi"
         title="Binadan soruşun."
-        sub="Rəqəmləri server hesablayır, model yalnız izah edir. Model yerli işləyir (Qwen): binanın məlumatı kənara çıxmır."
+        sub="Rəqəmləri server hesablayır, köməkçi yalnız izah edir. Sualı yerli model (Qwen) və ya qaydalar başa düşür: binanın məlumatı kənara çıxmır."
       />
       <Card className="min-h-[360px] p-6">
         {log.length === 0 && (

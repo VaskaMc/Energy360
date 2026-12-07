@@ -42,6 +42,8 @@ DEFAULTS: dict[str, float] = {
     "floor_abs": 50.0,  # findings below max(floor_abs, floor_rel·annual kWh) are dropped
     "floor_rel": 2e-4,
     "net_chronic_min": 300.0,  # a non-working-day run left after netting the chronic uplift
+    "part_cal": 1.0,  # relabel runs by where their excess sits (e360/parts.py), when the model is present
+    "part_min_p": 0.6,  # ... only when the part model is at least this sure
 }
 
 

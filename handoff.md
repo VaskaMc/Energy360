@@ -119,12 +119,36 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - [ ] **Bench the merged detector** on injected anomalies (the prototype's bench: `../socar-energy-hackathon/engine/sentinel/bench.py`,
       9 anomaly types scored with the jury rules). The prototype pipeline scored 96 % found / 89 % kWh within ±30 %;
       the merged one (V2 baseline) has not been benched yet. Also run V2's own suites (`detector_v2.py --self-test`).
-- [ ] ML training on synthetic buildings (cause probabilities, tuned detector, per-file baseline choice) is running on
-      branch `ml-training`; merge only if its held-out bench is ≥ the current engine.
+- [x] ML training on synthetic buildings: cause ranker merged (7 Dec); day-part calibrator + real-building check merged (8 Dec).
 - [x] Findings table shows the short cause name; full text in the detail drawer (new UI).
 - [ ] Evidence strings use decimal points inside Azerbaijani text (`30.0 °C`); switch to commas.
 - [ ] Assistant (`backend/assistant.py`) topics map to V2 cause texts; check routing with the new cause classes.
 
+
+## 2026-12-08 · Real buildings (BDG2), day-part calibrator, assistant fixes
+
+- **Day-part calibrator (`e360/parts.py`, model `e360/models/part_hgb.joblib`, deployed):** after detection, each
+  run's residual over its period is measured in six day-parts. A small gradient-boosting model, trained on the synthetic train split +
+  BDG2 train buildings, says which official part it is. The run is relabelled only at p ≥ 0.6; then its hours and
+  kWh are recounted, and pieces that land in the same part and period are merged. Off switch: `detect.DEFAULTS["part_cal"] = 0`.
+  Dataset 1 is unchanged (8 rows, 89 874 kWh); `backend.check_robust` passes 24/24.
+- **Real-building check (`ml/bdg2.py`):** 322 real offices/education buildings from BDG2 (16 sites, CC BY-SA 4.0,
+  data outside git). Known waste is planted on top of the untouched meter, and the engine is scored by the jury rules.
+  Held-out buildings: recall 0.398 → **0.550**, kWh ±30 % 0.200 → 0.304, false rows/yr 2.63 → 2.44.
+  Synthetic held-out years: recall 0.759 → 0.778, false rows/yr 3.77 → 3.26. Full tables and intervals are in
+  `ml/README.md`.
+- **Honest headline:** real buildings are much harder than our synthetic years (recall 0.55 vs 0.78). Spikes, single days
+  and holidays are rarely found on real meters.
+- **Assistant (`backend/assistant.py`, `web/app/assistant/page.tsx`):**
+  - The question bubble is readable.
+  - "salam" gets a short help reply.
+  - Latin-keyboard spelling (bosh, ch) works.
+  - "ən böyük" names the finding.
+  - Savings answers give per year and per month.
+  - The suggested questions are ones the rules answer.
+  - The subtitle no longer claims Qwen answers. Qwen (Ollama) is not running on the live server, so all answers there come from the rules.
+- **Compute:** bursts 2 and 3 ran on a temporary Hetzner CPX52 (~1 h), deleted afterwards. The BDG2 baselines are cached
+  locally in `ml/data/bdg2_years/` (git-ignored), so the real-building bench reruns in ~5 min.
 
 ## 2026-12-08 · Logo, brand folder, favicon, OG image
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from . import classify, detect, ingest
+from . import classify, detect, ingest, parts
 from .baseline import Baseline
 
 REGIME_WORK_HOUR = "İş saatı"
@@ -61,6 +61,8 @@ def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: l
     base = Baseline(np.asarray(pred, float), sigma, clean, 0.0, 0.0, pred, pred, {})
     out = detect.detect_all(df, base, staff, p, shoulder=not occ_estimated)
     out = _net_chronic(out, p["net_chronic_min"])
+    if p["part_cal"]:
+        out = parts.calibrate(df, base, out, p["part_min_p"])
     floor = max(p["floor_abs"], p["floor_rel"] * float(np.nansum(y)))
     out = sorted((f for f in out if f.kwh >= floor), key=lambda f: -f.kwh)
     for f in out:
