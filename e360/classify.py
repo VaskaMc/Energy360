@@ -14,6 +14,11 @@ from . import causes as learned
 from .baseline import Baseline
 from .detect import ALLDAY, NONWORK, Finding
 
+# The learned ranker's top cause replaces the rule class only at this probability or above.
+# Below it, ranker and rules are a coin flip on the held-out synthetic bench (ml/README.md),
+# so the explainable rule label is kept; the ranker's top 3 still go out in `causes`.
+RANKER_MIN_P = 0.6
+
 EQ = {
     "chiller": "Mərkəzi çiller və VRF soyutma",
     "ahu": "AHU ventilyasiyası və VAV",
@@ -199,11 +204,13 @@ def classify(df: pd.DataFrame, base: Baseline, f: Finding, equipment: list[dict]
 
     f.detail["rule_cls"] = cls
     ranked = learned.rank(df, base.expected, f) if use_model else None
-    if ranked and ranked[0]["code"] in CLASSES:
-        cls = ranked[0]["code"]
-        f.causes = ranked
+    if ranked:
+        f.causes = ranked  # always the ranker's top 3, even when the label below stays the rule's
+        if ranked[0]["code"] in CLASSES and ranked[0]["p"] >= RANKER_MIN_P:
+            cls = ranked[0]["code"]
     else:  # no model (file or scikit-learn missing): the rule class, uncalibrated
         f.causes = [{"code": cls, "label_az": learned.LABELS_AZ.get(cls, cls), "p": None}]
+    f.detail["cls_source"] = "rules" if cls == f.detail["rule_cls"] else "ranker"
 
     cause, eq_keys, action, fix = CLASSES[cls]
     f.cls, f.cause, f.action, f.fixability = cls, cause, action, fix

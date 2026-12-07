@@ -144,8 +144,9 @@ def metrics(recs: list[dict]) -> dict:
 
 
 def cause_accuracy(recs: list[dict]) -> dict:
-    """Per found truth, the matched row with the largest kWh carries the cause."""
-    n = top1_rule = top1 = top3 = 0
+    """Per found truth, the matched row with the largest kWh carries the cause.
+    `label` scores the class the table shows (cause_class); `top1`/`top3` score the ranked list."""
+    n = top1_rule = top1 = top3 = label = 0
     for r in recs:
         for x in r["res"]:
             if not x["found"]:
@@ -153,10 +154,12 @@ def cause_accuracy(recs: list[dict]) -> dict:
             row = max((r["rows"][i] for i in x["rows"]), key=lambda q: q["kwh"])
             n += 1
             top1_rule += row["rule_cls"] == x["cls"]
+            label += row["cls"] == x["cls"]
             codes = [c["code"] for c in row["causes"]]
             top1 += codes[:1] == [x["cls"]]
             top3 += x["cls"] in codes[:3]
-    return dict(n=n, rules_top1=top1_rule / max(n, 1), top1=top1 / max(n, 1), top3=top3 / max(n, 1))
+    return dict(n=n, rules_top1=top1_rule / max(n, 1), label=label / max(n, 1), top1=top1 / max(n, 1),
+                top3=top3 / max(n, 1))
 
 
 def by_type(recs: list[dict]) -> pd.DataFrame:
