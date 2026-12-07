@@ -7,3 +7,5 @@ python-multipart>=0.0.18
 pydantic>=2.7
 pandas>=2.2
 onnxruntime>=1.18
+scikit-learn==1.9.1  # e360/models/cause_hgb.joblib was trained with this version
+joblib>=1.3

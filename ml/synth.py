@@ -185,10 +185,12 @@ def _inject_one(c: _Ctx, t: str):
     """Return (rows, excess, part) or None if the year has no room for this type."""
     rng, E, temp = c.rng, c.E, c.temp
     U = lambda a, b: float(rng.uniform(a, b))  # noqa: E731
-    hot = lambda days: c.day_temp[days].mean() >= 24  # noqa: E731
+    hot = lambda days: c.day_temp[days].mean() >= 22  # noqa: E731
     warm = lambda days: c.day_temp[days].mean() >= 21  # noqa: E731
     cold = lambda days: c.day_temp[days].mean() <= 8  # noqa: E731
-    mild = lambda days: 12 <= c.day_temp[days].mean() <= 21  # noqa: E731
+    # changeover windows overlap the chiller windows (21–26 °C) so the cause must be told
+    # apart by shape (flat vs. weather-driven vs. growing), not by temperature alone
+    mild = lambda days: 12 <= c.day_temp[days].mean() <= 26  # noqa: E731
     if t == "night_vent":
         days = c.window(7, 45)
         if days is None:

@@ -4,7 +4,7 @@
 
 Each detected row matched to a true anomaly is one sample: features from e360/causes.py,
 label = the truth's cause class. Gradient boosting (HistGradientBoostingClassifier) with
-sigmoid calibration (5-fold CalibratedClassifierCV). Saves e360/models/cause_hgb.joblib and
+sigmoid calibration (3-fold CalibratedClassifierCV). Saves e360/models/cause_hgb.joblib and
 prints top-1/top-3 on the held-out test split next to the rule classifier.
 """
 from __future__ import annotations
@@ -66,9 +66,9 @@ def main(argv=None):
     M = np.nan_to_num(np.array([[d.get(c, 0.0) for c in columns] for d in Xtr], float))
     y = np.array(ytr)
     print(f"train samples {len(y)}, classes {len(set(ytr))}, features {len(columns)}")
-    base = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.06, max_leaf_nodes=31, min_samples_leaf=10,
+    base = HistGradientBoostingClassifier(max_iter=150, learning_rate=0.08, max_leaf_nodes=15, min_samples_leaf=10,
                                           l2_regularization=1.0, random_state=0)
-    model = CalibratedClassifierCV(base, method="sigmoid", cv=5)
+    model = CalibratedClassifierCV(base, method="sigmoid", cv=3)
     model.fit(M, y)
     ev = evaluate(model, columns, recs)
     print(json.dumps(ev, indent=1))

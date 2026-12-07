@@ -75,7 +75,7 @@ def _init():
 
 
 def year(seed: int, params: dict | None = None, use_model: bool = False, feats: bool = True,
-         need_baseline: bool = True) -> dict:
+         need_baseline: bool = True, select: bool = False) -> dict:
     src = _SRC or synth.source()
     raw, staff, truths, info, _E = synth.make_year(seed, src)
     path = YEARS / f"{seed}.npz"
@@ -89,6 +89,25 @@ def year(seed: int, params: dict | None = None, use_model: bool = False, feats: 
     df, pred, sigma, found = engine.run(raw, staff, params, pred, sigma, use_model)
     if not path.exists():
         np.savez(path, pred=pred, sigma=sigma)
+    chosen = "v2_huber"
+    if select:  # task 5: per-file baseline selection, as analyze() would do it
+        from e360 import baselines
+        from e360 import run as e_run
+
+        hp = YEARS / f"{seed}_hgb.npz"
+        regime = e_run.regimes(df)
+        if hp.exists():
+            z = np.load(hp)
+            hgb = (z["pred"], z["sigma"])
+        else:
+            hgb = baselines.hgb_oof(df, regime)
+            np.savez(hp, pred=hgb[0], sigma=hgb[1])
+        flagged = np.zeros(len(df), bool)
+        for f in found:
+            flagged[f.hours] = True
+        chosen, p2, s2, _ = baselines.select(df, regime, (pred, sigma), flagged, hgb=hgb)
+        if chosen != "v2_huber":
+            df, pred, sigma, found = engine.run(raw, staff, params, p2, s2, use_model)
     rows = []
     for f in found:
         r = dict(start=str(f.start.date()), end=str(f.end.date()), part=f.part, kwh=float(f.kwh), kind=f.kind,
@@ -97,7 +116,7 @@ def year(seed: int, params: dict | None = None, use_model: bool = False, feats: 
             r["features"] = causes.features(df, pred, f)
         rows.append(r)
     res, false_rows = score(rows, info["truths"])
-    return dict(seed=seed, test=is_test(seed), info={k: v for k, v in info.items() if k != "truths"},
+    return dict(seed=seed, test=is_test(seed), baseline=chosen, info={k: v for k, v in info.items() if k != "truths"},
                 truths=info["truths"], rows=rows, res=res, false_rows=false_rows, secs=time.time() - t0)
 
 
@@ -105,10 +124,11 @@ def _year_star(a):
     return year(*a)
 
 
-def run_many(seeds, params=None, use_model=False, feats=True, procs=10) -> list[dict]:
+def run_many(seeds, params=None, use_model=False, feats=True, procs=10, select=False) -> list[dict]:
     YEARS.mkdir(parents=True, exist_ok=True)
     with Pool(procs, initializer=_init) as pool:
-        return [r for r in pool.imap_unordered(_year_star, [(s, params, use_model, feats) for s in seeds], chunksize=4) if r]
+        args = [(s, params, use_model, feats, True, select) for s in seeds]
+        return [r for r in pool.imap_unordered(_year_star, args, chunksize=4) if r]
 
 
 def metrics(recs: list[dict]) -> dict:
@@ -164,16 +184,23 @@ def main(argv=None):
     ap.add_argument("--params", help="JSON file with detect.DEFAULTS overrides")
     ap.add_argument("--model", action="store_true", help="rank causes with e360/models/cause_hgb.joblib")
     ap.add_argument("--procs", type=int, default=10)
+    ap.add_argument("--select", action="store_true", help="per-file baseline selection (V2 / HGB / average)")
+    ap.add_argument("--test-only", action="store_true", help="run only the held-out test years")
+    ap.add_argument("--limit", type=int, default=0, help="at most this many years (after --test-only)")
     a = ap.parse_args(argv)
     params = json.loads(Path(a.params).read_text()) if a.params else None
     synth.source()
     t0 = time.time()
-    recs = run_many(range(a.n), params, a.model, True, a.procs)
+    seeds = [s for s in range(a.n) if is_test(s) or not a.test_only]
+    if a.limit:
+        seeds = seeds[: a.limit]
+    recs = run_many(seeds, params, a.model, True, a.procs, a.select)
     wall = time.time() - t0
     recs.sort(key=lambda r: r["seed"])
     out = report(recs, f"{a.tag}: {len(recs)} years in {wall:.0f} s ({np.mean([r['secs'] for r in recs]):.2f} s/year/core)")
     print(by_type([r for r in recs if r["test"]]).to_string())
-    out.update(wall_s=wall, params=params, model=a.model)
+    out.update(wall_s=wall, params=params, model=a.model, select=a.select,
+               baselines_chosen=pd.Series([r["baseline"] for r in recs]).value_counts().to_dict())
     (synth.CACHE / f"bench_{a.tag}.pkl").write_bytes(pickle.dumps(recs))
     (synth.CACHE / f"bench_{a.tag}.json").write_text(json.dumps(out, indent=1, default=str))
     return recs

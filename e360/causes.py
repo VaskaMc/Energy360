@@ -40,6 +40,19 @@ _model = None
 _tried = False
 
 
+def single_thread():
+    """OpenMP in scikit-learn's boosting is ~30× slower than one thread on these tiny inputs
+    (thread start-up and oversubscription), so predictions run single-threaded."""
+    try:
+        from threadpoolctl import threadpool_limits
+
+        return threadpool_limits(1)
+    except ImportError:  # pragma: no cover
+        import contextlib
+
+        return contextlib.nullcontext()
+
+
 def features(df: pd.DataFrame, expected: np.ndarray, f) -> dict:
     """Signature of a finding; uses only what analyze() has (meter, temperature, calendar)."""
     idx = np.asarray(f.hours, int)
@@ -128,7 +141,8 @@ def rank(df: pd.DataFrame, expected: np.ndarray, f, top: int = 3) -> list[dict] 
     feats = features(df, expected, f)
     X = np.array([[feats.get(c, 0.0) for c in m["columns"]]], float)
     X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
-    p = m["model"].predict_proba(X)[0]
-    classes = list(m["model"].classes_)
+    with single_thread():
+        p = m["model"].predict_proba(X)[0]
+    classes = [str(c) for c in m["model"].classes_]
     best = np.argsort(-p)[:top]
     return [{"code": classes[i], "label_az": LABELS_AZ.get(classes[i], classes[i]), "p": round(float(p[i]), 3)} for i in best]

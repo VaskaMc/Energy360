@@ -1,7 +1,9 @@
 """Random search over detect.DEFAULTS on the TRAIN split (cached baselines, so only the
 findings step reruns). Objective = jury score per year: found + 0.5·kWh-within-30 % − 0.25·false rows.
+With --constrained, trials that lose recall or kWh-within-30 % vs the defaults rank last.
 
-    python -m ml.tune --trials 80 --sub 500
+    python -m ml.tune --trials 60 --sub 400
+    python -m ml.tune --trials 40 --sub 400 --constrained --start ml/data/start.json --tag _c
     → ml/data/tune.json (all trials) and ml/data/best_params.json (best on the full train split)
 
 The test split is evaluated separately by `python -m ml.bench --params ml/data/best_params.json`.
@@ -11,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -55,12 +58,23 @@ def evaluate(params, seeds):
     return bench.metrics(recs)
 
 
+def objective(m: dict, ref: dict | None) -> float:
+    """Jury score; with a reference (the defaults) a trial that loses recall or kWh-within-30 %
+    is ranked below every trial that does not (the adoption rule)."""
+    if ref is not None and (m["recall"] < ref["recall"] or m["kwh30"] < ref["kwh30"]):
+        return m["jury"] - 10.0
+    return m["jury"]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--trials", type=int, default=80)
     ap.add_argument("--sub", type=int, default=500, help="train years per trial")
     ap.add_argument("--n", type=int, default=1500)
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--constrained", action="store_true", help="never trade recall or kWh-within-30 %% for fewer rows")
+    ap.add_argument("--start", help="JSON params to refine around (skips the exploration half)")
+    ap.add_argument("--tag", default="")
     a = ap.parse_args(argv)
     rng = np.random.default_rng(a.seed)
     train = [s for s in range(a.n) if not bench.is_test(s)]
@@ -69,21 +83,28 @@ def main(argv=None):
     t0 = time.time()
     cur = dict(detect.DEFAULTS)
     m = evaluate(cur, sub)
-    trials.append(dict(params=cur, **m))
+    ref = m if a.constrained else None
+    trials.append(dict(params=cur, obj=objective(m, ref), **m))
     best = trials[0]
     print(f"defaults: {m}", flush=True)
-    for k in range(a.trials):
-        # first half explores, second half refines around the best so far
-        p = sample(rng) if k < a.trials // 2 else sample(rng, best["params"], width=1.0 - k / a.trials + 0.2)
+    explore = 0 if a.start else a.trials // 2
+    if a.start:
+        p = {**cur, **json.loads(Path(a.start).read_text())}
         m = evaluate(p, sub)
-        trials.append(dict(params=p, **m))
-        if m["jury"] > best["jury"]:
+        trials.append(dict(params=p, obj=objective(m, ref), **m))
+        best = max(trials, key=lambda t: t["obj"])
+    for k in range(a.trials):
+        # explore first, then refine around the best so far
+        p = sample(rng) if k < explore else sample(rng, best["params"], width=1.0 - k / a.trials + 0.2)
+        m = evaluate(p, sub)
+        trials.append(dict(params=p, obj=objective(m, ref), **m))
+        if trials[-1]["obj"] > best["obj"]:
             best = trials[-1]
         print(f"[{k:3d} {time.time() - t0:5.0f}s] jury={m['jury']:.3f} recall={m['recall']:.3f} kwh30={m['kwh30']:.3f} "
-              f"fr={m['false_rows_per_year']:.2f}  best={best['jury']:.3f}", flush=True)
-    (synth.CACHE / "tune.json").write_text(json.dumps(trials, indent=1))
+              f"fr={m['false_rows_per_year']:.2f}  best={best['obj']:.3f}", flush=True)
+    (synth.CACHE / f"tune{a.tag}.json").write_text(json.dumps(trials, indent=1))
     # confirm the top 5 on the full train split
-    top = sorted(trials, key=lambda t: -t["jury"])[:5]
+    top = sorted(trials, key=lambda t: -t["obj"])[:5]
     full = []
     for t in top:
         m = evaluate(t["params"], train)
@@ -91,9 +112,9 @@ def main(argv=None):
         print("full train:", {k: round(v, 3) for k, v in m.items() if isinstance(v, float)}, flush=True)
     m0 = evaluate(dict(detect.DEFAULTS), train)
     print("defaults full train:", {k: round(v, 3) for k, v in m0.items() if isinstance(v, float)})
-    best = max(full, key=lambda t: t["jury"])
-    (synth.CACHE / "best_params.json").write_text(json.dumps(best["params"], indent=1))
-    (synth.CACHE / "tune_full.json").write_text(json.dumps(dict(defaults=m0, top=full), indent=1))
+    best = max(full, key=lambda t: objective(t, m0 if a.constrained else None))
+    (synth.CACHE / f"best_params{a.tag}.json").write_text(json.dumps(best["params"], indent=1))
+    (synth.CACHE / f"tune_full{a.tag}.json").write_text(json.dumps(dict(defaults=m0, top=full), indent=1))
     print("best params:", json.dumps(best["params"]))
 
 
