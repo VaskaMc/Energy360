@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { download, get } from "@/lib/api";
 import { causeTitle, statusOf, type StatusKey } from "@/lib/causes";
-import { azn, kwh, num, pct, period } from "@/lib/format";
-import { isChronic, toDays } from "@/lib/series";
+import { alarmDay, azn, day, num, pct, period } from "@/lib/format";
+import { isChronic } from "@/lib/series";
 import { useApp } from "@/lib/store";
-import type { EarlyWarning } from "@/lib/types";
-import { Legend, YearChart, CHART } from "@/components/charts";
-import { FindingDrawer, FindingRow } from "@/components/Finding";
-import { Button, Card, Empty, Notice, Segmented, Skeleton } from "@/components/ui";
+import type { EarlyWarning, Episode, Hour } from "@/lib/types";
+import { Facade, FACADE_WEEKS } from "@/components/Facade";
+import { FindingDrawer } from "@/components/Finding";
+import { Button, Empty, Meter, Notice, Segmented, Skeleton, StatusText, cx } from "@/components/ui";
 
 type Filter = "all" | StatusKey;
 
@@ -17,23 +17,27 @@ export default function FindingsPage() {
   const { summary, episodes, loading, error, analysisId, setUploadOpen, me } = useApp();
   const [open, setOpen] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  const [view, setView] = useState<"cards" | "table">("cards");
-  const [show, setShow] = useState<"work" | "off" | "all">("work");
+  const [view, setView] = useState<"list" | "table">("list");
   const [withRejected, setWithRejected] = useState(false);
   const [ew, setEw] = useState<EarlyWarning | null>(null);
+  const facadeRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!analysisId) return;
     let alive = true;
     get<EarlyWarning>(`/api/analyses/${analysisId}/early-warning`)
-      .then((r) => alive && setEw(r))
-      .catch(() => alive && setEw(null));
+      .then((r) => {
+        if (alive) setEw(r);
+      })
+      .catch(() => {
+        if (alive) setEw(null);
+      });
     return () => {
       alive = false;
     };
   }, [analysisId, episodes.length]);
 
-  const days = useMemo(() => (summary ? toDays(summary.series) : []), [summary]);
   const sorted = useMemo(() => [...episodes].sort((a, b) => b.excess_kwh - a.excess_kwh), [episodes]);
   const rank = useMemo(() => new Map(sorted.map((e, i) => [e.ep_id, i + 1])), [sorted]);
   const ewMap = useMemo(() => new Map((ew?.items ?? []).map((i) => [i.ep_id, i])), [ew]);
@@ -44,8 +48,8 @@ export default function FindingsPage() {
   if (!summary)
     return (
       <Empty
-        title="Hələ təhlil yoxdur"
-        body="Binanın saatlıq sayğac faylını yükləyin. Energy360 gözlənilən sərfiyyatı qurur, artıq sərfiyyatı tapır, səbəbini və dəyərini göstərir."
+        title="Görünməyən itkini tapın."
+        body="Binanın saatlıq sayğac faylını yükləyin. Energy360 kölgə binanı qurur, artıq sərfiyyatı tapır, səbəbini və dəyərini göstərir."
         action={
           me && (me.role === "engineer" || me.role === "analyst") ? (
             <Button variant="primary" onClick={() => setUploadOpen(true)}>
@@ -60,7 +64,6 @@ export default function FindingsPage() {
   const share = summary.excess_kwh / summary.total_kwh;
   const top3 = sorted.slice(0, 3).reduce((s, e) => s + e.excess_kwh, 0);
   const year = summary.series[0]?.timestamp.slice(0, 4);
-  const chronic = sorted.find(isChronic);
   const counts = {
     all: sorted.length,
     pending: sorted.filter((e) => statusOf(e) === "pending").length,
@@ -69,121 +72,98 @@ export default function FindingsPage() {
     rejected: sorted.filter((e) => statusOf(e) === "rejected").length,
   };
   const opened = sorted.find((e) => e.ep_id === open) ?? null;
-  const eqTotal = summary.equipment.reduce((s, x) => s + x.kwh, 0);
+  const leads = (ew?.items ?? []).filter((i) => {
+    const e = sorted.find((x) => x.ep_id === i.ep_id);
+    return i.lead_days != null && e && !isChronic(e);
+  });
+  const medianLead = leads.length ? [...leads].sort((a, b) => a.lead_days! - b.lead_days!)[Math.floor(leads.length / 2)].lead_days! : null;
+
+  const stats = [
+    { value: num(summary.excess_kwh), label: ["kVt·saat", "artıq"], amber: true },
+    { value: num(summary.excess_kwh * tariff), label: ["AZN", "itki"] },
+    { value: `${num(share * 100, 1)} %`, label: ["illik", "sərfiyyatın"] },
+    medianLead != null
+      ? { value: alarmDay(medianLead).split(" ")[0], label: ["gün", "erkən siqnal"] }
+      : { value: String(sorted.length), label: ["tapıntı", `${counts.pending} baxılmayıb`] },
+  ];
 
   return (
-    <div className="space-y-6">
+    <div>
       {summary.issues.length > 0 && (
-        <Notice tone="warn">
-          <b>Fayl düzəlişlərlə oxundu.</b> {summary.issues.join(" · ")}
-        </Notice>
+        <div className="mb-10">
+          <Notice tone="warn">
+            <span className="eyebrow mr-3 text-info">Fayl düzəlişlərlə oxundu</span>
+            {summary.issues.join(" · ")}
+          </Notice>
+        </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card className="p-7">
-          <p className="text-[13px] font-medium text-ink-3">
-            {summary.building.name} · {year} · {num(summary.series.length)} saat
-          </p>
-          <h1 className="mt-2 max-w-[760px] text-[24px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink">
-            Bu bina {year}-ci ildə <span className="num text-waste">{kwh(summary.excess_kwh)}</span> artıq enerji sərf edib, təxminən{" "}
-            <span className="num">{azn(summary.excess_kwh * tariff)}</span>.
-          </h1>
-          <p className="mt-3 max-w-[720px] text-[15px] text-ink-2">
-            Bu, illik sərfiyyatın <span className="num font-medium text-ink">{pct(share)}</span>-idir. {sorted.length} tapıntıdan ən böyük üçü itkinin{" "}
-            <span className="num font-medium text-ink">{pct(top3 / summary.excess_kwh, 0)}</span>-ni izah edir:{" "}
-            {sorted.slice(0, 3).map((e, i, arr) => (
-              <span key={e.ep_id} className="whitespace-nowrap">
-                <button className="inline font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink" onClick={() => setOpen(e.ep_id)}>
-                  {causeTitle(e.cause_class).toLowerCase()}
-                </button>
-                {i < arr.length - 2 ? ", " : i === arr.length - 2 ? " və " : "."}
-              </span>
-            ))}
-          </p>
-          <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-5">
-            <Stat label="İllik sərfiyyat" value={kwh(summary.total_kwh)} />
-            <Stat label="Artıq sərfiyyat" value={kwh(summary.excess_kwh)} tone="waste" />
-            <Stat label="Tarif" value={`${num(tariff, 3)} AZN/kVt·s`} />
-            <Stat label="Baxılmayıb" value={`${counts.pending} / ${counts.all}`} />
-          </div>
-        </Card>
+      <section>
+        <p className="eyebrow flex items-center gap-4 text-ink-3">
+          <span className="h-px w-10 bg-amber" aria-hidden />
+          {summary.building.name} · {year} · {num(summary.series.length)} saat
+        </p>
+        <h1 className="display mt-6 text-[52px] md:text-[76px]">Görünməyən itkini tapın.</h1>
+        <p className="mt-5 max-w-[920px] text-[20px] font-light leading-[1.5] text-ink-2 md:text-[23px]">
+          {year}-ci ildə bina gözləniləndən <span className="text-amber">{num(summary.excess_kwh)} kVt·saat</span> artıq sərf edib. Ən böyük üç tapıntı itkinin{" "}
+          {pct(top3 / summary.excess_kwh, 0)}-ni izah edir:{" "}
+          {sorted.slice(0, 3).map((e, i, arr) => (
+            <span key={e.ep_id} className="whitespace-nowrap">
+              <button className="inline text-ink underline decoration-line-strong decoration-1 underline-offset-[6px] hover:decoration-amber" onClick={() => setOpen(e.ep_id)}>
+                {causeTitle(e.cause_class).toLowerCase()}
+              </button>
+              {i < arr.length - 2 ? ", " : i === arr.length - 2 ? " və " : "."}
+            </span>
+          ))}
+        </p>
+        <div className="mt-9 flex flex-wrap items-center gap-8">
+          <Button onClick={() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            Tapıntıları aç
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>
+              <path d="M2 7h10M8 3l4 4-4 4" />
+            </svg>
+          </Button>
+          <button className="eyebrow border-b border-line-strong pb-1.5 text-ink hover:border-amber" onClick={() => facadeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            Canlı təkrar
+          </button>
+        </div>
+      </section>
 
-        <Card className="p-6">
-          <h2 className="text-[15px] font-semibold">Enerji haraya gedir</h2>
-          <p className="mt-0.5 text-[13px] text-ink-3">Avadanlıq üzrə illik pay</p>
-          {summary.equipment.length ? (
-            <ul className="mt-4 space-y-3">
-              {[...summary.equipment]
-                .sort((a, b) => b.kwh - a.kwh)
-                .map((x) => (
-                  <li key={x.name}>
-                    <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
-                      <span className="truncate text-ink-2" title={x.name}>
-                        {x.name}
-                      </span>
-                      <span className="num shrink-0 text-ink-3">{pct(x.kwh / eqTotal, 0)}</span>
-                    </div>
-                    <div className="mt-1 h-1.5 rounded-full bg-sunken">
-                      <div className="h-1.5 rounded-full bg-ink-4" style={{ width: `${(x.kwh / eqTotal) * 100}%` }} />
-                    </div>
-                  </li>
-                ))}
-            </ul>
-          ) : (
-            <p className="mt-4 text-[13.5px] text-ink-3">Avadanlıq faylı yüklənməyib.</p>
-          )}
-        </Card>
+      <section aria-label="Əsas rəqəmlər" className="mt-16 grid grid-cols-2 border-y border-line md:grid-cols-4">
+        {stats.map((s, i) => (
+          <div key={i} className={cx("flex items-center gap-3.5 py-7 pr-4", i > 0 && "md:border-l md:border-line md:pl-6")}>
+            <span className={cx("numeral text-[44px] md:text-[54px]", s.amber ? "text-amber" : "text-ink")}>{s.value}</span>
+            <span className="text-[30px] font-extralight text-amber" aria-hidden>
+              /
+            </span>
+            <span className="eyebrow text-[10.5px] text-ink-3">
+              {s.label[0]}
+              <br />
+              {s.label[1]}
+            </span>
+          </div>
+        ))}
+      </section>
+
+      <div ref={facadeRef}>
+        <FacadeSection series={summary.series} episodes={sorted} rank={rank} onPick={setOpen} ew={ew} tariff={tariff} />
       </div>
 
-      <Card className="p-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[17px] font-semibold">Gündəlik sərfiyyat</h2>
-            <p className="text-[13px] text-ink-3">Gündəlik cəm, kVt·saat. Nömrəyə klikləyin: tapıntı açılır</p>
-          </div>
-          <Segmented
-            value={show}
-            onChange={setShow}
-            options={[
-              { value: "work", label: "İş günləri" },
-              { value: "off", label: "Qeyri-iş günləri" },
-              { value: "all", label: "Hamısı" },
-            ]}
-          />
-        </div>
-        <div className="mb-1">
-          <Legend
-            items={[
-              { label: "Faktiki", color: CHART.actual },
-              { label: "Gözlənilən (kölgə bina)", color: CHART.expected, dash: true },
-              { label: "Artıq sərfiyyat", color: CHART.wasteFill, fill: true },
-            ]}
-          />
-        </div>
-        <YearChart days={days} episodes={sorted} rank={rank} onPick={setOpen} selected={open} show={show} />
-        {chronic && show !== "work" && (
-          <p className="mt-2 text-[13px] text-ink-3">
-            Tapıntı {rank.get(chronic.ep_id)} ({causeTitle(chronic.cause_class).toLowerCase()}) bütün il boyu qeyri-iş günlərinə aiddir: boz xətdən yuxarı olan
-            hər qeyri-iş günü.
-          </p>
-        )}
-      </Card>
-
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <div className="flex items-center gap-4">
-            <h2 className="text-[17px] font-semibold">Tapıntılar</h2>
+      <section ref={tableRef} className="mt-20 scroll-mt-28">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-5">
+          <div className="flex flex-wrap items-center gap-8">
+            <h2 className="text-[30px] font-light">Tapıntılar</h2>
             <Segmented
               value={view}
               onChange={setView}
               options={[
-                { value: "cards", label: "Siyahı" },
+                { value: "list", label: "Siyahı" },
                 { value: "table", label: "Hesabat cədvəli" },
               ]}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {view === "cards" ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {view === "list" ? (
               <select className="select" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Status">
                 <option value="all">Hamısı ({counts.all})</option>
                 <option value="pending">Baxılmayıb ({counts.pending})</option>
@@ -192,7 +172,7 @@ export default function FindingsPage() {
                 <option value="rejected">Rədd edilib ({counts.rejected})</option>
               </select>
             ) : (
-              <label className="mr-1 flex items-center gap-2 text-[13.5px] text-ink-2">
+              <label className="mr-2 flex items-center gap-2 text-[14px] text-ink-3">
                 <input type="checkbox" checked={withRejected} onChange={(e) => setWithRejected(e.target.checked)} /> Rədd edilənlər də
               </label>
             )}
@@ -204,99 +184,294 @@ export default function FindingsPage() {
             </Button>
           </div>
         </div>
-        {view === "cards" ? (
-          <div>
-            {visible.length === 0 && <p className="px-5 py-8 text-center text-ink-3">Bu statusda tapıntı yoxdur.</p>}
-            {visible.map((e) => (
-              <FindingRow
-                key={e.ep_id}
-                e={e}
-                rank={rank.get(e.ep_id)!}
-                tariff={tariff}
-                series={summary.series}
-                ew={ewMap.get(e.ep_id)}
-                active={open === e.ep_id}
-                onOpen={() => setOpen(e.ep_id)}
-              />
-            ))}
-          </div>
+        {view === "list" ? (
+          <FindingsTable rows={visible} rank={rank} tariff={tariff} ewMap={ewMap} max={sorted[0]?.excess_kwh ?? 1} onOpen={setOpen} />
         ) : (
           <ReportTable rows={sorted.filter((e) => withRejected || statusOf(e) !== "rejected")} onOpen={setOpen} />
         )}
-      </Card>
+      </section>
+
+      {summary.equipment.length > 0 && <Equipment equipment={summary.equipment} />}
 
       <FindingDrawer e={opened} rank={opened ? rank.get(opened.ep_id)! : 0} ew={opened ? ewMap.get(opened.ep_id) : undefined} onClose={() => setOpen(null)} />
     </div>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "waste" }) {
+function FacadeSection({
+  series,
+  episodes,
+  rank,
+  onPick,
+  ew,
+  tariff,
+}: {
+  series: Hour[];
+  episodes: Episode[];
+  rank: Map<number, number>;
+  onPick: (id: number) => void;
+  ew: EarlyWarning | null;
+  tariff: number;
+}) {
+  const [week, setWeek] = useState(FACADE_WEEKS);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<"1" | "3">("1");
+
+  // Alerts: the hour the causal detector would have fired (early-warning API), else the finding's first day.
+  const alerts = useMemo(() => {
+    const byEp = new Map((ew?.items ?? []).map((i) => [i.ep_id, i]));
+    return episodes
+      .map((e) => {
+        const w = byEp.get(e.ep_id);
+        const at = w?.alarm_at ?? null;
+        const date = (at ?? e.start_date).slice(0, 10);
+        const doy = Math.floor((Date.parse(date + "T00:00:00Z") - Date.parse(date.slice(0, 4) + "-01-01T00:00:00Z")) / 86400000);
+        return { e, at: at ?? e.start_date, week: Math.min(Math.floor(doy / 7), FACADE_WEEKS - 1), avoidable: w?.avoidable_kwh ?? null, causal: Boolean(at) };
+      })
+      .sort((a, b) => a.at.localeCompare(b.at));
+  }, [episodes, ew]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(
+      () => {
+        setWeek((w) => {
+          if (w + 1 >= FACADE_WEEKS) {
+            setPlaying(false);
+            return FACADE_WEEKS;
+          }
+          return w + 1;
+        });
+      },
+      speed === "1" ? 340 : 120,
+    );
+    return () => window.clearInterval(id);
+  }, [playing, speed]);
+
+  const play = () => {
+    if (week >= FACADE_WEEKS) setWeek(0);
+    setPlaying((p) => !p);
+  };
+  const replaying = week < FACADE_WEEKS || playing;
+  const fired = alerts.filter((a) => (replaying ? a.week < week + 1 : true));
+  const saved = fired.reduce((s, a) => s + (a.avoidable ?? 0), 0) * tariff;
+  const weekStart = series[Math.min(week, FACADE_WEEKS - 1) * 7 * 24]?.timestamp ?? series[0].timestamp;
+
   return (
-    <div>
-      <p className="text-[12.5px] text-ink-3">{label}</p>
-      <p className={`num mt-0.5 text-[16px] font-semibold ${tone === "waste" ? "text-waste" : "text-ink"}`}>{value}</p>
+    <section className="mt-16">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <h2 className="eyebrow text-ink-3">Binanın ili · hər pəncərə bir saat</h2>
+          <p className="mt-2 text-[15px] text-ink-4">Sütunlar həftələr, sətirlər günün saatları. Kəhrəba pəncərəyə klikləyin: tapıntı açılır.</p>
+        </div>
+        <div className="flex items-center gap-6 text-[13px] text-ink-3">
+          <span className="flex items-center gap-2">
+            <span className="h-[7px] w-3" style={{ background: "rgba(var(--lit), .45)" }} aria-hidden />
+            normal saat
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="h-[7px] w-3 bg-amber" aria-hidden />
+            artıq sərfiyyat
+          </span>
+        </div>
+      </div>
+      <Facade series={series} episodes={episodes} rank={rank} onPick={onPick} revealWeek={replaying ? week : FACADE_WEEKS} />
+
+      <div className="mt-6 flex flex-wrap items-center gap-6 border-y border-line py-4">
+        <button onClick={play} className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong text-ink hover:border-ink" aria-label={playing ? "Dayandır" : "Canlı təkrarı oynat"}>
+          {playing ? (
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+              <rect x="3" y="2" width="3" height="10" />
+              <rect x="8" y="2" width="3" height="10" />
+            </svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
+              <path d="M4 2l8 5-8 5z" />
+            </svg>
+          )}
+        </button>
+        <div className="min-w-[200px]">
+          <p className="eyebrow text-ink-4">Canlı təkrar{replaying ? ` · həftə ${Math.min(week + 1, FACADE_WEEKS)}` : ""}</p>
+          <p className="mt-1 text-[18px] font-light">{replaying ? day(weekStart, true) : "İl saat-saat oynadılır, siqnallar yaranır"}</p>
+        </div>
+        <Segmented
+          value={speed}
+          onChange={setSpeed}
+          options={[
+            { value: "1", label: "1×" },
+            { value: "3", label: "3×" },
+          ]}
+        />
+        {replaying && (
+          <button
+            className="eyebrow text-ink-4 hover:text-ink"
+            onClick={() => {
+              setPlaying(false);
+              setWeek(FACADE_WEEKS);
+            }}
+          >
+            Sıfırla
+          </button>
+        )}
+        <div className="ml-auto text-right">
+          <p className="eyebrow text-ink-4">Siqnallar · vaxtında reaksiya ilə qənaət</p>
+          <p className="mt-1 text-[18px] font-light">
+            <span className="num">{fired.length}</span> <span className="text-ink-4">/</span> <span className="num text-ok">{azn(saved)}</span>
+          </p>
+        </div>
+      </div>
+
+      {replaying && fired.length > 0 && (
+        <ol className="divide-y divide-line border-b border-line" aria-live="polite">
+          {[...fired]
+            .reverse()
+            .slice(0, 4)
+            .map((a) => (
+              <li key={a.e.ep_id} className="grid grid-cols-[150px_1fr_auto] items-baseline gap-6 py-3.5 text-[15px]">
+                <span className="eyebrow text-amber">{day(a.at)} · siqnal</span>
+                <button className="text-left hover:underline" onClick={() => onPick(a.e.ep_id)}>
+                  {rank.get(a.e.ep_id)}. {causeTitle(a.e.cause_class)} <span className="text-ink-4">· {a.e.part_of_day}</span>
+                </button>
+                <span className="num text-ink-3">{a.avoidable != null ? `qarşısı alınardı ${azn(a.avoidable * tariff)}` : "tapıntının başlanğıcı"}</span>
+              </li>
+            ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function FindingsTable({
+  rows,
+  rank,
+  tariff,
+  ewMap,
+  max,
+  onOpen,
+}: {
+  rows: Episode[];
+  rank: Map<number, number>;
+  tariff: number;
+  ewMap: Map<number, EarlyWarning["items"][number]>;
+  max: number;
+  onOpen: (id: number) => void;
+}) {
+  if (!rows.length) return <p className="border-y border-line py-10 text-center text-ink-3">Bu statusda tapıntı yoxdur.</p>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[960px] text-left">
+        <thead>
+          <tr className="border-b border-line-strong text-ink-4">
+            <th className="eyebrow w-[56px] py-3 text-[10.5px] font-normal">№</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Səbəb</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Dövr</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Günün hissəsi</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Siqnal</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Status</th>
+            <th className="eyebrow py-3 text-right text-[10.5px] font-normal">kVt·saat</th>
+            <th className="eyebrow w-[170px] py-3 text-right text-[10.5px] font-normal">AZN</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((e) => {
+            const w = ewMap.get(e.ep_id);
+            return (
+              <tr key={e.ep_id} className="cursor-pointer border-b border-line align-middle transition-colors hover:bg-sunken" onClick={() => onOpen(e.ep_id)}>
+                <td className="num py-5 text-ink-4">{String(rank.get(e.ep_id)).padStart(2, "0")}</td>
+                <td className="py-5 pr-4 text-[17px]">{causeTitle(e.cause_class)}</td>
+                <td className="py-5 pr-4 text-ink-2">{period(e.start_date, e.end_date)}</td>
+                <td className="py-5 pr-4 text-ink-3">{e.part_of_day}</td>
+                <td className="py-5 pr-4 text-ink-3">{w?.lead_days != null && !isChronic(e) ? alarmDay(w.lead_days) : "–"}</td>
+                <td className="py-5 pr-4">
+                  <StatusText status={statusOf(e)} />
+                </td>
+                <td className="num py-5 text-right text-ink-2">{num(e.excess_kwh)}</td>
+                <td className="py-5 pl-6">
+                  <p className="num text-right text-[17px] text-amber">{num(e.excess_kwh * tariff)}</p>
+                  <div className="mt-2">
+                    <Meter value={e.excess_kwh / max} />
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
 
-function ReportTable({ rows, onOpen }: { rows: ReturnType<typeof useApp>["episodes"]; onOpen: (id: number) => void }) {
-  // The official deliverable: ≤ 25 rows, columns as the organisers defined them, chronological.
+function ReportTable({ rows, onOpen }: { rows: Episode[]; onOpen: (id: number) => void }) {
+  // The official deliverable: ≤ 25 rows, the organisers' columns, chronological.
   const ordered = [...rows].sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 25);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[900px] text-left text-[13.5px]">
-        <thead className="bg-sunken text-[12.5px] text-ink-3">
-          <tr>
-            <th className="px-5 py-2.5 font-medium">№</th>
-            <th className="px-3 py-2.5 font-medium">Başlanğıc tarixi</th>
-            <th className="px-3 py-2.5 font-medium">Son tarix</th>
-            <th className="px-3 py-2.5 font-medium">Günün hissəsi</th>
-            <th className="px-3 py-2.5 text-right font-medium">Artıq istehlak kVt·saat</th>
-            <th className="px-3 py-2.5 font-medium">Ehtimal olunan səbəb</th>
-            <th className="px-5 py-2.5 font-medium">Sübut (qısa)</th>
+      <table className="w-full min-w-[980px] text-left text-[15px]">
+        <thead>
+          <tr className="border-b border-line-strong text-ink-4">
+            <th className="eyebrow py-3 text-[10.5px] font-normal">№</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Başlanğıc tarixi</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Son tarix</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Günün hissəsi</th>
+            <th className="eyebrow py-3 text-right text-[10.5px] font-normal">Artıq istehlak kVt·saat</th>
+            <th className="eyebrow py-3 pl-6 text-[10.5px] font-normal">Ehtimal olunan səbəb</th>
+            <th className="eyebrow py-3 text-[10.5px] font-normal">Sübut (qısa)</th>
           </tr>
         </thead>
         <tbody>
           {ordered.map((e, i) => (
-            <tr key={e.ep_id} className="cursor-pointer border-t border-line align-top hover:bg-sunken" onClick={() => onOpen(e.ep_id)}>
-              <td className="num px-5 py-3 text-ink-3">{i + 1}</td>
-              <td className="num whitespace-nowrap px-3 py-3">{e.start_date}</td>
-              <td className="num whitespace-nowrap px-3 py-3">{e.end_date}</td>
-              <td className="whitespace-nowrap px-3 py-3">{e.part_of_day}</td>
-              <td className="num px-3 py-3 text-right font-medium">{num(e.excess_kwh, 1)}</td>
-              <td className="px-3 py-3">
-                <span className="font-medium">{causeTitle(e.cause_class)}</span>
-              </td>
-              <td className="max-w-[360px] px-5 py-3 text-ink-2">{e.evidence}</td>
+            <tr key={e.ep_id} className="cursor-pointer border-b border-line align-top hover:bg-sunken" onClick={() => onOpen(e.ep_id)}>
+              <td className="num py-4 text-ink-4">{i + 1}</td>
+              <td className="num whitespace-nowrap py-4 pr-4">{e.start_date}</td>
+              <td className="num whitespace-nowrap py-4 pr-4">{e.end_date}</td>
+              <td className="whitespace-nowrap py-4 pr-4 text-ink-2">{e.part_of_day}</td>
+              <td className="num py-4 text-right text-amber">{num(e.excess_kwh, 1)}</td>
+              <td className="py-4 pl-6 pr-4">{causeTitle(e.cause_class)}</td>
+              <td className="max-w-[380px] py-4 text-[14px] text-ink-3">{e.evidence}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="px-5 py-3 text-[12.5px] text-ink-3">
-        {ordered.length} sətir · {period(ordered[0]?.start_date ?? "", ordered.at(-1)?.end_date ?? "")} · faylda tam səbəb mətni və sübut yazılır
+      <p className="mt-4 text-[13px] text-ink-4">
+        {ordered.length} sətir · {period(ordered[0]?.start_date ?? "", ordered.at(-1)?.end_date ?? "")} · Excel faylında tam səbəb mətni və sübut yazılır
       </p>
     </div>
+  );
+}
+
+function Equipment({ equipment }: { equipment: { name: string; kwh: number }[] }) {
+  const total = equipment.reduce((s, x) => s + x.kwh, 0);
+  return (
+    <section className="mt-20">
+      <h2 className="eyebrow mb-6 text-ink-3">Enerji haraya gedir · avadanlıq üzrə illik pay</h2>
+      <div className="grid gap-x-16 md:grid-cols-2">
+        {[...equipment]
+          .sort((a, b) => b.kwh - a.kwh)
+          .map((x) => (
+            <div key={x.name} className="border-t border-line py-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="text-[16px] text-ink-2">{x.name}</span>
+                <span className="num shrink-0 text-ink-3">
+                  {pct(x.kwh / total, 0)} <span className="text-ink-4">· {num(x.kwh)} kVt·s</span>
+                </span>
+              </div>
+              <div className="mt-3">
+                <Meter value={x.kwh / total} tone="ink" />
+              </div>
+            </div>
+          ))}
+      </div>
+    </section>
   );
 }
 
 function LoadingState() {
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <Card className="space-y-4 p-7">
-          <Skeleton className="h-4 w-48" />
-          <Skeleton className="h-8 w-[80%]" />
-          <Skeleton className="h-4 w-[60%]" />
-        </Card>
-        <Card className="space-y-3 p-6">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-3 w-full" />
-          <Skeleton className="h-3 w-full" />
-        </Card>
-      </div>
-      <Card className="p-6">
-        <Skeleton className="h-[300px] w-full" />
-      </Card>
+      <Skeleton className="h-4 w-64" />
+      <Skeleton className="h-20 w-[70%]" />
+      <Skeleton className="h-6 w-[55%]" />
+      <Skeleton className="mt-10 h-[340px] w-full" />
     </div>
   );
 }

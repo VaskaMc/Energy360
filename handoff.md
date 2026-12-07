@@ -122,8 +122,16 @@ table), which judges and the team found tiring and unorganised. The new UI tells
   with P10–P90 and backtest), **Qənaət** (simulator: result first, assumptions folded), **Modellər** (arena leaderboard,
   ONNX / HTTPS / CSV upload, "recompute with this model"), **Köməkçi** (chat on `/ask`). Role switch and analysis picker
   are in the account menu (top right).
-- Design rules: one sans font, tabular numbers, sentence case, colour only for meaning (blue measured, grey dashed
-  expected, red waste, green verified, amber attention). Tokens in `web/app/globals.css`.
+- Design "Gecə növbəsi" (ch4nges family, picked by Artoghrul from the comparison canvas
+  https://claude.ai/artifact/PxupxVXH3hJp63XQK9pNij): **League Spartan** (Jost was the first pick but has no ə/Ə),
+  headlines 300, big numerals 200 (`.numeral`), small spaced capitals only to name things (`.eyebrow`), night palette by
+  default with fog/paper light theme (toggle in the top bar, saved in localStorage), ONE accent amber "Kəhrəba" = waste
+  only, square corners, hairlines, spec-sheet tables, meters = hairline + 3 px fill (`Meter`), status colours fixed:
+  approved coral, needs-check cyan, rejected grey, verified/measured green, always with their word. Tokens and theme
+  variables in `web/app/globals.css`; legacy token names (accent, waste…) map onto the new palette.
+- Signature visual: `components/Facade.tsx`, the building's year as windows (52 weeks × 24 hours, real data). Amber =
+  hours inside a finding where the meter ran above the expected load, so it always matches the findings table. ▶ replays
+  the year week by week; alerts appear at the early-warning alarm time (`/early-warning`), with avoidable AZN.
 - Dev: `ENERGY360_DEV_CORS=1 .venv/bin/uvicorn backend.main:app --port 8765` and in `web/`:
   `NEXT_PUBLIC_API_BASE=http://127.0.0.1:8765 npm run dev` → http://localhost:3000. Build: `cd web && npm run build`.
 - Deploy: the workflow builds `web/` in GitHub Actions and ships `web/out` with the commit (Fermachi never runs Node).

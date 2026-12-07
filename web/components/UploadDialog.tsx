@@ -38,7 +38,7 @@ function FilePick({
           onFile(e.dataTransfer.files?.[0] ?? null);
         }}
         className={cx(
-          "flex cursor-pointer items-center gap-3 rounded-[var(--radius-control)] border border-dashed px-4 py-3.5 transition-colors",
+          "flex cursor-pointer items-center gap-3 border border-dashed px-4 py-3.5 transition-colors",
           over ? "border-accent bg-accent-weak" : "border-line-strong hover:bg-sunken",
         )}
       >

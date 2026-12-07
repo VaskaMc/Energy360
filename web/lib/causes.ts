@@ -30,9 +30,10 @@ export function rankedCauses(e: Episode): Cause[] {
   return [{ code: e.cause_class, label_az: causeTitle(e.cause_class), p }];
 }
 
+// Fixed status colours (ch4nges rule): confirmed coral, check cyan, dismissed grey; each always with its word.
 export const STATUS = {
-  approved: { label: "Təsdiqlənib", tone: "ok" },
-  needs_check: { label: "Yoxlama lazımdır", tone: "warn" },
+  approved: { label: "Təsdiqlənib", tone: "coral" },
+  needs_check: { label: "Yoxlama lazımdır", tone: "info" },
   rejected: { label: "Rədd edilib", tone: "muted" },
   pending: { label: "Baxılmayıb", tone: "neutral" },
 } as const;

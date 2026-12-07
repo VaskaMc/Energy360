@@ -5,7 +5,7 @@ import { download, get, post } from "@/lib/api";
 import { dateTime, num, pctPoints } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import type { ModelEntry } from "@/lib/types";
-import { Button, Card, Empty, Label, Notice, Segmented, cx } from "@/components/ui";
+import { Button, Card, Empty, Label, Notice, PageHeader, Segmented, cx } from "@/components/ui";
 
 const KIND: Record<ModelEntry["kind"], string> = {
   builtin: "Energy360",
@@ -81,13 +81,11 @@ export default function ModelsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Modellər</h1>
-        <p className="mt-1 max-w-[800px] text-ink-2">
-          Öz modelinizi gətirin. Bütün modellər eyni binanın, anomaliya olmayan eyni saatları üzərində ASHRAE Guideline 14 ölçüləri ilə yoxlanılır. Ən
-          dəqiq modeli seçib tapıntıları onunla yenidən hesablaya bilərsiniz.
-        </p>
-      </div>
+      <PageHeader
+        kicker="Modellər · ASHRAE Guideline 14"
+        title="Öz modelinizi gətirin."
+        sub="Bütün modellər eyni binanın, anomaliya olmayan eyni saatları üzərində yoxlanılır. Ən dəqiqini seçib tapıntıları onunla yenidən hesablayın."
+      />
 
       {missing && <Notice tone="info">Model müqayisəsi xidməti bu serverdə hələ aktiv deyil.</Notice>}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
@@ -95,7 +93,7 @@ export default function ModelsPage() {
       {rows && (
         <Card>
           <div className="border-b border-line px-6 py-4">
-            <h2 className="text-[16px] font-semibold">Müqayisə</h2>
+            <h2 className="text-[22px] font-light">Müqayisə</h2>
             <p className="text-[13px] text-ink-3">Kiçik CV(RMSE) daha yaxşıdır; saatlıq məlumat üçün hədd 30 %, NMBE üçün ±10 %</p>
           </div>
           <div className="overflow-x-auto">
@@ -149,7 +147,7 @@ export default function ModelsPage() {
 
       {canAdd && !missing && (
         <Card className="p-7">
-          <h2 className="text-[16px] font-semibold">Model əlavə et</h2>
+          <h2 className="text-[22px] font-light">Model əlavə et</h2>
           <p className="mt-1 text-[13.5px] text-ink-3">
             Giriş: hər saat üçün <code className="font-mono text-[12.5px]">hour, dow, month, is_workday, regime, temperature, occupancy</code> (bu sırada). Çıxış: gözlənilən
             kVt·saat. Python pickle faylları qəbul edilmir (təhlükəsizlik).
@@ -183,7 +181,7 @@ export default function ModelsPage() {
                 <Label htmlFor="m-file">{kind === "onnx" ? "ONNX faylı" : "CSV (timestamp, expected_kwh)"}</Label>
                 <label
                   htmlFor="m-file"
-                  className="flex h-[38px] cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border border-dashed border-line-strong px-3 text-[14px] hover:bg-sunken"
+                  className="flex h-[38px] cursor-pointer items-center gap-2 border border-dashed border-line-strong px-3 text-[14px] hover:bg-sunken"
                 >
                   <span className="truncate text-ink">{file ? file.name : "Faylı seçin"}</span>
                   {file && <span className="num shrink-0 text-[12.5px] text-ink-3">{Math.max(1, Math.round(file.size / 1024))} KB</span>}

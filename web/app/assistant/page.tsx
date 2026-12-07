@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { post } from "@/lib/api";
 import { useApp } from "@/lib/store";
-import { Button, Card, Empty } from "@/components/ui";
+import { Button, Card, Empty, PageHeader } from "@/components/ui";
 
 interface Answer {
   text: string;
@@ -49,13 +49,11 @@ export default function AssistantPage() {
 
   return (
     <div className="mx-auto max-w-[820px] space-y-5">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Köməkçi</h1>
-        <p className="mt-1 text-ink-2">
-          Sualı Azərbaycan dilində yazın. Rəqəmləri server hesablayır, model yalnız izah edir. Model yerli işləyir (Qwen, Ollama): binanın məlumatı kənara
-          çıxmır. Model əlçatan olmadıqda qaydalara əsaslanan cavab verilir.
-        </p>
-      </div>
+      <PageHeader
+        kicker="Köməkçi · yerli model"
+        title="Binadan soruşun."
+        sub="Rəqəmləri server hesablayır, model yalnız izah edir. Model yerli işləyir (Qwen): binanın məlumatı kənara çıxmır."
+      />
       <Card className="min-h-[360px] p-6">
         {log.length === 0 && (
           <div>
@@ -72,9 +70,9 @@ export default function AssistantPage() {
         <div className="space-y-5">
           {log.map((m, i) => (
             <div key={i} className="space-y-2">
-              <p className="ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-[14.5px] text-white">{m.q}</p>
+              <p className="ml-auto w-fit max-w-[80%] bg-accent px-4 py-2.5 text-[14.5px] text-white">{m.q}</p>
               {m.a && (
-                <div className="max-w-[90%] rounded-2xl rounded-bl-md bg-sunken px-4 py-3 text-[14.5px] text-ink">
+                <div className="max-w-[90%] bg-sunken px-4 py-3 text-[14.5px] text-ink">
                   <p>{m.a.text}</p>
                   {m.a.steps && m.a.steps.length > 0 && (
                     <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-2">

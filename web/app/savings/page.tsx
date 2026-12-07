@@ -5,7 +5,8 @@ import { post } from "@/lib/api";
 import { azn, kwh, num, pct } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import type { SimResult } from "@/lib/types";
-import { Button, Card, Empty, Label, Notice, Segmented } from "@/components/ui";
+import { Button, Card, Empty, Label, Notice, PageHeader, Segmented } from "@/components/ui";
+import { SavingsLedger } from "@/components/Ledger";
 
 type Mode = "portfolio" | "esco";
 interface Opts {
@@ -78,12 +79,17 @@ export default function SavingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Qənaət və biznes modeli</h1>
-        <p className="mt-1 max-w-[760px] text-ink-2">
-          Tapılan itkilərin nə qədəri real olaraq qaytarılar: reaksiya vaxtı, tutulma payı və geri artım nəzərə alınır. Rəqəmlər ssenaridir, ölçülmüş qənaət
-          deyil; ölçülmüş qənaət tapıntının müdaxilə bölməsindədir.
-        </p>
+      <PageHeader
+        kicker="Qənaət · tapılandan sübut olunana qədər"
+        title="Qənaəti sübut edin."
+        sub="Hansı tapıntı təsdiqlənib, düzəldilib və sayğacla ölçülüb; düzəldilməsə gələn il nə qədər itki gözlənilir; bu yanaşma portfelə tətbiq olunsa nə qazanılır."
+      />
+
+      <SavingsLedger />
+
+      <div className="pt-2">
+        <h2 className="text-[26px] font-light">Portfel və biznes modeli</h2>
+        <p className="mt-1 text-[13.5px] text-ink-3">Bu binada tapılanlar 20 oxşar binaya tətbiq olunsa: ssenari, ölçülmüş qənaət deyil</p>
       </div>
 
       {err && <Notice tone="error">{err === "equipment_required" ? "Simulyator üçün avadanlıq faylı lazımdır." : err}</Notice>}
@@ -120,7 +126,7 @@ export default function SavingsPage() {
           <div className="mt-7 grid gap-8 md:grid-cols-[1.3fr_1fr]">
             <div>
               <p className="text-[13px] font-medium text-ink-3">Sifarişçinin illik xalis faydası (2-ci ildən)</p>
-              <p className="num mt-1 text-[40px] font-semibold leading-none tracking-[-0.02em] text-ok">{azn(r.recurring_net_azn)}</p>
+              <p className="numeral mt-3 text-[64px] text-ok">{azn(r.recurring_net_azn)}</p>
               <p className="mt-3 text-[14.5px] text-ink-2">
                 {num(o.building_count)} bina üzrə ildə <span className="num font-medium text-ink">{kwh(r.annual_kwh_per_building * o.building_count)}</span>{" "}
                 qənaət ({azn(r.gross_azn)}). Birinci il inteqrasiya xərci ilə xalis fayda <span className="num font-medium text-ink">{azn(r.first_year_net_azn)}</span>
@@ -135,19 +141,19 @@ export default function SavingsPage() {
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-[13.5px]">
               <div>
                 <dt className="text-ink-3">1 bina, illik qənaət</dt>
-                <dd className="num mt-0.5 text-[16px] font-semibold">{kwh(r.annual_kwh_per_building)}</dd>
+                <dd className="numeral mt-2 text-[26px]">{kwh(r.annual_kwh_per_building)}</dd>
               </div>
               <div>
                 <dt className="text-ink-3">1 bina, pulla</dt>
-                <dd className="num mt-0.5 text-[16px] font-semibold">{azn(r.annual_kwh_per_building * tariff)}</dd>
+                <dd className="numeral mt-2 text-[26px]">{azn(r.annual_kwh_per_building * tariff)}</dd>
               </div>
               <div>
                 <dt className="text-ink-3">{o.commercial_mode === "esco" ? "Energy360 payı" : "Energy360 lisenziyası"}</dt>
-                <dd className="num mt-0.5 text-[16px] font-semibold">{azn(r.fee_azn)} / il</dd>
+                <dd className="numeral mt-2 text-[26px]">{azn(r.fee_azn)} / il</dd>
               </div>
               <div>
                 <dt className="text-ink-3">Birdəfəlik inteqrasiya</dt>
-                <dd className="num mt-0.5 text-[16px] font-semibold">{azn(r.integration_azn)}</dd>
+                <dd className="numeral mt-2 text-[26px]">{azn(r.integration_azn)}</dd>
               </div>
               <div className="col-span-2">
                 <dt className="text-ink-3">Qənaətin bölgüsü</dt>
@@ -170,7 +176,7 @@ export default function SavingsPage() {
       <Card className="p-7">
         <button className="flex w-full items-center justify-between text-left" onClick={() => setAdv((v) => !v)} aria-expanded={adv}>
           <span>
-            <span className="block text-[15px] font-semibold">Fərziyyələr</span>
+            <span className="block text-[19px] font-light">Fərziyyələr</span>
             <span className="block text-[13px] text-ink-3">Reaksiya, tutulma, portfel və müqavilə şərtləri</span>
           </span>
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" className={`text-ink-3 transition-transform ${adv ? "rotate-180" : ""}`}>

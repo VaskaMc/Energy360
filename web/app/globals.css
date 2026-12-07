@@ -1,106 +1,208 @@
 @import "tailwindcss";
 
-/* Energy360 visual system: calm, light, made for long reading.
-   One sans for all interface text; tabular figures for numbers; colour carries meaning only:
-   blue = measured, grey dashed = expected, red = waste, green = done/verified, amber = needs attention. */
+/* Energy360 · "Gecə növbəsi" (ch4nges family).
+   League Spartan, light headlines and thin numerals; small spaced capitals only name things.
+   Night by default, fog/paper as the light theme. One accent, Kəhrəba (amber): waste and heat only, never "click me".
+   Square corners, 1 px hairlines, spec-sheet tables, meters = hairline + 3 px fill. No gradients, glow or glass. */
 
-@theme {
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
-
-  --color-bg: #f5f6f8;
-  --color-surface: #ffffff;
-  --color-sunken: #f9fafb;
-  --color-line: #e6e8ec;
-  --color-line-strong: #d0d5dd;
-  --color-ink: #101828;
-  --color-ink-2: #475467;
-  --color-ink-3: #667085;
-  --color-ink-4: #98a2b3;
-
-  --color-accent: #3056d3;
-  --color-accent-strong: #2545b0;
-  --color-accent-weak: #eef2ff;
-
-  --color-waste: #d92d20;
-  --color-waste-weak: #fef3f2;
-  --color-waste-line: #fecdca;
-
-  --color-ok: #067647;
-  --color-ok-weak: #ecfdf3;
-  --color-warn: #b54708;
-  --color-warn-weak: #fffaeb;
-
-  --radius-card: 14px;
-  --radius-control: 9px;
-
-  --shadow-pop: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 4px 8px -4px rgb(16 24 40 / 0.08);
+:root,
+[data-theme="dark"] {
+  --bg: #0e0f10;
+  --surface: #131416;
+  --panel: #17181a;
+  --sunken: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.26);
+  --ink: #f4f4f2;
+  --ink-2: rgba(244, 244, 242, 0.8);
+  --ink-3: rgba(244, 244, 242, 0.62);
+  --ink-4: rgba(244, 244, 242, 0.46);
+  --fill: #f4f4f2;
+  --fill-text: #111213;
+  --amber: #e8a23a;
+  --amber-soft: rgba(232, 162, 58, 0.14);
+  --amber-line: rgba(232, 162, 58, 0.4);
+  --ok: #49b07c;
+  --ok-soft: rgba(73, 176, 124, 0.14);
+  --info: #6cc0d4;
+  --info-soft: rgba(108, 192, 212, 0.12);
+  --coral: #e6765a;
+  --danger: #ef5a4c;
+  --danger-soft: rgba(239, 90, 76, 0.14);
+  --lit: 255, 241, 214; /* lit window rgb */
+  --scrim: rgba(0, 0, 0, 0.55);
+  --band: rgba(255, 255, 255, 0.1);
+  color-scheme: dark;
 }
 
-:root {
+[data-theme="light"] {
+  --bg: #e9ebea;
+  --surface: #f5f5f3;
+  --panel: #f5f5f3;
+  --sunken: rgba(17, 18, 19, 0.05);
+  --line: rgba(17, 18, 19, 0.14);
+  --line-strong: rgba(17, 18, 19, 0.3);
+  --ink: #111213;
+  --ink-2: #33373b;
+  --ink-3: #55595d;
+  --ink-4: #6a6d70;
+  --fill: #111213;
+  --fill-text: #f5f5f3;
+  --amber: #a9660f;
+  --amber-soft: rgba(169, 102, 15, 0.12);
+  --amber-line: rgba(169, 102, 15, 0.4);
+  --ok: #2f7d55;
+  --ok-soft: rgba(47, 125, 85, 0.12);
+  --info: #2b7f93;
+  --info-soft: rgba(43, 127, 147, 0.1);
+  --coral: #b4533a;
+  --danger: #c2402f;
+  --danger-soft: rgba(194, 64, 47, 0.1);
+  --lit: 60, 52, 40;
+  --scrim: rgba(17, 18, 19, 0.35);
+  --band: rgba(17, 18, 19, 0.09);
   color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: var(--font-spartan), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-fill: var(--fill);
+  --color-fill-text: var(--fill-text);
+
+  /* legacy names used across components */
+  --color-accent: var(--ink);
+  --color-accent-strong: var(--ink);
+  --color-accent-weak: var(--sunken);
+  --color-waste: var(--amber);
+  --color-waste-weak: var(--amber-soft);
+  --color-waste-line: var(--amber-line);
+  --color-amber: var(--amber);
+  --color-ok: var(--ok);
+  --color-ok-weak: var(--ok-soft);
+  --color-warn: var(--info);
+  --color-warn-weak: var(--info-soft);
+  --color-info: var(--info);
+  --color-coral: var(--coral);
+  --color-danger: var(--danger);
+  --color-danger-weak: var(--danger-soft);
+
+  --radius-card: 0px;
+  --radius-control: 0px;
+  --shadow-pop: 0 24px 60px -12px rgb(0 0 0 / 0.5);
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  background: var(--bg);
 }
 
 body {
-  background: var(--color-bg);
-  color: var(--color-ink);
+  background: var(--bg);
+  color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
-  font-feature-settings: "kern";
+  font-weight: 400;
 }
 
 .num {
   font-variant-numeric: tabular-nums;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
+/* Small spaced capitals: they name a thing, nothing more. */
+.eyebrow {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  line-height: 1.4;
 }
 
-/* Native select with room for the chevron (fixes the cramped arrow of the old UI). */
+/* Thin display numerals */
+.numeral {
+  font-weight: 200;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.display {
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+}
+
+:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--amber-soft);
+}
+
+/* Native select: hairline frame, room for the chevron. */
 .select {
   appearance: none;
   -webkit-appearance: none;
-  background-color: var(--color-surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23667085' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23999' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
-  background-size: 16px 16px;
-  padding: 0 40px 0 12px;
-  height: 38px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-control);
-  color: var(--color-ink);
-  font-size: 14px;
+  background-size: 14px 14px;
+  padding: 0 40px 0 14px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
   cursor: pointer;
 }
 .select:hover {
-  border-color: var(--color-ink-4);
+  border-color: var(--ink-3);
+}
+.select option {
+  background: var(--panel);
+  color: var(--ink);
 }
 
 .field {
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  font-size: 14px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
   width: 100%;
+}
+.field::placeholder {
+  color: var(--ink-4);
 }
 textarea.field {
   height: auto;
-  padding: 10px 12px;
+  padding: 10px 14px;
 }
 
 input[type="range"] {
-  accent-color: var(--color-accent);
+  accent-color: var(--ink);
+}
+input[type="checkbox"] {
+  accent-color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

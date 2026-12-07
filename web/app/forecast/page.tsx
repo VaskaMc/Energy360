@@ -7,7 +7,7 @@ import { alarmDay, azn, day, kwh, num, pctPoints, period } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Forecast, Trajectory } from "@/lib/types";
 import { Legend, LineChart, CHART } from "@/components/charts";
-import { Card, Empty, Notice, Segmented, Skeleton } from "@/components/ui";
+import { Card, Empty, Notice, PageHeader, Segmented, Skeleton } from "@/components/ui";
 
 export default function ForecastPage() {
   const { analysisId, summary, episodes } = useApp();
@@ -45,19 +45,18 @@ export default function ForecastPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Proqnoz</h1>
-        <p className="mt-1 max-w-[780px] text-ink-2">
-          Eyni model üç sual cavablandırır: itkini nə qədər tez tutmaq olardı, açıq problem hara gedir və gələn ay nə qədər enerji və pul lazım olacaq.
-        </p>
-      </div>
+      <PageHeader
+        kicker="Proqnoz · eyni kölgə bina modeli"
+        title="Əvvəlcədən xəbər verin."
+        sub="Üç sual: itkini nə qədər tez tutmaq olardı, açıq problem hara gedir, gələn ay nə qədər enerji və pul lazım olacaq."
+      />
 
       {missing && <Notice tone="info">Proqnoz xidməti bu serverdə hələ aktiv deyil.</Notice>}
 
       <Card className="p-7">
         <div className="mb-1 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-[17px] font-semibold">Erkən xəbərdarlıq</h2>
+            <h2 className="text-[26px] font-light">Erkən xəbərdarlıq</h2>
             <p className="mt-1 max-w-[680px] text-[13.5px] text-ink-3">
               İl saat-saat yenidən oynadılır, model yalnız keçmişi görür. Hər tapıntı üçün siqnalın neçənci gün çıxacağı və reaksiya verilsəydi nə qədər
               qənaət olunacağı göstərilir.
@@ -66,7 +65,7 @@ export default function ForecastPage() {
           {ewItems.length > 0 && (
             <div className="text-right">
               <p className="text-[12.5px] text-ink-3">Vaxtında reaksiya ilə qənaət</p>
-              <p className="num text-[24px] font-semibold text-ok">{azn(ewSaved)}</p>
+              <p className="numeral text-[40px] text-ok">{azn(ewSaved)}</p>
             </div>
           )}
         </div>
@@ -114,13 +113,13 @@ export default function ForecastPage() {
 
       {tr && tr.items.length > 0 && (
         <Card className="p-7">
-          <h2 className="text-[17px] font-semibold">Açıq problem hara gedir</h2>
+          <h2 className="text-[26px] font-light">Açıq problem hara gedir</h2>
           <p className="mt-1 text-[13.5px] text-ink-3">Tədricən artan itkilər üçün trend davam etsə nə olacaq (düzəldilməsə)</p>
           <div className="mt-5 grid gap-6 md:grid-cols-2">
             {tr.items.map((t) => {
               const e = byId.get(t.ep_id);
               return (
-                <div key={t.ep_id} className="rounded-lg border border-line p-5">
+                <div key={t.ep_id} className=" border border-line p-5">
                   <p className="font-medium">
                     {rank.get(t.ep_id)}. {e ? causeTitle(e.cause_class) : `#${t.ep_id}`}
                   </p>
@@ -151,7 +150,7 @@ export default function ForecastPage() {
       <Card className="p-7">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-[17px] font-semibold">Gələn {days} gün</h2>
+            <h2 className="text-[26px] font-light">Gələn {days} gün</h2>
             <p className="mt-1 text-[13.5px] text-ink-3">
               {fc ? `${day(fc.from, true)} – ${day(fc.to, true)} · hava: ${fc.weather_source === "open-meteo" ? "Open-Meteo proqnozu" : "bu günlərin tipik havası"}` : "Gözlənilən gündəlik sərfiyyat və ehtimal aralığı"}
             </p>
@@ -170,17 +169,17 @@ export default function ForecastPage() {
             <div className="mb-5 grid gap-6 sm:grid-cols-3">
               <div>
                 <p className="text-[12.5px] text-ink-3">Gözlənilən sərfiyyat</p>
-                <p className="num text-[20px] font-semibold">{kwh(fc.total.expected_kwh)}</p>
+                <p className="numeral text-[34px]">{kwh(fc.total.expected_kwh)}</p>
                 <p className="num text-[13px] text-ink-3">{azn(fc.total.expected_azn)}</p>
               </div>
               <div>
                 <p className="text-[12.5px] text-ink-3">Problemlər düzəldilməsə əlavə</p>
-                <p className="num text-[20px] font-semibold text-waste">+{kwh(fc.total.unfixed_extra_kwh)}</p>
+                <p className="numeral text-[34px] text-waste">+{kwh(fc.total.unfixed_extra_kwh)}</p>
                 <p className="num text-[13px] text-ink-3">{azn(fc.total.unfixed_extra_azn)}</p>
               </div>
               <div>
                 <p className="text-[12.5px] text-ink-3">Modelin keçmiş dəqiqliyi</p>
-                <p className="num text-[20px] font-semibold">±{pctPoints(fc.backtest.mape_daily, 1)}</p>
+                <p className="numeral text-[34px]">±{pctPoints(fc.backtest.mape_daily, 1)}</p>
                 <p className="text-[13px] text-ink-3">
                   gündəlik xəta · saatlıq CV(RMSE) {pctPoints(fc.backtest.cv_rmse_hourly, 1)}
                 </p>
@@ -190,7 +189,7 @@ export default function ForecastPage() {
               items={[
                 { label: "Gözlənilən", color: CHART.actual },
                 { label: "Düzəldilməsə", color: CHART.waste, dash: true },
-                { label: "Ehtimal aralığı (P10–P90)", color: "rgba(48,86,211,0.18)", fill: true },
+                { label: "Ehtimal aralığı (P10–P90)", color: "var(--band)", fill: true },
               ]}
             />
             <div className="mt-2">

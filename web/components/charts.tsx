@@ -6,14 +6,15 @@ import { day, dateTime, num } from "@/lib/format";
 import { isChronic, type Day } from "@/lib/series";
 
 const C = {
-  actual: "#3056d3",
-  expected: "#98a2b3",
-  waste: "#d92d20",
-  wasteFill: "rgba(217,45,32,0.22)",
-  band: "rgba(48,86,211,0.10)",
-  grid: "#eef0f3",
-  axis: "#98a2b3",
-  ink3: "#667085",
+  actual: "var(--ink)",
+  expected: "var(--ink-4)",
+  waste: "var(--amber)",
+  wasteFill: "var(--amber-soft)",
+  wasteStrong: "var(--amber-line)",
+  band: "var(--band)",
+  grid: "var(--line)",
+  axis: "var(--ink-4)",
+  ink3: "var(--ink-3)",
 };
 
 function useWidth<T extends HTMLElement>() {
@@ -55,10 +56,10 @@ function Tooltip({ tip, width }: { tip: Tip | null; width: number }) {
   const left = Math.min(Math.max(tip.x + 14, 8), width - 220);
   return (
     <div
-      className="pointer-events-none absolute top-2 z-10 w-[210px] rounded-[10px] border border-line bg-surface px-3 py-2.5 text-[12.5px] shadow-[var(--shadow-pop)]"
+      className="pointer-events-none absolute top-2 z-10 w-[220px] border border-line-strong bg-panel px-4 py-3 text-[13px] shadow-[var(--shadow-pop)]"
       style={{ left }}
     >
-      <p className="mb-1.5 font-medium text-ink">{tip.title}</p>
+      <p className="eyebrow mb-2 text-ink-4">{tip.title}</p>
       {tip.lines.map((l) => (
         <p key={l.label} className="flex items-center justify-between gap-3 text-ink-3">
           <span className="flex items-center gap-1.5">
@@ -253,7 +254,7 @@ export function DetailChart({ hours, episode, height = 240 }: { hours: Hour[]; e
                 {day(h.timestamp)}
               </text>
             ))}
-          <path d={fill.join("")} stroke={C.wasteFill.replace("0.14", "0.35")} strokeWidth={Math.max(iw / hours.length, 1)} />
+          <path d={fill.join("")} stroke={C.wasteStrong} strokeWidth={Math.max(iw / hours.length, 1)} />
           <path d={path(hours.map((_, i) => x(i)), hours.map((h) => y(h.baseline)))} fill="none" stroke={C.expected} strokeWidth={1.3} strokeDasharray="4 3" />
           <path d={path(hours.map((_, i) => x(i)), hours.map((h) => y(h.actual)))} fill="none" stroke={C.actual} strokeWidth={1.2} />
           {tip && <line x1={tip.x} x2={tip.x} y1={pad.t} y2={pad.t + ih} stroke={C.axis} strokeDasharray="2 3" />}
@@ -374,11 +375,11 @@ export function LineChart({
 
 export function Legend({ items }: { items: { label: string; color: string; dash?: boolean; fill?: boolean }[] }) {
   return (
-    <div className="flex flex-wrap items-center gap-4 text-[12.5px] text-ink-3">
+    <div className="flex flex-wrap items-center gap-5 text-[13px] text-ink-3">
       {items.map((i) => (
         <span key={i.label} className="inline-flex items-center gap-1.5">
           {i.fill ? (
-            <span className="h-2.5 w-3.5 rounded-[3px]" style={{ background: i.color }} />
+            <span className="h-[7px] w-3.5" style={{ background: i.color }} />
           ) : (
             <svg width="18" height="6" aria-hidden>
               <line x1="0" x2="18" y1="3" y2="3" stroke={i.color} strokeWidth="2" strokeDasharray={i.dash ? "4 3" : undefined} />

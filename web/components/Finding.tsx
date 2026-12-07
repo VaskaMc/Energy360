@@ -9,7 +9,7 @@ import { useApp } from "@/lib/store";
 import type { EarlyWarning, Episode, EpisodeDetail, Hour } from "@/lib/types";
 import { DetailChart, Legend, Spark, CHART } from "./charts";
 import { InterventionSection } from "./Intervention";
-import { Button, Notice, StatusText, cx } from "./ui";
+import { Button, CloseButton, Notice, StatusText, cx } from "./ui";
 
 type EW = EarlyWarning["items"][number];
 
@@ -45,7 +45,7 @@ export function FindingRow({
         {rank}
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[15px] font-semibold text-ink">{causeTitle(e.cause_class)}</span>
+        <span className="block truncate text-[19px] font-light text-ink">{causeTitle(e.cause_class)}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
           <span>{period(e.start_date, e.end_date)}</span>
           <span className="text-ink-4">·</span>
@@ -71,7 +71,7 @@ export function FindingRow({
           <Spark values={chronic ? [] : daily} width={110} height={30} />
         </span>
         <span className="w-[130px] text-right">
-          <span className="num block text-[16px] font-semibold text-ink">{azn(e.excess_kwh * tariff)}</span>
+          <span className="num block text-[22px] font-light text-ink">{azn(e.excess_kwh * tariff)}</span>
           <span className="num block text-[12.5px] text-ink-3">{kwh(e.excess_kwh)}</span>
         </span>
       </span>
@@ -88,23 +88,23 @@ function PeerStrip({ e }: { e: Episode }) {
   const hi = Math.max(...peers, ref.actual) * 1.03;
   const x = (v: number) => 4 + ((v - lo) / (hi - lo)) * 92;
   return (
-    <div className="rounded-lg border border-line p-4">
-      <p className="text-[13.5px] text-ink-2">
+    <div className="border border-line p-5">
+      <p className="text-[15px] text-ink-2">
         Ən yüksək saat <span className="font-medium text-ink">{day(ref.timestamp, true)}, {ref.timestamp.slice(11, 16)}</span>:{" "}
-        <span className="num font-medium text-waste">{num(ref.actual, 1)}</span> kVt·s. Eyni saatda, oxşar hava və doluluqda {peers.length} normal saatın
+        <span className="num text-amber">{num(ref.actual, 1)}</span> kVt·s. Eyni saatda, oxşar hava və doluluqda {peers.length} normal saatın
         medianı <span className="num font-medium text-ink">{num(median, 1)}</span> kVt·s.
       </p>
       <div className="relative mt-4 h-8">
         <div className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
         {peers.map((v, i) => (
-          <span key={i} className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/45" style={{ left: `${x(v)}%` }} />
+          <span key={i} className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink/40" style={{ left: `${x(v)}%` }} />
         ))}
-        <span className="absolute top-1/2 h-5 w-[2px] -translate-y-1/2 bg-accent" style={{ left: `${x(median)}%` }} />
-        <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-waste" style={{ left: `${x(ref.actual)}%` }} />
+        <span className="absolute top-1/2 h-5 w-px -translate-y-1/2 bg-ink" style={{ left: `${x(median)}%` }} />
+        <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-amber" style={{ left: `${x(ref.actual)}%` }} />
       </div>
-      <div className="mt-1 flex justify-between text-[12px] text-ink-3">
+      <div className="mt-2 flex justify-between text-[12.5px] text-ink-4">
         <span>normal saatlar ({e.comparison_method.toLowerCase()})</span>
-        <span className="text-waste">bu tapıntı</span>
+        <span className="text-amber">bu tapıntı</span>
       </div>
     </div>
   );
@@ -117,13 +117,13 @@ function CauseBars({ e }: { e: Episode }) {
     <div className="space-y-2.5">
       {causes.map((c, i) => (
         <div key={c.code}>
-          <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
+          <div className="flex items-baseline justify-between gap-3 text-[15px]">
             <span className={i === 0 ? "font-medium text-ink" : "text-ink-2"}>{c.label_az || causeTitle(c.code)}</span>
             {ranked && <span className="num text-ink-3">{num(c.p * 100)} %</span>}
           </div>
           {ranked && (
-            <div className="mt-1 h-1.5 rounded-full bg-sunken">
-              <div className="h-1.5 rounded-full" style={{ width: `${Math.max(c.p * 100, 2)}%`, background: i === 0 ? CHART.waste : "#fda29b" }} />
+            <div className="mt-2 h-[3px] bg-line">
+              <div className="h-[3px]" style={{ width: `${Math.max(c.p * 100, 2)}%`, background: i === 0 ? "var(--amber)" : "var(--amber-line)" }} />
             </div>
           )}
         </div>
@@ -172,7 +172,7 @@ function DecisionPanel({ d, onSaved }: { d: EpisodeDetail; onSaved: () => void }
 
   return (
     <section>
-      <h3 className="mb-2 text-[14px] font-semibold">Mühəndis qərarı</h3>
+      <h3 className="eyebrow mb-4 text-ink-3">Mühəndis qərarı</h3>
       {d.decision ? (
         <p className="mb-3 text-[13.5px] text-ink-2">
           <StatusText status={statusOf(d)} /> · {d.decision.reason}
@@ -194,7 +194,7 @@ function DecisionPanel({ d, onSaved }: { d: EpisodeDetail; onSaved: () => void }
       </div>
       {role !== "engineer" && role !== "operator" && <p className="mt-2 text-[12.5px] text-ink-4">Bu rol yalnız baxa bilər.</p>}
       {status && (
-        <div className="mt-3 space-y-2 rounded-lg border border-line p-3">
+        <div className="mt-4 space-y-3 border border-line p-4">
           <select className="select w-full" value={reason} onChange={(e) => setReason(e.target.value)}>
             {REASONS[status].map((r) => (
               <option key={r} value={r}>
@@ -284,38 +284,35 @@ export function FindingDrawer({
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={`Tapıntı ${rank}`}>
-      <div className="absolute inset-0 bg-[rgb(16_24_40/0.28)]" onClick={onClose} />
-      <aside className="relative flex h-full w-[min(760px,100vw)] flex-col bg-surface shadow-[var(--shadow-pop)]">
-        <header className="flex items-start gap-4 border-b border-line px-7 py-5">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-waste-line bg-waste-weak text-[13px] font-semibold text-waste">
-            {rank}
-          </span>
+      <div className="absolute inset-0 bg-[var(--scrim)]" onClick={onClose} />
+      <aside className="relative flex h-full w-[min(780px,100vw)] flex-col border-l border-line-strong bg-panel shadow-[var(--shadow-pop)]">
+        <header className="flex items-start gap-5 border-b border-line px-8 py-6">
+          <span className="numeral mt-1 text-[40px] text-amber">{String(rank).padStart(2, "0")}</span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[19px] font-semibold leading-snug">{causeTitle(e.cause_class)}</h2>
-            <p className="mt-1 text-[13.5px] text-ink-3">
-              {period(e.start_date, e.end_date)} · {e.part_of_day} · {e.equipment_hint}
+            <p className="eyebrow text-ink-4">
+              {period(e.start_date, e.end_date)} · {e.part_of_day}
             </p>
+            <h2 className="display mt-2 text-[32px]">{causeTitle(e.cause_class)}</h2>
+            <p className="mt-2 text-[14px] text-ink-3">{e.equipment_hint}</p>
           </div>
-          <button onClick={onClose} className="rounded-md p-1.5 text-ink-3 hover:bg-sunken hover:text-ink" aria-label="Bağla">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
-            </svg>
-          </button>
+          <CloseButton onClick={onClose} />
         </header>
 
-        <div className="flex-1 space-y-7 overflow-y-auto px-7 py-6">
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <p className="text-[12.5px] text-ink-3">Artıq sərfiyyat</p>
-              <p className="num text-[20px] font-semibold text-waste">{kwh(e.excess_kwh)}</p>
+        <div className="flex-1 space-y-10 overflow-y-auto px-8 py-8">
+          <div className="grid grid-cols-3 border-y border-line">
+            <div className="py-5 pr-4">
+              <p className="eyebrow text-ink-4">Artıq sərfiyyat</p>
+              <p className="numeral mt-3 text-[34px] text-amber">{num(e.excess_kwh)}</p>
+              <p className="eyebrow mt-2 text-ink-4">kVt·saat</p>
             </div>
-            <div>
-              <p className="text-[12.5px] text-ink-3">Dəyəri</p>
-              <p className="num text-[20px] font-semibold">{azn(e.excess_kwh * tariff)}</p>
+            <div className="border-l border-line py-5 pl-5 pr-4">
+              <p className="eyebrow text-ink-4">Dəyəri</p>
+              <p className="numeral mt-3 text-[34px]">{num(e.excess_kwh * tariff)}</p>
+              <p className="eyebrow mt-2 text-ink-4">AZN</p>
             </div>
-            <div>
-              <p className="text-[12.5px] text-ink-3">{ew && !chronic ? "Erkən siqnal" : "Müddət"}</p>
-              <p className="num text-[20px] font-semibold">
+            <div className="border-l border-line py-5 pl-5">
+              <p className="eyebrow text-ink-4">{ew && !chronic ? "Erkən siqnal" : "Müddət"}</p>
+              <p className="numeral mt-3 text-[34px]">
                 {ew?.lead_days != null && !chronic ? alarmDay(ew.lead_days) : `${num(daysBetween(e.start_date, e.end_date))} gün`}
               </p>
             </div>
@@ -329,7 +326,7 @@ export function FindingDrawer({
 
           <section>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-[14px] font-semibold">{chronic ? "Son 4 həftə, saatlıq" : "Dövr, saatlıq"}</h3>
+              <h3 className="eyebrow text-ink-3">{chronic ? "Son 4 həftə · saatlıq" : "Dövr · saatlıq"}</h3>
               <Legend
                 items={[
                   { label: "Faktiki", color: CHART.actual },
@@ -343,16 +340,16 @@ export function FindingDrawer({
 
           <section className="grid gap-6 md:grid-cols-2">
             <div>
-              <h3 className="mb-3 text-[14px] font-semibold">Ehtimal olunan səbəb</h3>
+              <h3 className="eyebrow mb-4 text-ink-3">Ehtimal olunan səbəb</h3>
               <CauseBars e={e} />
-              <p className="mt-3 text-[13.5px] leading-relaxed text-ink-2">{e.cause}</p>
+              <p className="mt-4 text-[15px] leading-relaxed text-ink-2">{e.cause}</p>
             </div>
             <div>
-              <h3 className="mb-3 text-[14px] font-semibold">Nə etməli</h3>
-              <ol className="space-y-2 text-[13.5px] text-ink-2">
+              <h3 className="eyebrow mb-4 text-ink-3">Nə etməli</h3>
+              <ol className="space-y-3 text-[15px] text-ink-2">
                 {steps.map((s, i) => (
                   <li key={i} className="flex gap-2.5">
-                    <span className="num mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sunken text-[11.5px] font-semibold text-ink-3">{i + 1}</span>
+                    <span className="num w-6 shrink-0 text-ink-4">{String(i + 1).padStart(2, "0")}</span>
                     <span>{s}</span>
                   </li>
                 ))}
@@ -361,14 +358,14 @@ export function FindingDrawer({
           </section>
 
           <section>
-            <h3 className="mb-2 text-[14px] font-semibold">Sübut</h3>
+            <h3 className="eyebrow mb-4 text-ink-3">Sübut</h3>
             <PeerStrip e={e} />
-            <p className="mt-3 text-[13.5px] text-ink-2">{e.evidence}</p>
-            <details className="mt-2 text-[13px] text-ink-3">
+            <p className="mt-4 text-[15px] text-ink-2">{e.evidence}</p>
+            <details className="mt-3 text-[14px] text-ink-3">
               <summary className="cursor-pointer">Müqayisə olunan {e.peer_count} normal saat</summary>
-              <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-line">
+              <div className="mt-3 max-h-56 overflow-y-auto border border-line">
                 <table className="w-full text-left text-[12.5px]">
-                  <thead className="sticky top-0 bg-sunken text-ink-3">
+                  <thead className="sticky top-0 bg-panel text-ink-4">
                     <tr>
                       <th className="px-3 py-1.5 font-medium">Saat</th>
                       <th className="px-3 py-1.5 text-right font-medium">Faktiki</th>

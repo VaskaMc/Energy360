@@ -13,17 +13,18 @@ type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: "sm" | "md";
 };
 
+/** Hairline frame that fills on hover, spaced capitals. "primary" is the one solid plate a screen may have. */
 export function Button({ variant = "secondary", size = "md", className, ...p }: BtnProps) {
   return (
     <button
       {...p}
       className={cx(
-        "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        size === "md" ? "h-[38px] px-4 text-[14px]" : "h-8 px-3 text-[13px]",
-        variant === "primary" && "bg-accent text-white hover:bg-accent-strong",
-        variant === "secondary" && "border border-line-strong bg-surface text-ink hover:bg-sunken",
-        variant === "ghost" && "text-ink-2 hover:bg-sunken hover:text-ink",
-        variant === "danger" && "border border-waste-line bg-surface text-waste hover:bg-waste-weak",
+        "eyebrow inline-flex items-center justify-center gap-2.5 whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+        size === "md" ? "h-11 px-6" : "h-9 px-4",
+        variant === "primary" && "bg-fill text-fill-text hover:opacity-90",
+        variant === "secondary" && "border border-line-strong text-ink hover:border-fill hover:bg-fill hover:text-fill-text",
+        variant === "ghost" && "text-ink-3 hover:text-ink",
+        variant === "danger" && "border border-line-strong text-danger hover:border-danger hover:bg-danger hover:text-fill-text",
         className,
       )}
     />
@@ -32,18 +33,35 @@ export function Button({ variant = "secondary", size = "md", className, ...p }: 
 
 export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...p} className={cx("rounded-[var(--radius-card)] border border-line bg-surface", className)}>
+    <div {...p} className={cx("border border-line bg-surface", className)}>
       {children}
     </div>
   );
 }
 
+/** Kicker over a light title (ch4nges PageHeader). */
+export function PageHeader({ kicker, title, sub, right }: { kicker: string; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <header className="mb-12 flex flex-wrap items-end justify-between gap-6">
+      <div className="min-w-0">
+        <p className="eyebrow flex items-center gap-4 text-ink-3">
+          <span className="h-px w-10 bg-amber" aria-hidden />
+          {kicker}
+        </p>
+        <h1 className="display mt-5 text-[44px] text-ink md:text-[56px]">{title}</h1>
+        {sub && <div className="mt-4 max-w-[820px] text-[19px] font-light leading-[1.5] text-ink-2">{sub}</div>}
+      </div>
+      {right}
+    </header>
+  );
+}
+
 export function SectionTitle({ title, hint, right }: { title: string; hint?: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h2 className="text-[17px] font-semibold leading-tight text-ink">{title}</h2>
-        {hint && <p className="mt-1 text-[13.5px] text-ink-3">{hint}</p>}
+        <h2 className="eyebrow text-ink-3">{title}</h2>
+        {hint && <p className="mt-2 text-[15px] text-ink-3">{hint}</p>}
       </div>
       {right}
     </div>
@@ -51,24 +69,26 @@ export function SectionTitle({ title, hint, right }: { title: string; hint?: Rea
 }
 
 const TONE: Record<string, string> = {
+  coral: "text-coral",
+  info: "text-info",
   ok: "text-ok",
-  warn: "text-warn",
   muted: "text-ink-4",
   neutral: "text-ink-3",
 };
-
 const DOT: Record<string, string> = {
+  coral: "bg-coral",
+  info: "bg-info",
   ok: "bg-ok",
-  warn: "bg-warn",
   muted: "bg-ink-4",
-  neutral: "border border-ink-4 bg-transparent",
+  neutral: "border border-ink-3 bg-transparent",
 };
 
+/** A status colour always comes with its word. */
 export function StatusText({ status }: { status: StatusKey }) {
   const s = STATUS[status];
   return (
-    <span className={cx("inline-flex items-center gap-1.5 text-[13px] font-medium", TONE[s.tone])}>
-      <span className={cx("h-2 w-2 rounded-full", DOT[s.tone])} aria-hidden />
+    <span className={cx("inline-flex items-center gap-2 text-[14px]", TONE[s.tone])}>
+      <span className={cx("h-[7px] w-[7px] rounded-full", DOT[s.tone])} aria-hidden />
       {s.label}
     </span>
   );
@@ -79,7 +99,7 @@ export function Dialog({
   onClose,
   title,
   children,
-  width = 560,
+  width = 580,
 }: {
   open: boolean;
   onClose: () => void;
@@ -99,25 +119,31 @@ export function Dialog({
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-auto rounded-[var(--radius-card)] border border-line bg-surface p-0 text-ink shadow-[var(--shadow-pop)] backdrop:bg-[rgb(16_24_40/0.35)]"
+      className="m-auto border border-line-strong bg-panel p-0 text-ink shadow-[var(--shadow-pop)] backdrop:bg-[var(--scrim)]"
       style={{ width: `min(${width}px, calc(100vw - 32px))` }}
     >
-      <div className="flex items-center justify-between border-b border-line px-6 py-4">
-        <h2 className="text-[16px] font-semibold">{title}</h2>
-        <button onClick={onClose} className="rounded-md p-1 text-ink-3 hover:bg-sunken hover:text-ink" aria-label="Bağla">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-            <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
-          </svg>
-        </button>
+      <div className="flex items-center justify-between border-b border-line px-7 py-5">
+        <h2 className="text-[20px] font-light">{title}</h2>
+        <CloseButton onClick={onClose} />
       </div>
-      <div className="px-6 py-5">{children}</div>
+      <div className="px-7 py-6">{children}</div>
     </dialog>
+  );
+}
+
+export function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex h-10 w-10 items-center justify-center text-ink-3 hover:text-ink" aria-label="Bağla">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden>
+        <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" />
+      </svg>
+    </button>
   );
 }
 
 export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium text-ink-2">
+    <label htmlFor={htmlFor} className="eyebrow mb-2 block text-ink-3">
       {children}
     </label>
   );
@@ -125,18 +151,23 @@ export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFo
 
 export function Empty({ title, body, action }: { title: string; body?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <Card className="px-8 py-14 text-center">
-      <h2 className="text-[18px] font-semibold">{title}</h2>
-      {body && <p className="mx-auto mt-2 max-w-[520px] text-ink-3">{body}</p>}
-      {action && <div className="mt-6 flex justify-center">{action}</div>}
-    </Card>
+    <div className="border-y border-line py-20">
+      <p className="eyebrow flex items-center gap-4 text-ink-3">
+        <span className="h-px w-10 bg-amber" aria-hidden />
+        ENERGY360
+      </p>
+      <h1 className="display mt-5 text-[48px]">{title}</h1>
+      {body && <p className="mt-4 max-w-[620px] text-[19px] font-light text-ink-2">{body}</p>}
+      {action && <div className="mt-8">{action}</div>}
+    </div>
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-md bg-line/70", className)} />;
+  return <div className={cx("animate-pulse bg-sunken", className)} />;
 }
 
+/** Underlined text tabs in spaced capitals. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -147,7 +178,7 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[];
 }) {
   return (
-    <div className="inline-flex rounded-[var(--radius-control)] border border-line-strong bg-sunken p-0.5" role="tablist">
+    <div className="flex items-center gap-6" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -155,8 +186,8 @@ export function Segmented<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "h-8 rounded-[7px] px-3 text-[13px] font-medium transition-colors",
-            value === o.value ? "bg-surface text-ink shadow-[0_1px_2px_rgb(16_24_40/0.08)]" : "text-ink-3 hover:text-ink",
+            "eyebrow border-b pb-1.5 transition-colors",
+            value === o.value ? "border-ink text-ink" : "border-transparent text-ink-4 hover:text-ink-2",
           )}
         >
           {o.label}
@@ -170,13 +201,25 @@ export function Notice({ tone = "warn", children }: { tone?: "warn" | "info" | "
   return (
     <div
       className={cx(
-        "rounded-[var(--radius-control)] border px-4 py-3 text-[14px]",
-        tone === "warn" && "border-[#fedf89] bg-warn-weak text-[#93370d]",
-        tone === "info" && "border-[#c7d7fe] bg-accent-weak text-accent-strong",
-        tone === "error" && "border-waste-line bg-waste-weak text-[#912018]",
+        "border px-5 py-4 text-[15px]",
+        tone === "warn" && "border-[color:var(--info)]/40 bg-warn-weak text-ink-2",
+        tone === "info" && "border-line-strong bg-sunken text-ink-2",
+        tone === "error" && "border-danger/50 bg-danger-weak text-ink",
       )}
     >
       {children}
+    </div>
+  );
+}
+
+/** Hairline meter with a 3 px fill. */
+export function Meter({ value, tone = "amber" }: { value: number; tone?: "amber" | "ink" | "ok" }) {
+  return (
+    <div className="relative h-[3px] bg-line" aria-hidden>
+      <div
+        className={cx("absolute inset-y-0 left-0", tone === "amber" ? "bg-amber" : tone === "ok" ? "bg-ok" : "bg-ink-2")}
+        style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }}
+      />
     </div>
   );
 }

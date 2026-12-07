@@ -40,18 +40,18 @@ type M = {
 function Measurement({ m }: { m: M }) {
   if (m.status === "measured")
     return (
-      <div className="mt-2 grid grid-cols-3 gap-3 rounded-lg bg-sunken p-3 text-[13px]">
+      <div className="mt-2 grid grid-cols-3 gap-3 bg-sunken p-3 text-[13px]">
         <div>
           <p className="text-ink-3">Ölçülmüş qənaət</p>
-          <p className={`num text-[15px] font-semibold ${(m.savings_kwh ?? 0) >= 0 ? "text-ok" : "text-waste"}`}>{kwh(m.savings_kwh ?? 0)}</p>
+          <p className={`numeral text-[22px] ${(m.savings_kwh ?? 0) >= 0 ? "text-ok" : "text-waste"}`}>{kwh(m.savings_kwh ?? 0)}</p>
         </div>
         <div>
           <p className="text-ink-3">Pulla</p>
-          <p className="num text-[15px] font-semibold">{azn(m.net_azn ?? 0, 2)}</p>
+          <p className="numeral text-[22px]">{azn(m.net_azn ?? 0, 2)}</p>
         </div>
         <div>
           <p className="text-ink-3">Əhatə</p>
-          <p className="num text-[15px] font-semibold">{pct(m.coverage ?? 0, 0)}</p>
+          <p className="numeral text-[22px]">{pct(m.coverage ?? 0, 0)}</p>
         </div>
         {m.weak_signal && <p className="col-span-3 text-ink-3">Fərq oxşar saatların adi dəyişkənliyi daxilindədir; nəticə hələ zəifdir.</p>}
       </div>
@@ -109,7 +109,7 @@ export function InterventionSection({ detail, onSaved }: { detail: EpisodeDetail
       <h3 className="mb-2 text-[14px] font-semibold">Müdaxilə və ölçülən qənaət</h3>
       {records.length === 0 && <p className="text-[13.5px] text-ink-3">Hələ müdaxilə qeyd edilməyib.</p>}
       {records.map((r) => (
-        <div key={r.version} className="mb-2 rounded-lg border border-line p-3">
+        <div key={r.version} className="mb-2 border border-line p-3">
           <p className="text-[13.5px] font-medium">
             {EQUIPMENT[r.equipment] ?? r.equipment} · {r.route === "site" ? "yerində" : "BMS ilə"} · v{r.version}
           </p>
@@ -131,7 +131,7 @@ export function InterventionSection({ detail, onSaved }: { detail: EpisodeDetail
         </Button>
       )}
       {canWrite && open && (
-        <form onSubmit={submit} className="mt-2 space-y-3 rounded-lg border border-line p-4">
+        <form onSubmit={submit} className="mt-2 space-y-3 border border-line p-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Avadanlıq</Label>
