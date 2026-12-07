@@ -14,10 +14,10 @@ interface Answer {
 
 const SUGGEST = [
   "Ən böyük artıq sərfiyyat hansıdır?",
-  "İyul ayında nə baş verib?",
-  "Həftəsonu itkisini necə azaldaq?",
-  "Bütün təkliflər həyata keçsə nə qədər qənaət olar?",
-  "Soyutma ilə bağlı nə tapılıb?",
+  "İyul ayında artıq sərfiyyat nə qədərdir?",
+  "Qeyri-iş günlərində artıq sərfiyyat nə qədərdir?",
+  "Soyutma üzrə artıq sərfiyyat nə qədərdir?",
+  "İllik qənaət potensialı nə qədərdir?",
 ];
 
 export default function AssistantPage() {
@@ -70,7 +70,7 @@ export default function AssistantPage() {
         <div className="space-y-5">
           {log.map((m, i) => (
             <div key={i} className="space-y-2">
-              <p className="ml-auto w-fit max-w-[80%] bg-accent px-4 py-2.5 text-[14.5px] text-white">{m.q}</p>
+              <p className="ml-auto w-fit max-w-[80%] bg-fill px-4 py-2.5 text-[14.5px] text-fill-text">{m.q}</p>
               {m.a && (
                 <div className="max-w-[90%] bg-sunken px-4 py-3 text-[14.5px] text-ink">
                   <p>{m.a.text}</p>

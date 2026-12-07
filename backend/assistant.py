@@ -38,11 +38,20 @@ STEPS = {
 
 
 def norm(s):
-    return (
+    s = (
         s.lower()
         .replace("̇", "")
         .translate(str.maketrans("əıöüçşğ", "eioucs g".replace(" ", "")))
     )
+    # Latin-keyboard spelling: "bosh", "chox", "serfiyyat" → the same words as with Azerbaijani letters
+    return re.sub(r"(?<=[a-z])sh|^sh|(?<=\s)sh", "s", s).replace("ch", "c")
+
+
+GREETING = re.compile(r"^(salam|salamlar|hi|hello|hey|sag ol|sagol|tesekkur|merhaba)\b")
+HELP = (
+    "Salam! Bu binanın təhlili üzrə suallara cavab verirəm: ən böyük itki, ay üzrə artıq sərfiyyat, "
+    "qeyri-iş günləri, soyutma və isitmə, qənaət potensialı. Məsələn: «İyul ayında artıq sərfiyyat nə qədərdir?»"
+)
 
 
 def topic_of(q):
@@ -116,8 +125,12 @@ def answer(a, question, context=None, scenario=None):
             topic = context.topic
         if intent == "unknown" or len(q.split()) <= 3:
             intent = context.intent
+    if GREETING.match(q.strip()) and len(q.split()) <= 3:
+        return dict(text=HELP, episode_ids=[], steps=[], source="rules", context=None)
     if "en boyuk" in q or "en cox" in q:
         intent = "largest"
+    elif any(x in q for x in ["qenaet", "aradan qaldir", "azalt", "bos serf", "boş serf", "potensial"]):
+        intent = "savings"
     elif any(x in q for x in ["israf", "artiq serf", "anomaliya", "itki"]):
         intent = "excess"
     elif "qenaet" in q:
@@ -151,16 +164,22 @@ def answer(a, question, context=None, scenario=None):
     ):
         return result(f"Yalnız {year} ili üzrə bir ayın adını və ya illik sorğu yazın.")
     if intent == "unknown":
-        return result(
-            "Aylıq sərfiyyatı, artıq yükü, ən böyük tapıntını və ya illik qənaət ssenarisini soruşun."
-        )
+        return result(HELP.replace("Salam! ", ""))
     if intent == "savings":
         if month or topic != "all" or not scenario:
             return result(
                 "Qənaət hesabı üçün bütün bina üzrə illik avadanlıq məlumatı lazımdır. Ayrıca ay və qurğu üzrə qənaət hesablanmayıb."
             )
+        found = sum(
+            e["excess_kwh"]
+            for e in a["episodes"]
+            if (e.get("decision") or {}).get("status") != "rejected"
+        )
         return result(
-            f"Orta ssenaridə bir bina üçün illik potensial {fmt(scenario['annual_kwh_per_building'])} kWh və {fmt(scenario['gross_azn'])} AZN-dir. 3 saat gecikmə, 50% müdaxilə, 50% xroniki pay və 10% geri artım qəbul edilir. Faktiki qənaət ölçülməyib."
+            f"Tapılan artıq sərfiyyat ildə {fmt(found)} kWh-dır (ayda orta {fmt(found / 12)} kWh). "
+            f"Orta ssenaridə bunun aradan qaldırıla bilən hissəsi ildə {fmt(scenario['annual_kwh_per_building'])} kWh "
+            f"(ayda orta {fmt(scenario['annual_kwh_per_building'] / 12)} kWh), {fmt(scenario['gross_azn'])} AZN-dir. "
+            "3 saat gecikmə, 50% müdaxilə, 50% xroniki pay və 10% geri artım qəbul edilir. Faktiki qənaət ölçülməyib."
         )
     if intent == "consumption":
         if topic != "all":
@@ -225,6 +244,17 @@ def answer(a, question, context=None, scenario=None):
     if intent == "largest":
         rows = rows[:1]
     ids = [i for _, i in rows]
+    if intent == "largest" and rows:
+        e = next(x for x in a["episodes"] if x["ep_id"] == rows[0][1])
+        dm = lambda s: f"{str(s)[8:10]}.{str(s)[5:7]}"  # noqa: E731
+        span = dm(e["start_date"]) if e["start_date"] == e["end_date"] else f"{dm(e['start_date'])}–{dm(e['end_date'])}"
+        text = (
+            f"{prefix} üzrə ən böyük artıq sərfiyyat: {span}, {e['part_of_day']}, {fmt(rows[0][0])} kWh."
+            f" Ehtimal olunan səbəb: {e['cause']}."
+        )
+        if topic != "all":
+            text += " Bu həcm bütün binanın siqnalıdır. Qurğunun payı və səbəb ayrıca ölçülməlidir."
+        return result(text, ids, True)
     text = (
         f"{prefix} üzrə {len(rows)} tapıntıda hesablanan artıq sərfiyyat {fmt(sum(v for v, _ in rows))} kWh-dır."
         if rows
