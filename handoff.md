@@ -2,7 +2,7 @@
 
 Living document. Whoever touches the repo updates it before stopping: what changed, why, what is next.
 
-Last update: 2026-12-06, evening (Claude session with Artoghrul). Live final: **2026-12-11**, new Excel on the day.
+Last update: 2026-12-07 (Claude session with Artoghrul): deployed. Live final: **2026-12-11**, new Excel on the day.
 
 ## Where things stand
 
@@ -75,6 +75,20 @@ Total 89 874 kWh (7.5 %). V2 alone: 25 rows, 69 175 kWh, with January as two sin
 
 Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 path rejects the file
 ("Enerji vahidi kVt·saat olmalıdır"); merged path returns the same 8 findings within a few kWh, with the gaps listed.
+
+## Live deployment (2026-12-07)
+
+**https://energy360.204-168-247-249.sslip.io** is running commit `4adb677` (Vasif's engineering integration on top of the e360 merge).
+Checked before deploying: `backend.check` PASS on both detectors, `backend.check_engineering` PASS (run with Chromium; the file
+hard-codes `channel="msedge"`, so on Mac/Linux it fails to launch). Upload of dataset 1 on the live site: 8 findings, 89 874 kWh, ~10 s.
+
+- Server: Fermachi (Hetzner, 2 vCPU / 4 GB, shared with other projects). App in `~/apps/energy360`, SQLite in `~/apps/energy360-data/`,
+  log in `~/apps/energy360-logs/app.log`. Runs under supervisor (`energy360`), nginx proxies HTTPS to `127.0.0.1:8765`, upload limit 25 MB.
+- Redeploy: commit, then `deploy/fermachi.sh` (ships HEAD and the locally built `frontend/dist`, restarts; asks for the sudo password).
+  The repo is private and has no deploy key, so the server never pulls from GitHub.
+- `frontend/build.py` needs the git-ignored `findings_v2.csv` or an existing `dist/demo_snapshot.js`; build locally, not on the server.
+- No Ollama on the server (not enough RAM): the assistant answers with its rule fallback there. Run Qwen locally for the live demo.
+- The site is public with no login (roles are a header). Fine for judging; do not upload anything confidential to it.
 
 ## Next (in order)
 
