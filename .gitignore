@@ -12,3 +12,8 @@ __pycache__/
 frontend/dist/
 demo-data/
 .ruff_cache/
+
+# the Next.js app needs its own JSON config files
+!web/package.json
+!web/package-lock.json
+!web/tsconfig.json
