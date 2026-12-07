@@ -2,7 +2,7 @@
 
 Living document. Whoever touches the repo updates it before stopping: what changed, why, what is next.
 
-Last update: 2026-12-07 (Claude session with Artoghrul): deployed. Live final: **2026-12-11**, new Excel on the day.
+Last update: 2026-12-07 (Claude session with Artoghrul): deployed, autodeploy on push to main. Live final: **2026-12-11**, new Excel on the day.
 
 ## Where things stand
 
@@ -78,17 +78,23 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 
 ## Live deployment (2026-12-07)
 
-**https://energy360.204-168-247-249.sslip.io** is running commit `4adb677` (Vasif's engineering integration on top of the e360 merge).
-Checked before deploying: `backend.check` PASS on both detectors, `backend.check_engineering` PASS (run with Chromium; the file
-hard-codes `channel="msedge"`, so on Mac/Linux it fails to launch). Upload of dataset 1 on the live site: 8 findings, 89 874 kWh, ~10 s.
+**https://energy360.artoghrul.com** (also https://energy360.204-168-247-249.sslip.io). **Every push to `main` deploys itself.**
 
-- Server: Fermachi (Hetzner, 2 vCPU / 4 GB, shared with other projects). App in `~/apps/energy360`, SQLite in `~/apps/energy360-data/`,
-  log in `~/apps/energy360-logs/app.log`. Runs under supervisor (`energy360`), nginx proxies HTTPS to `127.0.0.1:8765`, upload limit 25 MB.
-- Redeploy: commit, then `deploy/fermachi.sh` (ships HEAD and the locally built `frontend/dist`, restarts; asks for the sudo password).
-  The repo is private and has no deploy key, so the server never pulls from GitHub.
-- `frontend/build.py` needs the git-ignored `findings_v2.csv` or an existing `dist/demo_snapshot.js`; build locally, not on the server.
-- No Ollama on the server (not enough RAM): the assistant answers with its rule fallback there. Run Qwen locally for the live demo.
-- The site is public with no login (roles are a header). Fine for judging; do not upload anything confidential to it.
+- How: `.github/workflows/deploy.yml` packs the commit and POSTs it with a GitHub OIDC token to `/_deploy`. The server
+  (`deploy/receiver.py`, running as `energy360-deployer`) accepts only tokens GitHub signed for `VaskaMc/Energy360` on
+  `refs/heads/main`; no repo secrets or deploy keys exist. It installs requirements, runs `frontend/build.py`, checks
+  `import backend.main`, swaps the code in, restarts, and **rolls back** if the app does not answer within 20 s.
+  A failed deploy shows as a red run in the Actions tab with the error; the old version stays live.
+- Manual fallback: `deploy/fermachi.sh` (needs SSH access to forge@204.168.247.249).
+- If you change `deploy/receiver.py`, copy it to `~/apps/energy360-deployer/deployer.py` on the server and
+  `sudo supervisorctl restart energy360-deployer`; the workflow does not update the receiver itself.
+- Server: Fermachi (Hetzner, 2 vCPU / 4 GB, shared). App `~/apps/energy360`, SQLite `~/apps/energy360-data/`, logs
+  `~/apps/energy360-logs/{app,deploy}.log`. supervisor `energy360` on 127.0.0.1:8765, nginx + Let's Encrypt in front, uploads up to 25 MB.
+- `frontend/dist/demo_snapshot.js` (static demo data) is git-ignored; the server keeps its copy across deploys.
+- Checks before the first deploy: `backend.check` PASS (both detectors), `backend.check_engineering` PASS with Chromium
+  (the file hard-codes `channel="msedge"`). Live upload of dataset 1: 8 findings, 89 874 kWh, ~10 s.
+- No Ollama on the server (not enough RAM): the assistant uses its rule fallback there. Run Qwen locally for the live demo.
+- Public, no login (roles are a header). Fine for judging; do not upload anything confidential.
 
 ## Next (in order)
 

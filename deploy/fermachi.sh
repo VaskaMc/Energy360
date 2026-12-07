@@ -2,7 +2,7 @@
 # Redeploy Energy360 to https://energy360.204-168-247-249.sslip.io (Fermachi server).
 # Ships the committed HEAD (the repo is private, so the server does not git pull),
 # plus the locally built frontend/dist, then restarts the app.
-# Needs: SSH access as forge@204.168.247.249, and the server's sudo password for the restart.
+# Manual fallback; normally every push to main deploys itself (.github/workflows/deploy.yml).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HOST=forge@204.168.247.249
@@ -12,5 +12,5 @@ python frontend/build.py >/dev/null
 git archive --format=tar HEAD | ssh $HOST "mkdir -p ~/apps/energy360 && cd ~/apps/energy360 && tar xf - && echo $REV > REVISION"
 COPYFILE_DISABLE=1 tar cf - -C frontend dist | ssh $HOST "cd ~/apps/energy360/frontend && tar xf - 2>/dev/null"
 ssh $HOST 'cd ~/apps/energy360 && ~/.local/bin/uv pip install -q --python .venv/bin/python -r requirements.txt'
-ssh -t $HOST 'sudo supervisorctl restart energy360'
+ssh $HOST 'sudo -n /usr/bin/supervisorctl restart energy360'
 sleep 3; curl -s -o /dev/null -w "live: %{http_code} ($REV)\n" https://energy360.204-168-247-249.sslip.io/
