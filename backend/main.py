@@ -510,6 +510,14 @@ def export(
     )
 
 
+# Prediction features and the model arena; imported here because they use the helpers above.
+from .forecast import router as forecast_router  # noqa: E402
+from .arena import router as arena_router  # noqa: E402
+
+app.include_router(forecast_router)
+app.include_router(arena_router)
+
+
 dist = ROOT / "frontend/dist"
 
 
