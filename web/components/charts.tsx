@@ -255,8 +255,8 @@ export function DetailChart({ hours, episode, height = 240 }: { hours: Hour[]; e
               </text>
             ))}
           <path d={fill.join("")} stroke={C.wasteStrong} strokeWidth={Math.max(iw / hours.length, 1)} />
-          <path d={path(hours.map((_, i) => x(i)), hours.map((h) => y(h.baseline)))} fill="none" stroke={C.expected} strokeWidth={1.3} strokeDasharray="4 3" />
-          <path d={path(hours.map((_, i) => x(i)), hours.map((h) => y(h.actual)))} fill="none" stroke={C.actual} strokeWidth={1.2} />
+          <path d={path(hours.map((_, i) => x(i)), hours.map((h) => y(h.baseline)))} fill="none" stroke={C.expected} strokeWidth={1.3} strokeDasharray="4 3" className="motion-fade" />
+          <path d={path(hours.map((_, i) => x(i)), hours.map((h) => y(h.actual)))} fill="none" stroke={C.actual} strokeWidth={1.2} pathLength={1} className="draw-path" />
           {tip && <line x1={tip.x} x2={tip.x} y1={pad.t} y2={pad.t + ih} stroke={C.axis} strokeDasharray="2 3" />}
         </svg>
       )}
@@ -363,6 +363,8 @@ export function LineChart({
               stroke={l.color}
               strokeWidth={l.width ?? 1.6}
               strokeDasharray={l.dash ? "4 3" : undefined}
+              pathLength={l.dash ? undefined : 1}
+              className={l.dash ? "motion-fade" : "draw-path"}
             />
           ))}
           {tip && <line x1={tip.x} x2={tip.x} y1={pad.t} y2={pad.t + ih} stroke={C.axis} strokeDasharray="2 3" />}

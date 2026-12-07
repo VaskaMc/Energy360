@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { CountUp } from "./Motion";
 import { causeTitle, statusOf } from "@/lib/causes";
 import { azn, kwh, num, pct } from "@/lib/format";
 import { exposureKwh, recurrence, RECURRENCE_LABEL } from "@/lib/recurrence";
@@ -80,7 +81,7 @@ export function SavingsLedger() {
       <Card className="p-7">
         <h2 className="text-[26px] font-light">Düzəldilməsə gələn il</h2>
         <p className="mt-1 text-[13.5px] text-ink-3">Səbəb aradan qaldırılmasa təkrarlanma riski (planlaşdırma təxmini)</p>
-        <p className="numeral mt-4 text-[48px] text-waste">≈ {azn(totalNext * data.tariff)}</p>
+        <p className="numeral mt-4 text-[48px] text-waste">≈ <CountUp value={totalNext * data.tariff} suffix=" AZN" /></p>
         <p className="mt-1.5 text-[13px] text-ink-3">
           {kwh(totalNext)} · bu ilki itkinin {pct(totalNext / Math.max(data.stages[0].kwh, 1), 0)}-i
         </p>

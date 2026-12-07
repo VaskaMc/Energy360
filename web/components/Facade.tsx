@@ -5,6 +5,7 @@ import type { Episode, Hour } from "@/lib/types";
 import { inPart, isChronic } from "@/lib/series";
 import { causeTitle } from "@/lib/causes";
 import { num } from "@/lib/format";
+import { useInView, useProgress } from "@/lib/motion";
 
 /** The building's year as a lit facade: 52 weeks × 24 hours. Brightness = consumption;
  *  mercan (coral) = hours inside a finding where the meter ran above the expected (shadow-building) load. */
@@ -97,6 +98,9 @@ export function Facade({
   const [theme, setTheme] = useState("dark");
   const [hover, setHover] = useState<{ c: FacadeCell; x: number; y: number } | null>(null);
   const data = useMemo(() => buildFacade(series, episodes), [series, episodes]);
+  // Dusk: windows light up week by week, then the wasted hours ignite in mərcan.
+  const [seenRef, seen] = useInView<HTMLDivElement>(0.25);
+  const intro = useProgress(seen, 2400);
   const epName = useMemo(() => new Map(episodes.map((e) => [e.ep_id, causeTitle(e.cause_class)])), [episodes]);
 
   const axisW = 30;
@@ -137,16 +141,19 @@ export function Facade({
       const x = c.w * (cw + gap);
       const y = c.h * (ch + gap);
       const future = c.w >= revealWeek;
-      if (c.waste > 0.04 && !future) {
-        ctx.globalAlpha = Math.min(1, 0.45 + 0.55 * Math.min(1, c.waste / 0.35));
-        ctx.fillStyle = waste;
-      } else {
-        const lvl = Math.pow(c.actual / data.max, 1.35);
-        const a = future ? 0.03 : (dark ? 0.05 : 0.05) + (dark ? 0.5 : 0.42) * lvl;
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = `rgba(${lit}, ${a.toFixed(3)})`;
-      }
+      const col = Math.max(0, Math.min(1, (intro * (WEEKS + 10) - c.w) / 10));
+      const ignite = Math.max(0, Math.min(1, (intro - 0.55) / 0.45));
+      const lvl = Math.pow(c.actual / data.max, 1.35);
+      const a = future ? 0.03 : 0.03 + ((dark ? 0.05 : 0.05) + (dark ? 0.5 : 0.42) * lvl - 0.03) * col;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = `rgba(${lit}, ${a.toFixed(3)})`;
       ctx.fillRect(x, y, cw, ch);
+      if (c.waste > 0.04 && !future && col > 0) {
+        ctx.globalAlpha = Math.min(1, 0.45 + 0.55 * Math.min(1, c.waste / 0.35)) * ignite * col;
+        ctx.fillStyle = waste;
+        ctx.fillRect(x, y, cw, ch);
+        ctx.globalAlpha = 1;
+      }
     }
     ctx.globalAlpha = 1;
     if (revealWeek < WEEKS) {
@@ -154,7 +161,7 @@ export function Facade({
       ctx.fillStyle = cssVar("--ink") || "#f4f4f2";
       ctx.fillRect(Math.max(0, x - 0.5), 0, 1, gridH);
     }
-  }, [data, width, gridW, gridH, cw, ch, gap, theme, revealWeek]);
+  }, [data, width, gridW, gridH, cw, ch, gap, theme, revealWeek, intro]);
 
   const at = (ev: React.MouseEvent) => {
     const r = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
@@ -182,6 +189,7 @@ export function Facade({
   }, [data]);
 
   return (
+    <div ref={seenRef}>
     <div ref={wrap} className="relative w-full select-none" style={{ height }}>
       {width > 0 && (
         <>
@@ -237,6 +245,7 @@ export function Facade({
           )}
         </>
       )}
+    </div>
     </div>
   );
 }

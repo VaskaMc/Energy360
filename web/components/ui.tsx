@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useInView } from "@/lib/motion";
 import type { StatusKey } from "@/lib/causes";
 import { STATUS } from "@/lib/causes";
 
@@ -45,11 +46,19 @@ export function PageHeader({ kicker, title, sub, right }: { kicker: string; titl
     <header className="mb-12 flex flex-wrap items-end justify-between gap-6">
       <div className="min-w-0">
         <p className="eyebrow flex items-center gap-4 text-ink-3">
-          <span className="h-px w-10 bg-mercan" aria-hidden />
-          {kicker}
+          <span className="motion-draw-x h-px w-10 bg-mercan" aria-hidden />
+          <span className="motion-fade" style={{ animationDelay: "250ms" }}>
+            {kicker}
+          </span>
         </p>
-        <h1 className="display mt-5 text-[44px] text-ink md:text-[56px]">{title}</h1>
-        {sub && <div className="mt-4 max-w-[820px] text-[19px] font-light leading-[1.5] text-ink-2">{sub}</div>}
+        <h1 className="display motion-rise mt-5 text-[44px] text-ink md:text-[56px]" style={{ animationDelay: "120ms" }}>
+          {title}
+        </h1>
+        {sub && (
+          <div className="motion-rise mt-4 max-w-[820px] text-[19px] font-light leading-[1.5] text-ink-2" style={{ animationDelay: "260ms" }}>
+            {sub}
+          </div>
+        )}
       </div>
       {right}
     </header>
@@ -214,11 +223,12 @@ export function Notice({ tone = "warn", children }: { tone?: "warn" | "info" | "
 
 /** Hairline meter with a 3 px fill. */
 export function Meter({ value, tone = "waste" }: { value: number; tone?: "waste" | "ink" | "ok" }) {
+  const [ref, seen] = useInView<HTMLDivElement>(0.4);
   return (
-    <div className="relative h-[3px] bg-line" aria-hidden>
+    <div ref={ref} className="relative h-[3px] bg-line" aria-hidden>
       <div
-        className={cx("absolute inset-y-0 left-0", tone === "waste" ? "bg-mercan" : tone === "ok" ? "bg-ok" : "bg-ink-2")}
-        style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }}
+        className={cx("meter-fill absolute inset-y-0 left-0", tone === "waste" ? "bg-mercan" : tone === "ok" ? "bg-ok" : "bg-ink-2")}
+        style={{ width: seen ? `${Math.max(0, Math.min(1, value)) * 100}%` : "0%" }}
       />
     </div>
   );

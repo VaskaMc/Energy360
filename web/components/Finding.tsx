@@ -290,8 +290,8 @@ export function FindingDrawer({
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={`Tapıntı ${rank}`}>
-      <div className="absolute inset-0 bg-[var(--scrim)]" onClick={onClose} />
-      <aside className="relative flex h-full w-[min(780px,100vw)] flex-col border-l border-line-strong bg-panel shadow-[var(--shadow-pop)]">
+      <div className="motion-fade absolute inset-0 bg-[var(--scrim)]" onClick={onClose} />
+      <aside className="motion-slide-in relative flex h-full w-[min(780px,100vw)] flex-col border-l border-line-strong bg-panel shadow-[var(--shadow-pop)]">
         <header className="flex items-start gap-5 border-b border-line px-8 py-6">
           <span className="numeral mt-1 text-[40px] text-mercan">{String(rank).padStart(2, "0")}</span>
           <div className="min-w-0 flex-1">

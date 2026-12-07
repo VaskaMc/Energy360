@@ -50,7 +50,7 @@ export function TopBar() {
             return (
               <Link key={n.href} href={n.href} className={cx("eyebrow transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink")} aria-current={active ? "page" : undefined}>
                 {n.label}
-                <span className={cx("mx-auto mt-1 block h-px", active ? "w-full bg-mercan" : "w-0")} aria-hidden />
+                <span key={active ? path : "off"} className={cx("mx-auto mt-1 block h-px", active ? "motion-draw-x w-full bg-mercan" : "w-0")} aria-hidden />
               </Link>
             );
           })}

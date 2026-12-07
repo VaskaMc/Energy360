@@ -215,3 +215,71 @@ input[type="checkbox"] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- Motion ---------------------------------------------------------------------------------------
+   Restrained, and always meaningful: things arrive (rise), lines are drawn (draw), numbers count,
+   the facade lights up like a building at dusk. Everything is off under prefers-reduced-motion. */
+@keyframes e360-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes e360-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes e360-draw-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes e360-slide-in {
+  from { transform: translateX(48px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes e360-dash {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes e360-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+@keyframes e360-flash {
+  from { background: var(--mercan-soft); }
+  to { background: transparent; }
+}
+.motion-rise { animation: e360-rise 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.motion-fade { animation: e360-fade 0.6s ease-out both; }
+.motion-draw-x { transform-origin: left center; animation: e360-draw-x 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }
+.motion-slide-in { animation: e360-slide-in 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.motion-pulse { animation: e360-pulse 1.6s ease-in-out infinite; }
+.motion-flash { animation: e360-flash 1.4s ease-out both; }
+.draw-path { stroke-dasharray: 1; stroke-dashoffset: 0; animation: e360-dash 1.6s cubic-bezier(0.65, 0, 0.35, 1) both; }
+.reveal { opacity: 0; }
+.reveal.is-in { animation: e360-rise 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+
+/* Row hover: a mərcan hairline grows from the left. */
+.row-hover { position: relative; }
+.row-hover::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 1px;
+  width: 100%;
+  background: var(--mercan);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.row-hover:hover::after { transform: scaleX(1); }
+
+/* Meters fill in once they are seen. */
+.meter-fill { transition: width 1.1s cubic-bezier(0.22, 0.61, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-rise, .motion-fade, .motion-draw-x, .motion-slide-in, .motion-pulse, .motion-flash, .draw-path, .reveal.is-in {
+    animation: none !important;
+  }
+  .reveal { opacity: 1; }
+  .row-hover::after, .meter-fill { transition: none; }
+}

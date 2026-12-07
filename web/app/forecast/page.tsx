@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { CountUp } from "@/components/Motion";
 import { get } from "@/lib/api";
 import { causeTitle } from "@/lib/causes";
 import { alarmDay, azn, day, kwh, num, pctPoints, period } from "@/lib/format";
@@ -65,7 +66,7 @@ export default function ForecastPage() {
           {ewItems.length > 0 && (
             <div className="text-right">
               <p className="text-[12.5px] text-ink-3">Vaxtında reaksiya ilə qənaət</p>
-              <p className="numeral text-[40px] text-ok">{azn(ewSaved)}</p>
+              <p className="numeral text-[40px] text-ok"><CountUp value={ewSaved} suffix=" AZN" /></p>
             </div>
           )}
         </div>

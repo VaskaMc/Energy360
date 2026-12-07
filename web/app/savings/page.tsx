@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CountUp } from "@/components/Motion";
 import { post } from "@/lib/api";
 import { azn, kwh, num, pct } from "@/lib/format";
 import { useApp } from "@/lib/store";
@@ -126,7 +127,7 @@ export default function SavingsPage() {
           <div className="mt-7 grid gap-8 md:grid-cols-[1.3fr_1fr]">
             <div>
               <p className="text-[13px] font-medium text-ink-3">Sifarişçinin illik xalis faydası (2-ci ildən)</p>
-              <p className="numeral mt-3 text-[64px] text-ok">{azn(r.recurring_net_azn)}</p>
+              <p className="numeral mt-3 text-[64px] text-ok"><CountUp value={r.recurring_net_azn} suffix=" AZN" /></p>
               <p className="mt-3 text-[14.5px] text-ink-2">
                 {num(o.building_count)} bina üzrə ildə <span className="num font-medium text-ink">{kwh(r.annual_kwh_per_building * o.building_count)}</span>{" "}
                 qənaət ({azn(r.gross_azn)}). Birinci il inteqrasiya xərci ilə xalis fayda <span className="num font-medium text-ink">{azn(r.first_year_net_azn)}</span>

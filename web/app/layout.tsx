@@ -3,6 +3,7 @@ import { League_Spartan } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/lib/store";
 import { TopBar } from "@/components/TopBar";
+import { PageFade } from "@/components/Motion";
 
 // League Spartan: geometric (Futura family) with every Azerbaijani letter (ə Ə ğ ş ı), checked glyph by glyph.
 // next/font downloads it at build time and serves it from our own files, so the app still works offline.
@@ -30,7 +31,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen">
         <AppProvider>
           <TopBar />
-          <main className="mx-auto w-full max-w-[1312px] px-6 pb-28 pt-12 md:px-16">{children}</main>
+          <main className="mx-auto w-full max-w-[1312px] px-6 pb-28 pt-12 md:px-16">
+            <PageFade>{children}</PageFade>
+          </main>
         </AppProvider>
       </body>
     </html>
