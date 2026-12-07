@@ -151,13 +151,16 @@ export default function ModelsPage() {
         <Card className="p-7">
           <h2 className="text-[16px] font-semibold">Model əlavə et</h2>
           <p className="mt-1 text-[13.5px] text-ink-3">
-            Giriş: hər saat üçün <code className="font-mono text-[12.5px]">hour, dow, month, is_workday, temperature, occupancy</code>. Çıxış: gözlənilən
+            Giriş: hər saat üçün <code className="font-mono text-[12.5px]">hour, dow, month, is_workday, regime, temperature, occupancy</code> (bu sırada). Çıxış: gözlənilən
             kVt·saat. Python pickle faylları qəbul edilmir (təhlükəsizlik).
           </p>
           <div className="mt-5">
             <Segmented
               value={kind}
-              onChange={setKind}
+              onChange={(k) => {
+                setKind(k);
+                setFile(null);
+              }}
               options={[
                 { value: "onnx", label: "ONNX fayl" },
                 { value: "endpoint", label: "HTTPS servis" },
@@ -178,14 +181,21 @@ export default function ModelsPage() {
             ) : (
               <div>
                 <Label htmlFor="m-file">{kind === "onnx" ? "ONNX faylı" : "CSV (timestamp, expected_kwh)"}</Label>
-                <input id="m-file" type="file" accept={kind === "onnx" ? ".onnx" : ".csv"} className="field pt-1.5" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <label
+                  htmlFor="m-file"
+                  className="flex h-[38px] cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border border-dashed border-line-strong px-3 text-[14px] hover:bg-sunken"
+                >
+                  <span className="truncate text-ink">{file ? file.name : "Faylı seçin"}</span>
+                  {file && <span className="num shrink-0 text-[12.5px] text-ink-3">{Math.max(1, Math.round(file.size / 1024))} KB</span>}
+                </label>
+                <input id="m-file" type="file" accept={kind === "onnx" ? ".onnx" : ".csv"} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </div>
             )}
           </div>
           <p className="mt-3 text-[13px] text-ink-3">
             {kind === "endpoint" && "Servisə POST {\"features\": [...]} göndərilir (1000 sətirlik hissələrlə), cavab {\"expected_kwh\": [...]} gözlənilir. Limit 10 saniyə."}
             {kind === "csv" && "Şablonu yükləyin, expected_kwh sütununu öz modelinizlə doldurun və geri yükləyin."}
-            {kind === "onnx" && "float32 matris, sütunlar yuxarıdakı sırada. Nümunə: ml/examples/ qovluğunda."}
+            {kind === "onnx" && "float32 [n, 7] matris, sütunlar yuxarıdakı sırada; regime: 0 iş saatı, 1 qeyri-iş saatı, 2 qeyri-iş günü. Nümunə: ml/examples/gbr_example.onnx."}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <Button variant="primary" disabled={busy || (kind === "endpoint" ? !url : !file)} onClick={add}>

@@ -150,7 +150,7 @@ export interface Forecast {
   weather_source: "open-meteo" | "climatology";
   daily: { date: string; expected_kwh: number; p10: number; p90: number; if_unfixed_kwh: number }[];
   total: { expected_kwh: number; expected_azn: number; unfixed_extra_kwh: number; unfixed_extra_azn: number };
-  backtest: { mape_daily: number; cv_rmse_hourly: number; nmbe: number; window: string };
+  backtest: { mape_daily: number; cv_rmse_hourly: number; nmbe: number; window: { train: string; test: string; test_days: number } };
 }
 
 export interface ModelEntry {

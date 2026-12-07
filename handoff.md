@@ -2,7 +2,7 @@
 
 Living document. Whoever touches the repo updates it before stopping: what changed, why, what is next.
 
-Last update: 2026-12-07 (Claude session with Artoghrul): deployed, autodeploy on push to main. Branch `predict-arena`: forecast + model arena (section below). Live final: **2026-12-11**, new Excel on the day.
+Last update: 2026-12-07 (Claude session with Artoghrul): new Next.js UI, prediction + model arena merged, autodeploy. Branch `predict-arena`: forecast + model arena (section below). Live final: **2026-12-11**, new Excel on the day.
 
 ## Where things stand
 
@@ -101,13 +101,36 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - [ ] **Bench the merged detector** on injected anomalies (the prototype's bench: `../socar-energy-hackathon/engine/sentinel/bench.py`,
       9 anomaly types scored with the jury rules). The prototype pipeline scored 96 % found / 89 % kWh within ±30 %;
       the merged one (V2 baseline) has not been benched yet. Also run V2's own suites (`detector_v2.py --self-test`).
-- [ ] "V2 niyə seçildi?" panel (`index.html`, model evidence) still describes V2 only; rewrite for the merged model.
-- [ ] Findings table "Ehtimal olunan səbəb" column is long now; show the short class name in the table, full text in the inspector.
+- [ ] ML training on synthetic buildings (cause probabilities, tuned detector, per-file baseline choice) is running on
+      branch `ml-training`; merge only if its held-out bench is ≥ the current engine.
+- [x] Findings table shows the short cause name; full text in the detail drawer (new UI).
 - [ ] Evidence strings use decimal points inside Azerbaijani text (`30.0 °C`); switch to commas.
 - [ ] Assistant (`backend/assistant.py`) topics map to V2 cause texts; check routing with the new cause classes.
 
 
-## 2026-12-07 · Prediction + model arena (branch `predict-arena`, not merged)
+## 2026-12-07 · New frontend: Next.js in `web/` (main UI at `/`, old UI at `/classic/`)
+
+Why: the old single-page UI showed everything at once (8 equal panels, mono + spaced capitals, long cause text in the
+table), which judges and the team found tiring and unorganised. The new UI tells one story per page.
+
+- Stack: Next.js 16 static export (`output: "export"`, `trailingSlash`), TypeScript, Tailwind v4, IBM Plex bundled
+  (offline). No Node server in production: `next build` writes `web/out/`, FastAPI serves it at `/` (`backend/main.py`
+  falls back to the classic UI if `web/out` is missing). The classic UI (`frontend/`) is unchanged at `/classic/`.
+- Pages: **Tapıntılar** (summary sentence, equipment split, daily chart work days / non-work days / all, findings ranked by
+  AZN, official 25-row table + Excel/CSV, detail drawer with hourly zoom, ranked causes, matched-hour evidence, steps,
+  decision, intervention + measured savings), **Proqnoz** (early warning table, trajectory of ramps, 14/30-day forecast
+  with P10–P90 and backtest), **Qənaət** (simulator: result first, assumptions folded), **Modellər** (arena leaderboard,
+  ONNX / HTTPS / CSV upload, "recompute with this model"), **Köməkçi** (chat on `/ask`). Role switch and analysis picker
+  are in the account menu (top right).
+- Design rules: one sans font, tabular numbers, sentence case, colour only for meaning (blue measured, grey dashed
+  expected, red waste, green verified, amber attention). Tokens in `web/app/globals.css`.
+- Dev: `ENERGY360_DEV_CORS=1 .venv/bin/uvicorn backend.main:app --port 8765` and in `web/`:
+  `NEXT_PUBLIC_API_BASE=http://127.0.0.1:8765 npm run dev` → http://localhost:3000. Build: `cd web && npm run build`.
+- Deploy: the workflow builds `web/` in GitHub Actions and ships `web/out` with the commit (Fermachi never runs Node).
+- Gotcha: effects must not return values (`useEffect(() => x())` breaks when `x` returns a Promise, e.g. `scrollIntoView`).
+- Percent fields from the prediction/arena API are already in percent (`9.5` = 9,5 %); use `pctPoints`, not `pct`.
+
+## 2026-12-07 · Prediction + model arena (merged into `main`)
 
 New modules only: `backend/forecast.py`, `backend/arena.py` (FastAPI routers), included at the bottom of `main.py`
 just before the static mount (they import `User`/`Analysis`/`fail`/`db` from main, so import `backend.main` first).
@@ -134,7 +157,8 @@ See README. Real data files are git-ignored; put them anywhere and upload throug
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -r requirements.txt      # pandas is new
-.venv/bin/python frontend/build.py                                      # copies paper.css + fonts into dist
+.venv/bin/python frontend/build.py                                      # classic UI into frontend/dist
+(cd web && npm ci && npm run build)                                     # new UI into web/out (served at /)
 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 .venv/bin/python -m backend.check hourly.xlsx equipment.xlsx            # API test, merged path
 ENERGY360_DETECTOR=v2 .venv/bin/python -m backend.check hourly.xlsx equipment.xlsx   # original path

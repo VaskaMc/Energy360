@@ -126,7 +126,8 @@ export default function ForecastPage() {
                   </p>
                   <p className="mt-1 text-[13.5px] text-ink-2">
                     İtki hər gün təxminən <span className="num font-medium text-ink">{num(t.slope_kwh_per_day, 1)} kVt·s</span> artır
-                    {t.days_to_threshold != null && (
+                    {t.days_to_threshold === 0 && <>; artıq gözləniləndən 30 %-dən çox yuxarıdır</>}
+                    {t.days_to_threshold != null && t.days_to_threshold > 0 && (
                       <>
                         ; <span className="num font-medium text-ink">{num(t.days_to_threshold)} gün</span> sonra gözləniləndən 30 % yuxarı olar
                       </>
@@ -203,7 +204,7 @@ export default function ForecastPage() {
               />
             </div>
             <p className="mt-3 text-[12.5px] text-ink-3">
-              Dəqiqlik {fc.backtest.window} dövründə yoxlanılıb (model həmin dövrü görməyib). ASHRAE Guideline 14 həddi saatlıq CV(RMSE) üçün 30 %-dir.
+              Dəqiqlik {fc.backtest.window.train} üzərində öyrədilib, {fc.backtest.window.test} ({fc.backtest.window.test_days} gün) üzərində yoxlanılıb: model həmin ayları görməyib. ASHRAE Guideline 14 həddi saatlıq CV(RMSE) üçün 30 %-dir.
             </p>
           </>
         ) : (
