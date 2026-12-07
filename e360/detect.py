@@ -387,14 +387,15 @@ def _extend_to_all_days(df: pd.DataFrame, base: Baseline, runs: list[Finding]) -
     return keep
 
 
-def detect_all(df: pd.DataFrame, base: Baseline, staff: int | None = None) -> list[Finding]:
+def detect_all(df: pd.DataFrame, base: Baseline, staff: int | None = None, shoulder: bool = True) -> list[Finding]:
     runs = _extend_to_all_days(df, base, find_runs(df, base))
     taken = np.zeros(len(df), bool)
     for f in runs:
         taken[f.hours] = True
     spikes = find_spikes(df, base, taken)
     cross = []
-    for f in find_nonwork_uplift(df, base) + find_shoulder_hours(df, base, staff):
+    # The shoulder-hour check needs real occupancy ("unoccupied" evening hours); skip it when occupancy is estimated.
+    for f in find_nonwork_uplift(df, base) + (find_shoulder_hours(df, base, staff) if shoulder else []):
         # a cross-regime finding that mostly re-counts hours a run already explains is a duplicate
         if f.kind == "shoulder_hours" and taken[f.hours].mean() > 0.3:
             keep = ~taken[f.hours]

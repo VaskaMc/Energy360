@@ -216,7 +216,7 @@ def analyze(hourly, equipment, config):
     design = d.build_design_matrix(regime, hours, temp, occ)
     pred, sigma = d.run_oof_12m(times, y, regime, hours, np.arange(len(y)) // 24, design)
     eq = [dict(group=k, kwh=v, share=v / max(sum(totals.values()), 1)) for k, v in totals.items()] or None
-    found = e_run.findings(df, pred, sigma, eq, ds.meta.get("staff"))
+    found = e_run.findings(df, pred, sigma, eq, ds.meta.get("staff"), occ_estimated=bool(ds.meta.get("occ_estimated")))
 
     series = [
         dict(timestamp=t.isoformat() + "+04:00", meter_observed=bool(df["meter_observed"].iat[i] == True), actual=float(y[i]), baseline=float(pred[i]),

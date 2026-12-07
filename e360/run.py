@@ -50,13 +50,13 @@ def regimes(df: pd.DataFrame) -> np.ndarray:
 
 
 def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: list[dict] | None = None,
-             staff: int | None = None) -> list[detect.Finding]:
+             staff: int | None = None, occ_estimated: bool = False) -> list[detect.Finding]:
     """Residuals of the given baseline → classified findings, largest first."""
     y = df["kwh"].to_numpy(float)
     sigma = np.maximum(np.asarray(sigma, float), 0.5)
     clean = np.abs(y - pred) < 3 * sigma
     base = Baseline(np.asarray(pred, float), sigma, clean, 0.0, 0.0, pred, pred, {})
-    out = detect.detect_all(df, base, staff)
+    out = detect.detect_all(df, base, staff, shoulder=not occ_estimated)
     out = _net_chronic(out)
     floor = max(50.0, 2e-4 * float(np.nansum(y)))
     out = sorted((f for f in out if f.kwh >= floor), key=lambda f: -f.kwh)

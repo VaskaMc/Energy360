@@ -51,14 +51,57 @@ def _norm(s) -> str:
     return re.sub(r"\s+", " ", s).strip().lower().replace("\u0307", "")
 
 
+def _is_date_head(c: str) -> bool:
+    return c.startswith("tarix") or c in ("date", "datetime", "timestamp", "vaxt") or c.startswith("date")
+
+
 def _find_header(raw: pd.DataFrame) -> int:
+    """The header row: a date column next to an hour column, or (one combined timestamp column) next to energy."""
     for i in range(min(len(raw), 60)):
         cells = [_norm(c) for c in raw.iloc[i].tolist()]
-        if any(c.startswith("tarix") or c == "date" for c in cells) and any(
-            c.startswith("saat") or c == "hour" for c in cells
-        ):
+        has_date = any(_is_date_head(c) for c in cells)
+        has_hour = any(c.startswith("saat") or c == "hour" for c in cells)
+        has_kwh = any(any(k in c for k in ("sərfiyyat", "kvt", "kwh", "istehlak", "vt·saat", "wh")) for c in cells)
+        if has_date and (has_hour or has_kwh):
             return i
     raise ValueError("Cədvəl başlığı tapılmadı (Tarix / Saat sütunları yoxdur)")
+
+
+def _num(col: pd.Series) -> pd.Series:
+    """Numbers that arrive as text: '47,81', '1 234,56', '1.234,56', '1,234.56'."""
+    if col.dtype != object:
+        return pd.to_numeric(col, errors="coerce")
+
+    def one(v):
+        if v is None or (isinstance(v, float) and np.isnan(v)):
+            return np.nan
+        if isinstance(v, (int, float, np.integer, np.floating)):
+            return float(v)
+        t = str(v).strip().replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
+        if not t:
+            return np.nan
+        if "," in t and "." in t:
+            t = t.replace(".", "").replace(",", ".") if t.rfind(",") > t.rfind(".") else t.replace(",", "")
+        elif "," in t:
+            t = t.replace(",", ".") if t.count(",") == 1 else t.replace(",", "")
+        try:
+            return float(t)
+        except ValueError:
+            return np.nan
+
+    return col.map(one).astype(float)
+
+
+def _unit_factor(header: str) -> tuple[float, str | None]:
+    """kWh is the working unit; Wh and MWh headers are converted."""
+    n = _norm(header)
+    if any(k in n for k in ("mvt", "mwh")):
+        return 1000.0, "MVt·saat"
+    if any(k in n for k in ("kvt", "kwh")):
+        return 1.0, None
+    if re.search(r"(^|[^a-zəıöüğşç])(vt|w)[\s·.]*(saat|h)", n) or "wh" in n:
+        return 0.001, "Vt·saat"
+    return 1.0, None
 
 
 def _map_columns(header: list) -> dict[int, str]:
@@ -78,7 +121,7 @@ def _map_columns(header: list) -> dict[int, str]:
                 mapping[idx] = target
                 used.add(target)
                 break
-    missing = {"date", "hour", "kwh"} - used
+    missing = {"date", "kwh"} - used
     if missing:
         raise ValueError(f"Vacib sütunlar tapılmadı: {sorted(missing)}")
     return mapping
@@ -121,21 +164,43 @@ def _meta(raw: pd.DataFrame, header_row: int) -> dict:
     return meta
 
 
+def _read_raw(path: Path) -> tuple[pd.DataFrame, int, str | None]:
+    """The sheet that holds the table (not necessarily the first one) and its header row."""
+    if path.suffix.lower() in (".csv", ".txt"):
+        raw = pd.read_csv(path, header=None, dtype=object, sep=None, engine="python")
+        return raw, _find_header(raw), None
+    sheets = pd.read_excel(path, header=None, dtype=object, sheet_name=None)
+    for name, raw in sheets.items():
+        try:
+            return raw, _find_header(raw), name
+        except ValueError:
+            continue
+    raise ValueError("Cədvəl başlığı tapılmadı (Tarix / Saat sütunları yoxdur)")
+
+
 def load(path: str | Path) -> Dataset:
     path = Path(path)
-    if path.suffix.lower() in (".csv", ".txt"):
-        raw = pd.read_csv(path, header=None, dtype=object)
-    else:
-        raw = pd.read_excel(path, header=None, dtype=object)
-    h = _find_header(raw)
-    mapping = _map_columns(raw.iloc[h].tolist())
+    raw, h, sheet = _read_raw(path)
+    header = raw.iloc[h].tolist()
+    mapping = _map_columns(header)
     body = raw.iloc[h + 1 :, list(mapping)].copy()
     body.columns = [mapping[i] for i in mapping]
     issues: list[str] = []
+    if sheet is not None and sheet != next(iter(pd.ExcelFile(path).sheet_names), sheet):
+        issues.append(f"Cədvəl \"{sheet}\" vərəqində tapıldı")
 
+    combined = "hour" not in body  # one "Tarix və saat" column
+    if combined:
+        body["hour"] = body["date"]
     body = body[body["date"].notna() & body["hour"].notna()]
-    body["date"] = pd.to_datetime(body["date"], errors="coerce").dt.normalize()
-    body["h"] = body["hour"].map(_parse_hour)
+    if combined:
+        stamp = pd.to_datetime(body["date"].astype(str), errors="coerce")
+        body["date"] = stamp.dt.normalize()
+        body["h"] = stamp.dt.hour.astype(float)
+        issues.append("Tarix və saat bir sütundadır; saat tarixdən götürüldü")
+    else:
+        body["date"] = pd.to_datetime(body["date"], errors="coerce").dt.normalize()
+        body["h"] = body["hour"].map(_parse_hour)
     bad = body["date"].isna() | body["h"].isna()
     if bad.any():
         issues.append(f"{int(bad.sum())} sətirdə tarix/saat oxunmadı və atıldı")
@@ -144,13 +209,30 @@ def load(path: str | Path) -> Dataset:
     body["ts"] = body["date"] + pd.to_timedelta(body["h"], unit="h")
     for c in ("kwh", "temp", "occ"):
         if c in body:
-            body[c] = pd.to_numeric(body[c], errors="coerce")
-    if "temp" not in body:
-        body["temp"] = np.nan
-        issues.append("Temperatur sütunu yoxdur, model temperatursuz işləyir")
-    if "occ" not in body:
-        body["occ"] = np.nan
-        issues.append("İnsan sayı sütunu yoxdur")
+            body[c] = _num(body[c])
+    kwh_head = header[next(i for i, t in mapping.items() if t == "kwh")]
+    factor, unit = _unit_factor(kwh_head)
+    if unit:
+        body["kwh"] = body["kwh"] * factor
+        issues.append(f"Sərfiyyat {unit} ilə verilib; kVt·saata çevrildi")
+    if "temp" not in body or body["temp"].notna().sum() < 0.5 * len(body):
+        # Typical Baku weather (fit to the 2025 hackathon file): ~2 °C mid-January, ~28 °C mid-July, ±4 °C day/night.
+        doy, hr = body["ts"].dt.dayofyear, body["ts"].dt.hour
+        typical = 15.0 - 12.8 * np.cos(2 * np.pi * (doy - 15) / 365.25) + 4.0 * np.cos(2 * np.pi * (hr - 15) / 24)
+        body["temp"] = body["temp"].fillna(typical) if "temp" in body else typical
+        issues.append("Temperatur sütunu yoxdur və ya boşdur: Bakı üçün tipik temperatur istifadə edildi")
+    if "occ" not in body or body["occ"].notna().sum() < 0.5 * len(body):
+        # Occupancy is "if available" in the organisers' file: fall back to the work schedule.
+        busy = (body["ts"].dt.dayofweek < 5) & body["h"].between(8, 17)
+        if "daytype" in body:
+            dtn = body["daytype"].map(_norm)
+            busy = (dtn.eq("iş günü") | (dtn.str.startswith("iş") & ~dtn.str.contains("qeyri"))) & body["h"].between(8, 17)
+        proxy = np.where(busy, 100.0, 4.0)
+        body["occ"] = body["occ"].fillna(pd.Series(proxy, index=body.index)) if "occ" in body else proxy
+        issues.append("İnsan sayı yoxdur: iş qrafikinə görə təxmini doluluq istifadə edildi")
+        occ_estimated = True
+    else:
+        occ_estimated = False
 
     dups = body["ts"].duplicated(keep="first")
     if dups.any():
@@ -185,6 +267,7 @@ def load(path: str | Path) -> Dataset:
 
     meta = _meta(raw, h)
     meta.update(
+        occ_estimated=occ_estimated,
         hours=int(len(body)),
         days=int(body["date"].nunique()),
         start=str(body["date"].min().date()),
