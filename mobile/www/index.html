@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<!-- Energy360 Android: shown by the app (Capacitor server.errorPath) when https://energy360.artoghrul.com does not load.
+     Bundled in the APK, so it works with no connection: no web fonts, no network assets. -->
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Energy360 · bağlantı yoxdur</title>
+  <style>
+    :root {
+      --bg: #08141a;
+      --ink: #e6f0f2;
+      --ink-3: rgba(230, 240, 242, 0.63);
+      --line: rgba(214, 243, 240, 0.13);
+    }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+    main {
+      box-sizing: border-box;
+      min-height: 100vh;
+      max-width: 440px;
+      margin: 0 auto;
+      padding: 40px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .logo { display: block; width: 168px; height: auto; margin-bottom: 64px; }
+    .label {
+      margin: 0 0 14px;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    h1 { margin: 0 0 16px; font-size: 30px; font-weight: 300; line-height: 1.15; }
+    p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink-3); }
+    .rule { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
+    button {
+      appearance: none;
+      width: 100%;
+      min-height: 48px;
+      padding: 14px 22px;
+      border: 0;
+      border-radius: 0;
+      background: var(--ink);
+      color: var(--bg);
+      font: inherit;
+      font-size: 16px;
+      font-weight: 500;
+    }
+    button:disabled { opacity: 0.55; }
+    button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+    .status { margin-top: 16px; min-height: 1.5em; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="logo" src="logo.svg" alt="Energy360">
+    <p class="label">Bağlantı</p>
+    <h1 id="title">İnternet bağlantısı yoxdur</h1>
+    <p id="text">Energy360 serverə qoşula bilmədi. Wi‑Fi və ya mobil interneti yoxlayıb yenidən cəhd edin.</p>
+    <hr class="rule">
+    <button id="retry" type="button">Yenidən cəhd et</button>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    (function () {
+      var APP_URL = "https://energy360.artoghrul.com/";
+      var button = document.getElementById("retry");
+      var status = document.getElementById("status");
+      var busy = false;
+
+      // The page also opens when the server answers with an error (for example during a deploy).
+      // If the phone reports a connection, say that instead of blaming the internet.
+      if (navigator.onLine) {
+        document.getElementById("title").textContent = "Energy360 açılmadı";
+        document.getElementById("text").textContent =
+          "Server cavab vermir və ya bağlantı zəifdir. Bir azdan yenidən cəhd edin.";
+      }
+
+      // Check the server first, so a failed retry does not flash a blank page.
+      function retry() {
+        if (busy) return;
+        busy = true;
+        button.disabled = true;
+        status.textContent = "Yoxlanılır…";
+        var controller = "AbortController" in window ? new AbortController() : null;
+        var timer = setTimeout(function () { if (controller) controller.abort(); }, 10000);
+        fetch(APP_URL, { mode: "no-cors", cache: "no-store", signal: controller ? controller.signal : undefined })
+          .then(function () {
+            status.textContent = "Açılır…";
+            location.replace(APP_URL);
+          })
+          .catch(function () {
+            busy = false;
+            button.disabled = false;
+            status.textContent = navigator.onLine ? "Server hələ cavab vermir." : "Hələ də bağlantı yoxdur.";
+          })
+          .then(function () { clearTimeout(timer); });
+      }
+
+      button.addEventListener("click", retry);
+      // Come back by itself when the connection returns or the user returns from the settings.
+      window.addEventListener("online", retry);
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible" && navigator.onLine) retry();
+      });
+    })();
+  </script>
+</body>
+</html>

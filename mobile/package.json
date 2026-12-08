@@ -1,0 +1,22 @@
+{
+  "name": "energy360-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Energy360 Android app: a native shell around https://energy360.artoghrul.com (Capacitor)",
+  "scripts": {
+    "sync": "cap sync android",
+    "icons": "sh scripts/make-icons.sh",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.1"
+  }
+}
