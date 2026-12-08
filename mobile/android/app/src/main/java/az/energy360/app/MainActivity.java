@@ -7,21 +7,23 @@ import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.SystemBarStyle;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.CapConfig;
 
 /**
  * Energy360 is the live web app (server.url in capacitor.config.json) in a native shell.
- * Capacitor shows the bundled offline page (server.errorPath) and pads the page for the system
- * bars (SystemBars). This class adds the back button and file downloads.
+ * Capacitor shows the bundled offline page (server.errorPath). This class keeps the page out from
+ * under the system bars and adds the back button and file downloads.
  */
 public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Light icons on transparent bars over the night window background (#08141a).
-        EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
+        keepPageClearOfSystemBars();
 
         // Back walks the page history; with nothing left to go back to, Android's default (leave the app).
         getOnBackPressedDispatcher().addCallback(
@@ -42,6 +44,27 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         );
+    }
+
+    /**
+     * Android 15+ draws every app edge to edge, and the site asks for it too (viewport-fit=cover), but
+     * in its light theme light status-bar icons would vanish. So the page never goes under the bars:
+     * the window is padded by the system-bar, cutout and keyboard insets, the bars show the night
+     * window background (#08141a) with light icons in both of the site's themes, and the page is told
+     * the insets are zero, so env(safe-area-inset-*) does not pad it a second time.
+     * (Capacitor's SystemBars insets handling is off in capacitor.config.json: it would hand the insets
+     * to the page whenever the page has viewport-fit=cover.)
+     */
+    private void keepPageClearOfSystemBars() {
+        EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
+        int bars = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (view, insets) -> {
+            Insets barInsets = insets.getInsets(bars);
+            int keyboard = insets.isVisible(WindowInsetsCompat.Type.ime()) ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+            view.setPadding(barInsets.left, barInsets.top, barInsets.right, Math.max(barInsets.bottom, keyboard));
+            // Zero, not CONSUMED: the WebView must still get an insets update to recompute its safe area.
+            return new WindowInsetsCompat.Builder(insets).setInsets(bars, Insets.NONE).build();
+        });
     }
 
     @Override

@@ -77,12 +77,16 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Android 15 (API 35): edge-to-edge is enforced there for apps targeting 35+, so the system-bar
+      # checks in the smoke test (dark and light site theme) run where it matters. Pixel 6 screen and nav bar.
       - name: Launch the app on an emulator and check it
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 35
           target: google_apis
           arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
           disable-animations: true
