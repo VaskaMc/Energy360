@@ -112,10 +112,7 @@ export default function FindingsPage() {
       )}
 
       <section>
-        <p className="motion-fade text-[15px] text-ink-3" style={{ animationDelay: "300ms" }}>
-          {summary.building.name}, {year}-ci il, {num(summary.series.length)} saatlıq sayğac məlumatı
-        </p>
-        <h1 className="display motion-rise mt-3 text-[46px] sm:text-[52px] md:text-[76px]" style={{ animationDelay: "120ms" }}>
+        <h1 className="display motion-rise text-[46px] sm:text-[52px] md:text-[76px]" style={{ animationDelay: "120ms" }}>
           Görünməyən itkini tapın.
         </h1>
         <p className="motion-rise mt-5 max-w-[920px] text-[18px] font-light leading-[1.5] text-ink-2 sm:text-[20px] md:text-[23px]" style={{ animationDelay: "320ms" }}>

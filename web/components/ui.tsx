@@ -41,16 +41,11 @@ export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDiv
 }
 
 /** A plain line of context over a light title. */
-export function PageHeader({ kicker, title, sub, right }: { kicker?: string; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
+export function PageHeader({ title, sub, right }: { title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
   return (
     <header className="mb-10 flex flex-wrap items-end justify-between gap-6 md:mb-12">
       <div className="min-w-0">
-        {kicker && (
-          <p className="motion-fade text-[15px] text-ink-3" style={{ animationDelay: "250ms" }}>
-            {kicker}
-          </p>
-        )}
-        <h1 className={cx("display motion-rise text-[40px] text-ink sm:text-[44px] md:text-[56px]", kicker && "mt-3")} style={{ animationDelay: "120ms" }}>
+        <h1 className="display motion-rise text-[40px] text-ink sm:text-[44px] md:text-[56px]" style={{ animationDelay: "120ms" }}>
           {title}
         </h1>
         {sub && (

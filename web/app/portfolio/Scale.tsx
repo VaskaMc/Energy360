@@ -25,8 +25,7 @@ export function ScaleTest() {
 
   return (
     <section className="mt-20 border-t border-line pt-12 md:mt-24 md:pt-14" aria-labelledby="scale-title">
-      <p className="text-[15px] text-ink-3">Miqyas sınağı: bir bina deyil, bütöv portfel</p>
-      <h2 id="scale-title" className="display mt-3 text-[36px] md:text-[46px]">
+      <h2 id="scale-title" className="display text-[36px] md:text-[46px]">
         {d ? `${num(d.summary.buildings)} real bina, eyni mühərrik.` : "Real binalar, eyni mühərrik."}
       </h2>
       <p className="mt-4 max-w-[900px] text-[15px] leading-[1.55] text-ink-3">

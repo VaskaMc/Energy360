@@ -66,7 +66,6 @@ export default function PortfolioPage() {
   return (
     <div>
       <PageHeader
-        kicker="Bütün binalar bir sırada"
         title="Mühəndis əvvəlcə hara getsin?"
         sub="Hər binanın son təhlili bir sətirdə, hələ həll olunmamış itkinin illik dəyərinə görə sıralanıb. Sətrə klikləyin: həmin binanın tapıntıları açılır."
       />

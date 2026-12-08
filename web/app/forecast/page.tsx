@@ -51,7 +51,6 @@ export default function ForecastPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Eyni kölgə bina modeli ilə"
         title="Əvvəlcədən xəbər verin."
         sub="Üç sual: itkini nə qədər tez tutmaq olardı, açıq problem hara gedir, gələn ay nə qədər enerji və pul lazım olacaq."
       />
