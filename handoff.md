@@ -123,6 +123,24 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - [x] Assistant topics map by e360 cause class (`CLASS_TOPICS`), falling back to the cause text (8 Dec).
 
 
+## 2026-12-08 (evening) · Plain words first (Phase 1 of the product plan)
+
+Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what is wrong and what to do; numbers are the proof.
+
+- **`backend/plain.py`:** per cause class (16) a sentence (`WHAT`), two steps (`DO`), the owner (from `report.WHO`) and a
+  fact line with the size ("gözləniləndən 27 % çox", read from the engine's evidence). Fixed templates, no language model.
+  Added to `/episodes` and episode detail as `plain`; nothing is stored, the engine and the export are untouched
+  (export CSV byte-identical to the previous live version).
+- **Main page:** headline sentence with the yearly loss in AZN (rounded in sentences, exact in tables), "Əvvəlcə bunları
+  edin" with three to-do cards, then all findings, then the year heatmap and replay, then equipment. The four stat tiles are gone.
+- **Finding panel:** what is happening → what to do (+ owner, work order PDF) → what it cost → proof chart with a sentence
+  title → "Ətraflı" (cause probabilities, signal strength, comparison hours, early signal) → engineer decision.
+- **Menu:** Modellər left the menu; "Necə işləyir" link at the foot of every page.
+- **`backend/check_plain.py`:** 816 class × part × evidence combinations give complete, jargon-free sentences. It caught a
+  real bug: after the decimal-comma change the PDF's plain evidence no longer parsed the engine's sentences (fixed in `report.py`).
+- **Next (Phase 2):** PDF summary and finding pages in the same order, deck slide 1, lead sentences on Proqnoz and Qənaət.
+- **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).
+
 ## 2026-12-08 (afternoon) · Installers, mobile, PWA, tariff
 
 - **Windows/macOS/Linux:** double-click launchers in the repo root and standalone apps (`desktop/`, PyInstaller). CI

@@ -108,7 +108,7 @@ CAUSE_TITLE = {
     "EVENING_OVERRUN": "Axşam gec sönür",
     "ALLDAY_ON": "Sutka boyu dayanmadan işləyir",
     "CHILLER_DEGRADATION": "Çillerin səmərəliliyi düşür",
-    "CHILLER_FAULT": "Çiller nasazlığı və ya setpoint",
+    "CHILLER_FAULT": "Çillerin ayarı və ya nasazlığı",
     "CHANGEOVER_OVERLAP": "İsitmə və soyutma üst-üstə düşür",
     "PLUG_HEATERS": "Fərdi elektrik qızdırıcıları",
     "HEATING_OVERRUN": "İsitmə artıq işləyir",
@@ -1009,12 +1009,17 @@ def _chart(f: dict, e: dict, width=CW, height=128):
 
 # ---------------------------------------------------------------- evidence in plain words
 
-_RUN = re.compile(r"Orta (?P<act>\d+) vs gözlənilən (?P<exp>\d+) kVt·saat/saat \((?P<days>\d+) gün, orta T (?P<t>-?[\d.]+) °C, z=(?P<z>\d+)\)")
+_RUN = re.compile(r"Orta (?P<act>\d+) vs gözlənilən (?P<exp>\d+) kVt·saat/saat \((?P<days>\d+) gün, orta T (?P<t>-?[\d.,]+) °C, z=(?P<z>\d+)\)")
 _TWIN = re.compile(r"eyni temperaturda (?P<n>\d+) normal gün \((?P<span>[^)]*)\): (?P<k>\d+) kVt·saat/saat")
-_RAMP = re.compile(r"(?P<r>\d+(?:\.\d+)?) dəfə artır")
-_NONWORK = re.compile(r"Qeyri-iş günü orta (?P<act>\d+) kVt·saat/saat vs eyni temperaturda iş günü gecəsi (?P<exp>\d+); \+(?P<up>[\d.]+) kVt·saat/saat, (?P<days>\d+) qeyri-iş günü")
-_SHOULDER = re.compile(r"İş günü (?P<hours>.+?) saatlarında .*?\+(?P<up>[\d.]+) kVt·saat/saat \((?P<days>\d+) gün\)")
+_RAMP = re.compile(r"(?P<r>\d+(?:[.,]\d+)?) dəfə artır")
+_NONWORK = re.compile(r"Qeyri-iş günü orta (?P<act>\d+) kVt·saat/saat vs eyni temperaturda iş günü gecəsi (?P<exp>\d+); \+(?P<up>[\d.,]+) kVt·saat/saat, (?P<days>\d+) qeyri-iş günü")
+_SHOULDER = re.compile(r"İş günü (?P<hours>.+?) saatlarında .*?\+(?P<up>[\d.,]+) kVt·saat/saat \((?P<days>\d+) gün\)")
 _SPIKE = re.compile(r"(?P<date>\d{4}-\d\d-\d\d) (?P<h>\d\d):00, (?P<n>\d+) saat: (?P<act>\d+) vs gözlənilən (?P<exp>\d+) kVt·saat \(z=(?P<z>\d+)\)")
+
+
+def _f(v: str) -> float:
+    """The engine writes decimals with a comma (30,0 °C); older stored analyses used a point."""
+    return float(v.replace(",", "."))
 
 
 def _span_text(span: str) -> str:
@@ -1047,7 +1052,7 @@ def plain_evidence(e: dict) -> list[str]:
         out.append(
             f"Bu dövrün {m['days']} günündə {t(where)}bina saatda orta hesabla <b>{num(act)}{NBSP}kVt·saat</b> işlədib; "
             f"eyni hava və doluluq üçün gözlənilən {num(exp)} idi: hər saat {num(act - exp)} kVt·saat "
-            f"({pct((act - exp) / exp, 0) if exp else '–'}) artıq. Orta xarici temperatur {num(float(m['t']), 1)}{NBSP}°C."
+            f"({pct((act - exp) / exp, 0) if exp else '–'}) artıq. Orta xarici temperatur {num(_f(m['t']), 1)}{NBSP}°C."
         )
         if tw := _TWIN.search(ev):
             k = int(tw["k"])
@@ -1056,17 +1061,17 @@ def plain_evidence(e: dict) -> list[str]:
                 f"Eyni temperaturlu {tw['n']} adi gündə ({t(_span_text(tw['span']))}) bina saatda {num(k)}{NBSP}kVt·saat işlədib.{tail}"
             )
         if r := _RAMP.search(ev):
-            out.append(f"Artıq sərf dövr ərzində {num(float(r['r']), 1)} dəfə artıb: problem öz-özünə keçmir.")
+            out.append(f"Artıq sərf dövr ərzində {num(_f(r['r']), 1)} dəfə artıb: problem öz-özünə keçmir.")
     elif m := _NONWORK.search(ev):
         out.append(
             f"Qeyri-iş günlərində bina saatda orta <b>{num(int(m['act']))}{NBSP}kVt·saat</b> işlədib; eyni temperaturda iş günü "
-            f"gecəsi isə {num(int(m['exp']))} (bina hər iki halda demək olar boşdur). Fərq hər saat +{num(float(m['up']), 1)}{NBSP}kVt·saat, "
+            f"gecəsi isə {num(int(m['exp']))} (bina hər iki halda demək olar boşdur). Fərq hər saat +{num(_f(m['up']), 1)}{NBSP}kVt·saat, "
             f"{m['days']} qeyri-iş günü boyunca."
         )
     elif m := _SHOULDER.search(ev):
         out.append(
             f"İş günləri {t(m['hours'])} saatlarında binada demək olar heç kim yoxdur, amma sərf eyni günün gecəsindən hər saat "
-            f"+{num(float(m['up']), 1)}{NBSP}kVt·saat yüksəkdir ({m['days']} gün)."
+            f"+{num(_f(m['up']), 1)}{NBSP}kVt·saat yüksəkdir ({m['days']} gün)."
         )
     elif m := _SPIKE.search(ev):
         out.append(

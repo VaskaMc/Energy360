@@ -29,7 +29,7 @@ export function ScaleTest() {
         {d ? `${num(d.summary.buildings)} real bina, eyni mühərrik.` : "Real binalar, eyni mühərrik."}
       </h2>
       <p className="mt-4 max-w-[900px] text-[15px] leading-[1.55] text-ink-3">
-        Açıq tədqiqat binaları (BDG2: ABŞ, Böyük Britaniya və İrlandiyada universitet və ofislər), sayğac məlumatına toxunulmayıb. Onların real itkisini heç kim
+        Açıq tədqiqat binaları (ABŞ, Böyük Britaniya və İrlandiyada universitet və ofislər), sayğac məlumatına toxunulmayıb. Onların real itkisini heç kim
         işarələməyib: aşağıdakılar mühərrikin nəticəsidir, təsdiqlənmiş itki deyil.{" "}
         <a href="#yoxlama" className="whitespace-nowrap text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan">
           Dəqiqlik: əkilmiş itki testi →

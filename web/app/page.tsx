@@ -3,14 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { download, get } from "@/lib/api";
 import { causeTitle, statusOf, type StatusKey } from "@/lib/causes";
-import { alarmDay, azn, day, ewReason, monthName, num, pct, period } from "@/lib/format";
-import { isChronic } from "@/lib/series";
+import { approx, azn, day, ewReason, num, pct, period } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Episode, Hour } from "@/lib/types";
 import { Facade, FACADE_WEEKS } from "@/components/Facade";
-import { CountUp, Reveal } from "@/components/Motion";
+import { Reveal } from "@/components/Motion";
 import { FindingDrawer } from "@/components/Finding";
-import { Button, Empty, Meter, Notice, Segmented, Skeleton, StatStrip, StatusText, cx } from "@/components/ui";
+import { Button, Empty, Meter, Notice, Segmented, Skeleton, StatusText, cx } from "@/components/ui";
 
 type Filter = "all" | StatusKey;
 
@@ -69,12 +68,6 @@ export default function FindingsPage() {
   const tariff = summary.building.tariff;
   const share = summary.excess_kwh / summary.total_kwh;
   const top3 = sorted.slice(0, 3).reduce((s, e) => s + e.excess_kwh, 0);
-  const top3Groups = sorted.slice(0, 3).reduce<{ cls: string; eps: typeof sorted }[]>((gs, e) => {
-    const g = gs.find((x) => x.cls === e.cause_class);
-    if (g) g.eps.push(e);
-    else gs.push({ cls: e.cause_class, eps: [e] });
-    return gs;
-  }, []);
   const year = summary.series[0]?.timestamp.slice(0, 4);
   const counts = {
     all: sorted.length,
@@ -84,21 +77,6 @@ export default function FindingsPage() {
     rejected: sorted.filter((e) => statusOf(e) === "rejected").length,
   };
   const opened = sorted.find((e) => e.ep_id === open) ?? null;
-  const leads = (ew?.items ?? []).filter((i) => {
-    const e = sorted.find((x) => x.ep_id === i.ep_id);
-    return i.lead_days != null && e && !isChronic(e);
-  });
-  const alarmed = (ew?.items ?? []).filter((i) => i.lead_days != null).length;
-  const medianLead = leads.length ? [...leads].sort((a, b) => a.lead_days! - b.lead_days!)[Math.floor(leads.length / 2)].lead_days! : null;
-
-  const stats: { node: React.ReactNode; label: [string, string]; waste?: boolean }[] = [
-    { node: <CountUp value={summary.excess_kwh} />, label: ["kVt·saat", "artıq"], waste: true },
-    { node: <CountUp value={summary.excess_kwh * tariff} />, label: ["AZN", "itki"] },
-    { node: <CountUp value={share * 100} digits={1} suffix=" %" />, label: ["illik", "sərfiyyatın"] },
-    medianLead != null
-      ? { node: alarmDay(medianLead).split(" ")[0], label: ["gün, siqnal", `${alarmed} / ${ew?.items.length ?? 0} tapıntıda`] }
-      : { node: <CountUp value={sorted.length} />, label: ["tapıntı", `${counts.pending} baxılmayıb`] },
-  ];
 
   return (
     <div>
@@ -112,62 +90,66 @@ export default function FindingsPage() {
       )}
 
       <section>
-        <h1 className="display motion-rise text-[46px] sm:text-[52px] md:text-[76px]" style={{ animationDelay: "120ms" }}>
-          Görünməyən itkini tapın.
+        <h1 className="display motion-rise max-w-[1100px] text-[34px] sm:text-[44px] md:text-[60px]" style={{ animationDelay: "120ms" }}>
+          {sorted.length ? (
+            <>
+              Bu bina {year}-ci ildə təxminən <span className="whitespace-nowrap text-mercan">{approx(summary.excess_kwh * tariff)} AZN-lik</span> elektrik enerjisini boşa sərf edib.
+            </>
+          ) : (
+            <>Bu faylda artıq sərf tapılmadı.</>
+          )}
         </h1>
-        <p className="motion-rise mt-5 max-w-[920px] text-[18px] font-light leading-[1.5] text-ink-2 sm:text-[20px] md:text-[23px]" style={{ animationDelay: "320ms" }}>
-          {year}-ci ildə bina gözləniləndən <span className="text-mercan">{num(summary.excess_kwh)} kVt·saat</span> artıq sərf edib. Ən böyük üç tapıntı itkinin{" "}
-          {pct(top3 / summary.excess_kwh, 0)}-ni izah edir:{" "}
-          {top3Groups.map((g, i, arr) => (
-            <span key={g.cls} className="sm:whitespace-nowrap">
-              {g.eps.length === 1 ? (
-                <button className={LINK} onClick={() => setOpen(g.eps[0].ep_id)}>
-                  {causeTitle(g.cls).toLowerCase()}
-                </button>
-              ) : (
-                // the same cause twice: name it once, months link to each finding
-                <>
-                  {causeTitle(g.cls).toLowerCase()} (
-                  {g.eps.map((e, k) => (
-                    <span key={e.ep_id}>
-                      <button className={LINK} onClick={() => setOpen(e.ep_id)}>
-                        {monthName(Number(e.start_date.slice(5, 7)))}
-                      </button>
-                      {k < g.eps.length - 1 ? " və " : ""}
-                    </span>
-                  ))}
-                  )
-                </>
-              )}
-              {i < arr.length - 2 ? ", " : i === arr.length - 2 ? " və " : "."}
-            </span>
-          ))}
-        </p>
-        <div className="motion-rise mt-9 flex flex-wrap items-center gap-x-8 gap-y-5" style={{ animationDelay: "480ms" }}>
-          <Button onClick={() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-            Tapıntıları aç
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>
-              <path d="M2 7h10M8 3l4 4-4 4" />
-            </svg>
-          </Button>
-          <button className="eyebrow hit border-b border-line-strong pb-1.5 text-ink hover:border-mercan" onClick={() => facadeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
-            Canlı təkrar
-          </button>
-        </div>
+        {sorted.length > 0 && (
+          <p className="motion-rise mt-5 max-w-[920px] text-[17px] font-light leading-[1.5] text-ink-2 sm:text-[19px]" style={{ animationDelay: "320ms" }}>
+            Bu, illik sərfin {pct(share)}-i deməkdir ({num(summary.excess_kwh)} kVt·saat). {sorted.length} tapıntı var
+            {sorted.length > 3 && <>; ən böyük üçü itkinin {pct(top3 / summary.excess_kwh, 0)}-ni verir</>}.
+          </p>
+        )}
       </section>
 
-      <StatStrip label="Əsas rəqəmlər" className="mt-12 md:mt-16" items={stats} delay={[560, 110]} />
+      {sorted.length > 0 && (
+        <section className="mt-12 md:mt-14" aria-labelledby="todo-title">
+          <h2 id="todo-title" className="text-[28px] font-light sm:text-[30px]">
+            Əvvəlcə bunları edin
+          </h2>
+          <p className="mt-2 max-w-[820px] text-[14.5px] text-ink-3">
+            Ən baha üç itki. Səbəblər sayğac məlumatından çıxarılan ehtimaldır: hər birini yerində yoxlayın.
+          </p>
+          <ol className="mt-6 grid gap-5 lg:grid-cols-3">
+            {sorted.slice(0, 3).map((e, i) => (
+              <li key={e.ep_id} className="motion-rise flex flex-col border border-line bg-surface p-6" style={{ animationDelay: `${420 + i * 110}ms` }}>
+                <p className="text-[19px] leading-snug text-ink">
+                  <span className="num mr-2 text-mercan">{i + 1}.</span>
+                  {e.plain?.what ?? causeTitle(e.cause_class)}.
+                </p>
+                <p className="mt-2 text-[14px] text-ink-3">{e.plain?.fact ?? `${period(e.start_date, e.end_date)} · ${e.part_of_day}`}.</p>
+                <p className="mt-5 text-[13px] font-medium text-ink-3">Nə etməli</p>
+                <p className="mt-1 text-[15.5px] leading-relaxed text-ink-2">{e.plain?.steps[0] ?? e.action}</p>
+                {e.plain && <p className="mt-2 text-[13.5px] text-ink-3">İcraçı: {e.plain.who}</p>}
+                <p className="mt-5 text-[15.5px] text-ink">
+                  İtki: təxminən <span className="num text-mercan">{approx(e.excess_kwh * tariff)} AZN</span>
+                </p>
+                <div className="mt-auto flex flex-wrap gap-x-6 gap-y-1 pt-5">
+                  <button className={`${LINK} hit text-[14px]`} onClick={() => setOpen(e.ep_id)}>
+                    Sübuta bax
+                  </button>
+                  <button
+                    className={`${LINK} hit text-[14px]`}
+                    onClick={() => download(`/api/analyses/${analysisId}/episodes/${e.ep_id}/work-order.pdf`, `Energy360-is-tapsirigi-${e.ep_id}.pdf`)}
+                  >
+                    İş tapşırığı (PDF)
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
-      <div ref={facadeRef}>
-        <Reveal>
-            <FacadeSection series={summary.series} episodes={sorted} rank={rank} onPick={setOpen} ew={ew} tariff={tariff} />
-        </Reveal>
-      </div>
-
-      <section ref={tableRef} className="mt-20 scroll-mt-28">
+      <section ref={tableRef} className="mt-16 scroll-mt-28 md:mt-20">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-5">
           <div className="flex flex-wrap items-center gap-8">
-            <h2 className="text-[28px] font-light sm:text-[30px]">Tapıntılar</h2>
+            <h2 className="text-[28px] font-light sm:text-[30px]">Bütün tapıntılar</h2>
             <Segmented
               value={view}
               onChange={setView}
@@ -203,11 +185,17 @@ export default function FindingsPage() {
           </div>
         </div>
         {view === "list" ? (
-          <FindingsTable rows={visible} rank={rank} tariff={tariff} ewMap={ewMap} max={sorted[0]?.excess_kwh ?? 1} onOpen={setOpen} />
+          <FindingsTable rows={visible} rank={rank} tariff={tariff} max={sorted[0]?.excess_kwh ?? 1} onOpen={setOpen} />
         ) : (
           <ReportTable rows={sorted.filter((e) => withRejected || statusOf(e) !== "rejected")} onOpen={setOpen} />
         )}
       </section>
+
+      <div ref={facadeRef}>
+        <Reveal>
+          <FacadeSection series={summary.series} episodes={sorted} rank={rank} onPick={setOpen} ew={ew} tariff={tariff} />
+        </Reveal>
+      </div>
 
       {summary.equipment.length > 0 && <Equipment equipment={summary.equipment} />}
 
@@ -369,14 +357,12 @@ function FindingsTable({
   rows,
   rank,
   tariff,
-  ewMap,
   max,
   onOpen,
 }: {
   rows: Episode[];
   rank: Map<number, number>;
   tariff: number;
-  ewMap: Map<number, EarlyWarning["items"][number]>;
   max: number;
   onOpen: (id: number) => void;
 }) {
@@ -386,8 +372,6 @@ function FindingsTable({
       {/* Phones and tablets: one row per finding, the AZN always in view. */}
       <ol className="border-t border-line-strong lg:hidden">
         {rows.map((e, idx) => {
-          const w = ewMap.get(e.ep_id);
-          const lead = w?.lead_days != null && !isChronic(e) ? alarmDay(w.lead_days) : null;
           return (
             <li key={e.ep_id} className="motion-rise" style={{ animationDelay: `${idx * 50}ms` }}>
               <button
@@ -398,12 +382,9 @@ function FindingsTable({
                 <span className="num pt-[3px] text-ink-4">{rank.get(e.ep_id)}</span>
                 <span className="min-w-0">
                   <span className="block text-[17px] leading-snug text-ink">{causeTitle(e.cause_class)}</span>
-                  <span className="mt-1 block text-[13.5px] text-ink-3">
-                    {period(e.start_date, e.end_date)} · {e.part_of_day}
-                  </span>
+                  <span className="mt-1 block text-[13.5px] text-ink-3">{e.plain?.fact ?? `${period(e.start_date, e.end_date)} · ${e.part_of_day}`}</span>
                   <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <StatusText status={statusOf(e)} />
-                    {lead && <span className="text-[13.5px] text-ink-3">siqnal {lead}</span>}
                   </span>
                 </span>
                 <span className="text-right">
@@ -427,7 +408,6 @@ function FindingsTable({
             <th className="eyebrow py-3 text-[10.5px] font-normal">Səbəb</th>
             <th className="eyebrow py-3 text-[10.5px] font-normal">Dövr</th>
             <th className="eyebrow py-3 text-[10.5px] font-normal">Günün hissəsi</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Siqnal</th>
             <th className="eyebrow py-3 text-[10.5px] font-normal">Status</th>
             <th className="eyebrow py-3 text-right text-[10.5px] font-normal">kVt·saat</th>
             <th className="eyebrow w-[170px] py-3 text-right text-[10.5px] font-normal">AZN</th>
@@ -435,7 +415,6 @@ function FindingsTable({
         </thead>
         <tbody>
           {rows.map((e, idx) => {
-            const w = ewMap.get(e.ep_id);
             return (
               <tr
                 key={e.ep_id}
@@ -444,10 +423,12 @@ function FindingsTable({
                 onClick={() => onOpen(e.ep_id)}
               >
                 <td className="num py-5 text-ink-4">{rank.get(e.ep_id)}</td>
-                <td className="py-5 pr-4 text-[17px]">{causeTitle(e.cause_class)}</td>
+                <td className="py-5 pr-4 text-[17px]">
+                  {causeTitle(e.cause_class)}
+                  {e.plain?.pct != null && <span className="mt-1 block text-[13.5px] text-ink-3">gözləniləndən {e.plain.pct} % çox</span>}
+                </td>
                 <td className="py-5 pr-4 text-ink-2">{period(e.start_date, e.end_date)}</td>
                 <td className="py-5 pr-4 text-ink-3">{e.part_of_day}</td>
-                <td className="py-5 pr-4 text-ink-3">{w?.lead_days != null && !isChronic(e) ? alarmDay(w.lead_days) : "–"}</td>
                 <td className="py-5 pr-4">
                   <StatusText status={statusOf(e)} />
                 </td>

@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .analysis import Invalid, analyze, d
 from .simulation import simulate
 from . import assistant
+from .plain import plain
 from .verification import Record, measure
 from .seasonal import Settings, compute
 
@@ -364,7 +365,7 @@ def summary(a: Analysis):
 def episodes(a: Analysis):
     return dict(
         items=[
-            {k: v for k, v in e.items() if k != "decision_history"}
+            {**{k: v for k, v in e.items() if k != "decision_history"}, "plain": plain(e)}
             for e in a["episodes"]
         ]
     )
@@ -410,6 +411,7 @@ def detail(e: Annotated[dict, Depends(episode)]):
     actions = [a.strip().rstrip(".") + "." for a in e.get("action", "").split(";") if a.strip()]
     return dict(
         **e,
+        plain=plain(e),
         explanation=dict(
             source=source,
             cause_code=e.get("cause_class", "estimated_excess"),

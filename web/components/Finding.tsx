@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { download, get, post } from "@/lib/api";
 import { causeTitle, rankedCauses, statusOf } from "@/lib/causes";
-import { alarmDay, azn, day, daysBetween, ewReason, kwh, num, period } from "@/lib/format";
+import { alarmDay, approx, azn, day, daysBetween, ewReason, kwh, num, period } from "@/lib/format";
 import { findingDaily, hoursBetween, isChronic, shiftDate } from "@/lib/series";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Episode, EpisodeDetail, Hour } from "@/lib/types";
@@ -301,7 +301,8 @@ export function FindingDrawer({
     await reloadEpisodes();
     await reloadAll();
   };
-  const steps = (detail?.explanation?.steps_az ?? e.action.split(";")).map((s) => s.trim()).filter(Boolean);
+  const plain = detail?.plain ?? e.plain;
+  const steps = plain?.steps ?? (detail?.explanation?.steps_az ?? e.action.split(";")).map((s) => s.trim()).filter(Boolean);
 
   // Rendered into <body>: above the sticky header, outside the page's fade layer.
   return createPortal(
@@ -316,56 +317,54 @@ export function FindingDrawer({
           <div className="flex items-start gap-3 py-4 pl-5 pr-2 sm:gap-5 sm:py-6 sm:pl-8 sm:pr-6">
           <span className="numeral mt-1 text-[32px] text-mercan sm:text-[40px]">{rank}</span>
           <div className="min-w-0 flex-1">
-            <p className="eyebrow text-ink-4">
-              {period(e.start_date, e.end_date)} · {e.part_of_day}
-            </p>
-            <h2 className="display mt-2 text-[26px] sm:text-[32px]">{causeTitle(e.cause_class)}</h2>
-            <p className="mt-2 text-[14px] text-ink-3">{e.equipment_hint}</p>
-            <button
-              className="hit mt-3 text-left text-[13.5px] text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan"
-              onClick={() => download(`/api/analyses/${analysisId}/episodes/${e.ep_id}/work-order.pdf`, `Energy360-is-tapsirigi-${e.ep_id}.pdf`)}
-            >
-              İş tapşırığını çap et (PDF)
-            </button>
+            <h2 className="text-[21px] font-light leading-snug sm:text-[25px]">{plain?.what ?? causeTitle(e.cause_class)}.</h2>
+            <p className="mt-2 text-[14.5px] text-ink-3">{plain?.fact ?? `${period(e.start_date, e.end_date)} · ${e.part_of_day}`}.</p>
+            {plain?.also && <p className="mt-1 text-[14.5px] text-ink-3">Digər ehtimal: {plain.also}.</p>}
           </div>
           <CloseButton onClick={onClose} />
           </div>
         </header>
 
         <div className="flex-1 space-y-10 overflow-y-auto overscroll-contain px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6 sm:px-8 sm:py-8">
-          <div className="grid grid-cols-2 border-y border-line sm:grid-cols-3">
-            <div className="py-4 pr-3 sm:py-5 sm:pr-4">
-              <p className="eyebrow text-ink-4">Artıq sərfiyyat</p>
-              <p className="numeral mt-3 text-[28px] text-mercan sm:text-[34px]">{num(e.excess_kwh)}</p>
-              <p className="eyebrow mt-2 text-ink-4">kVt·saat</p>
-            </div>
-            <div className="border-l border-line py-4 pl-4 pr-3 sm:py-5 sm:pl-5 sm:pr-4">
-              <p className="eyebrow text-ink-4">Dəyəri</p>
-              <p className="numeral mt-3 text-[28px] sm:text-[34px]">{num(e.excess_kwh * tariff)}</p>
-              <p className="eyebrow mt-2 text-ink-4">AZN</p>
-            </div>
-            <div className="col-span-2 border-t border-line py-4 sm:col-span-1 sm:border-l sm:border-t-0 sm:py-5 sm:pl-5">
-              <p className="eyebrow text-ink-4">{ew?.lead_days != null && !chronic ? "Erkən siqnal" : "Müddət"}</p>
-              <p className="numeral mt-3 text-[28px] sm:text-[34px]">
-                {ew?.lead_days != null && !chronic ? alarmDay(ew.lead_days) : `${num(daysBetween(e.start_date, e.end_date))} gün`}
-              </p>
-            </div>
-          </div>
-          {ew && !chronic && ew.lead_days != null && (
-            <Notice tone="info">
-              Energy360 bunu canlı rejimdə {day(ew.alarm_at ?? e.start_date)} tarixində ({alarmDay(ew.lead_days)}) siqnal edərdi. Siqnaldan sonra
-              reaksiya verilsəydi təxminən <b className="num">{kwh(ew.avoidable_kwh)}</b> (<b className="num">{azn(ew.avoidable_azn)}</b>) qənaət olunardı.
-            </Notice>
-          )}
-          {ew && !chronic && ew.lead_days == null && (
-            <Notice tone="info">
-              Bu tapıntı ilin bütün məlumatı ilə tapılıb. Canlı rejimdə (model yalnız keçmişi görəndə) {ewReason(ew.status)}.
-            </Notice>
-          )}
+          <section>
+            <h3 className="text-[19px] text-ink">Nə etməli</h3>
+            <ol className="mt-4 space-y-3 text-[16px] leading-relaxed text-ink-2">
+              {steps.map((s, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="num w-5 shrink-0 text-ink-4">{i + 1}</span>
+                  <span>{s}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 text-[14.5px] text-ink-3">
+              {plain && <span>İcraçı: {plain.who}</span>}
+              <button
+                className="hit text-left text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan"
+                onClick={() => download(`/api/analyses/${analysisId}/episodes/${e.ep_id}/work-order.pdf`, `Energy360-is-tapsirigi-${e.ep_id}.pdf`)}
+              >
+                İş tapşırığını çap et (PDF)
+              </button>
+            </p>
+          </section>
 
           <section>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-              <h3 className="eyebrow text-ink-3">{chronic ? "Son 4 həftə · saatlıq" : "Dövr · saatlıq"}</h3>
+            <h3 className="text-[19px] text-ink">Nə qədər itib</h3>
+            <p className="mt-3 text-[16px] leading-relaxed text-ink-2">
+              Bu dövrdə <span className="num text-mercan">{num(e.excess_kwh * tariff)} AZN</span> ({num(e.excess_kwh)} kVt·saat), {num(daysBetween(e.start_date, e.end_date))} gün ərzində.
+              {ew && !chronic && ew.lead_days != null && (
+                <>
+                  {" "}
+                  Vaxtında xəbər tutulsaydı, bunun təxminən {approx(ew.avoidable_azn)} AZN-nin qarşısı alınardı.
+                </>
+              )}
+            </p>
+          </section>
+
+          <section>
+            <h3 className="text-[19px] text-ink">Sübut</h3>
+            <p className="mt-3 text-[16px] leading-relaxed text-ink">{plain?.chart_title ?? "Faktiki və gözlənilən sərf"}.</p>
+            <div className="mb-2 mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <p className="text-[13px] text-ink-3">{chronic ? "Son 4 həftə, saatlıq" : "Dövr, saatlıq"}</p>
               <Legend
                 items={[
                   { label: "Faktiki", color: CHART.actual },
@@ -375,32 +374,39 @@ export function FindingDrawer({
               />
             </div>
             <DetailChart hours={hours} episode={chronic ? { ...e, start_date: hours[0]?.timestamp.slice(0, 10) ?? e.start_date } : e} />
-          </section>
-
-          <section className="grid gap-6 md:grid-cols-2">
-            <div>
-              <h3 className="eyebrow mb-4 text-ink-3">Ehtimal olunan səbəb</h3>
-              <CauseBars e={e} />
-              <p className="mt-4 text-[15px] leading-relaxed text-ink-2">{e.cause}</p>
-            </div>
-            <div>
-              <h3 className="eyebrow mb-4 text-ink-3">Nə etməli</h3>
-              <ol className="space-y-3 text-[15px] text-ink-2">
-                {steps.map((s, i) => (
-                  <li key={i} className="flex gap-2.5">
-                    <span className="num w-6 shrink-0 text-ink-4">{i + 1}</span>
-                    <span>{s}</span>
-                  </li>
+            {plain && plain.proof.length > 0 && (
+              <div className="mt-5 space-y-2 text-[15px] leading-relaxed text-ink-2">
+                {plain.proof.slice(0, 2).map((t, i) => (
+                  <p key={i}>{t}</p>
                 ))}
-              </ol>
-            </div>
+              </div>
+            )}
           </section>
 
-          <section>
-            <h3 className="eyebrow mb-4 text-ink-3">Sübut</h3>
-            <PeerStrip e={e} />
-            <p className="mt-4 text-[15px] text-ink-2">{e.evidence}</p>
-            <details className="mt-3 text-[14px] text-ink-3">
+          <details className="group border-y border-line">
+            <summary className="flex min-h-12 cursor-pointer items-center justify-between py-3 text-[16px] text-ink">
+              Ətraflı: səbəblərin ehtimalı, müqayisə saatları, erkən siqnal
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" className="shrink-0 transition-transform group-open:rotate-180" aria-hidden>
+                <path d="M2.5 5l4.5 4.5L11.5 5" />
+              </svg>
+            </summary>
+            <div className="space-y-8 pb-6 pt-3">
+              <div>
+                <h4 className="mb-3 text-[13px] font-medium text-ink-3">Səbəblərin ehtimalı</h4>
+                <CauseBars e={e} />
+                <p className="mt-4 text-[14.5px] leading-relaxed text-ink-2">{e.cause}</p>
+                {plain?.confidence && <p className="mt-2 text-[14.5px] text-ink-3">Etibarlılıq: {plain.confidence} (siqnalın gücü {num(e.signal_z)}).</p>}
+                <p className="mt-1 text-[14.5px] text-ink-3">Avadanlıq: {e.equipment_hint}</p>
+              </div>
+              <div>
+                <h4 className="mb-3 text-[13px] font-medium text-ink-3">Ən yüksək saat və oxşar normal saatlar</h4>
+                <PeerStrip e={e} />
+                {plain?.proof.slice(2).map((t, i) => (
+                  <p key={i} className="mt-3 text-[14.5px] text-ink-2">
+                    {t}
+                  </p>
+                ))}
+                <details className="mt-2 text-[14px] text-ink-3">
               <summary className="cursor-pointer py-3">Müqayisə olunan {e.peer_count} normal saat</summary>
               <div className="mt-3 max-h-56 overflow-y-auto border border-line">
                 <table className="w-full text-left text-[12.5px]">
@@ -426,8 +432,24 @@ export function FindingDrawer({
                   </tbody>
                 </table>
               </div>
-            </details>
-          </section>
+                </details>
+              </div>
+              <div className="space-y-3">
+                <h4 className="text-[13px] font-medium text-ink-3">Erkən siqnal</h4>
+          {ew && !chronic && ew.lead_days != null && (
+            <Notice tone="info">
+              Energy360 bunu canlı rejimdə {day(ew.alarm_at ?? e.start_date)} tarixində ({alarmDay(ew.lead_days)}) siqnal edərdi. Siqnaldan sonra
+              reaksiya verilsəydi təxminən <b className="num">{kwh(ew.avoidable_kwh)}</b> (<b className="num">{azn(ew.avoidable_azn)}</b>) qənaət olunardı.
+            </Notice>
+          )}
+          {ew && !chronic && ew.lead_days == null && (
+            <Notice tone="info">
+              Bu tapıntı ilin bütün məlumatı ilə tapılıb. Canlı rejimdə (model yalnız keçmişi görəndə) {ewReason(ew.status)}.
+            </Notice>
+          )}
+              </div>
+            </div>
+          </details>
 
           {detail ? (
             <>

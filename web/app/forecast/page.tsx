@@ -152,7 +152,7 @@ export default function ForecastPage() {
                   {vb && (
                     <>
                       {" "}
-                      {num(vb.buildings)} real binada (BDG2): {num(vb.honest.alerted * 100)} % siqnal, {num(vb.honest.avoidable_share * 100)} % qarşısı alına bilən enerji, ildə{" "}
+                      {num(vb.buildings)} real binada (açıq tədqiqat məlumatı): {num(vb.honest.alerted * 100)} % siqnal, {num(vb.honest.avoidable_share * 100)} % qarşısı alına bilən enerji, ildə{" "}
                       {num(vb.honest.false_alarms_per_year, 1)} yalançı siqnal.
                     </>
                   )}{" "}

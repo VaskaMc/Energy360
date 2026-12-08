@@ -11,7 +11,7 @@ export const CAUSE_TITLE: Record<string, string> = {
   EVENING_OVERRUN: "Axşam gec sönür",
   ALLDAY_ON: "Sutka boyu dayanmadan işləyir",
   CHILLER_DEGRADATION: "Çillerin səmərəliliyi düşür",
-  CHILLER_FAULT: "Çiller nasazlığı və ya setpoint",
+  CHILLER_FAULT: "Çillerin ayarı və ya nasazlığı",
   CHANGEOVER_OVERLAP: "İsitmə və soyutma üst-üstə düşür",
   PLUG_HEATERS: "Fərdi elektrik qızdırıcıları",
   HEATING_OVERRUN: "İsitmə artıq işləyir",

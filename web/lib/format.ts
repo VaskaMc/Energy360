@@ -94,3 +94,10 @@ export function ewReason(status?: string) {
   if (status === "unseen_weather") return "model bu havanı hələ görməmişdi";
   return "canlı rejimdə siqnal çıxmazdı";
 }
+
+/** A number for a sentence: 2 697 → "2 700", 613 → "610". Tables and exports keep the exact value. */
+export function approx(v: number) {
+  const a = Math.abs(v);
+  const step = a >= 1000 ? 100 : a >= 100 ? 10 : 1;
+  return num(Math.round(v / step) * step);
+}

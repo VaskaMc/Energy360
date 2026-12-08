@@ -36,7 +36,7 @@ export function SavingsLedger() {
         { key: "found", label: "Tapılıb", hint: `${live.length} tapıntı`, kwh: sum(live) },
         { key: "approved", label: "Təsdiqlənib", hint: `${approved.length} tapıntı`, kwh: sum(approved) },
         { key: "fixed", label: "Düzəldilib", hint: `${fixed.length} müdaxilə`, kwh: sum(fixed) },
-        { key: "measured", label: "Ölçülüb", hint: "IPMVP C, düzəlişdən sonra", kwh: measured },
+        { key: "measured", label: "Ölçülüb", hint: "düzəlişdən sonra sayğacla", kwh: measured },
       ],
       exposure: live
         .map((e) => ({ e, r: recurrence(e), next: exposureKwh(e) }))

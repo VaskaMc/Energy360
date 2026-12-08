@@ -70,6 +70,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <TopBar />
           <main id="main" className="px-page mx-auto w-full max-w-[1312px] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-10 md:pt-12">
             <PageFade>{children}</PageFade>
+            <p className="mt-24 border-t border-line pt-6 text-[14px] text-ink-3">
+              <a href="/models/" className="hit underline decoration-line-strong underline-offset-4 hover:text-ink">
+                Necə işləyir: modellər və dəqiqlik
+              </a>
+            </p>
           </main>
         </AppProvider>
         <ServiceWorker />

@@ -86,6 +86,20 @@ export interface Episode {
   peer_count: number;
   comparison_method: string;
   decision: Decision | null;
+  /** Plain words from the server (backend/plain.py): fixed templates filled with the engine's own values. */
+  plain?: Plain;
+}
+
+export interface Plain {
+  what: string;
+  also: string | null;
+  fact: string;
+  pct: number | null;
+  chart_title: string;
+  steps: string[];
+  who: string;
+  proof: string[];
+  confidence: string | null;
 }
 
 export interface EpisodeDetail extends Episode {
