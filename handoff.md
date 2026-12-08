@@ -138,7 +138,10 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
 - **Menu:** Modellər left the menu; "Necə işləyir" link at the foot of every page.
 - **`backend/check_plain.py`:** 816 class × part × evidence combinations give complete, jargon-free sentences. It caught a
   real bug: after the decimal-comma change the PDF's plain evidence no longer parsed the engine's sentences (fixed in `report.py`).
-- **Next (Phase 2):** PDF summary and finding pages in the same order, deck slide 1, lead sentences on Proqnoz and Qənaət.
+- **Phase 2 (done, same evening):** PDF summary opens with the loss sentence and "Əvvəlcə bunları edin"; finding pages and
+  work orders use the plain sentence and steps (the engine's action text, which still said "Sentinel", is no longer printed);
+  Proqnoz and Qənaət open with a result sentence; deck slide 1 tells the same story (table moved to the speaker notes).
+- **Phase 3 (open, needs people):** 5-second test of the main page with 2–3 people who have not seen it; rehearsal.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).
 
 ## 2026-12-08 (afternoon) · Installers, mobile, PWA, tariff
