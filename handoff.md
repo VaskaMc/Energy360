@@ -152,6 +152,16 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - **Checks:** check, check_robust 24/24, check_predict, check_batch, detector_v2 self-test, `next build` pass.
   `check_engineering` needs MS Edge (Windows only).
 - **Open:** the organizers' file is now in git (`backend/samples/`) for the sample button: fine while the repo is private.
+- **Freeze prep (done 8 Dec, nothing left for 9–10 Dec):**
+  - Clean-machine run: fresh `gh repo clone` + README steps (Python 3.12 venv, pip, `npm ci && npm run build`, uvicorn):
+    every page 200, sample 8 findings / 89 874 kWh, PDF, export, causal early warning, batch `--pdf`, check_robust 24/24.
+    Only note: the very first start on a new machine takes 20–40 s (bytecode), now in the README.
+  - Docker image rebuilt with reportlab and the logo: UI, sample and PDF work inside the container.
+  - Deck (7 slides, the brief's structure, Azerbaijani, speaker notes): https://claude.ai/artifact/RUEz7HQyM2uPep73ddLtFw.
+    On 11 Dec, replace slide 1 (and the slide 5 figures) with the new file's results after the live run.
+  - Backup demo video (56 s, sample → progress → findings → replay → drawer → forecast → savings → portfolio):
+    `socar-energy-hackathon/demo/energy360-demo-backup.mp4` on the presenter's Mac (not in git).
+  - Tag `v1.0` on this commit.
 
 ## 2026-12-08 · Real buildings (BDG2), day-part calibrator, assistant fixes
 

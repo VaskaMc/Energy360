@@ -23,7 +23,7 @@ cd web; npm ci; npm run build; cd ..                                # interfeys:
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
-[http://127.0.0.1:8765](http://127.0.0.1:8765) ünvanını açın. "Fayl yüklə" ilə saatlıq Excel faylını (və istəyə bağlı avadanlıq faylını) seçin və ya "Nümunə ilə sına" düyməsini basın. Təhlil bir neçə saniyə çəkir; mərhələlər ekranda görünür. Nəticə: tapıntılar cədvəli (Excel/CSV, ən çox 25 sətir), hər tapıntı üçün sübut və iş tapşırığı, audit hesabatı (PDF), proqnoz, qənaət və portfel.
+Təmiz kompüterdə ilk işə salma 20–40 saniyə çəkə bilər (Python kitabxanaları ilk dəfə yüklənir); sonrakılar bir neçə saniyədir. [http://127.0.0.1:8765](http://127.0.0.1:8765) ünvanını açın. "Fayl yüklə" ilə saatlıq Excel faylını (və istəyə bağlı avadanlıq faylını) seçin və ya "Nümunə ilə sına" düyməsini basın. Təhlil bir neçə saniyə çəkir; mərhələlər ekranda görünür. Nəticə: tapıntılar cədvəli (Excel/CSV, ən çox 25 sətir), hər tapıntı üçün sübut və iş tapşırığı, audit hesabatı (PDF), proqnoz, qənaət və portfel.
 
 ## Toplu təhlil (çox bina, oflayn)
 
