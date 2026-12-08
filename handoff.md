@@ -116,14 +116,42 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 
 ## Next (in order)
 
-- [ ] **Bench the merged detector** on injected anomalies (the prototype's bench: `../socar-energy-hackathon/engine/sentinel/bench.py`,
-      9 anomaly types scored with the jury rules). The prototype pipeline scored 96 % found / 89 % kWh within ±30 %;
-      the merged one (V2 baseline) has not been benched yet. Also run V2's own suites (`detector_v2.py --self-test`).
+- [x] Bench the merged detector: synthetic held-out years and 65 real BDG2 buildings (`ml/README.md`); `detector_v2.py --self-test` passes (8 Dec).
 - [x] ML training on synthetic buildings: cause ranker merged (7 Dec); day-part calibrator + real-building check merged (8 Dec).
 - [x] Findings table shows the short cause name; full text in the detail drawer (new UI).
-- [ ] Evidence strings use decimal points inside Azerbaijani text (`30.0 °C`); switch to commas.
-- [ ] Assistant (`backend/assistant.py`) topics map to V2 cause texts; check routing with the new cause classes.
+- [x] Evidence strings use decimal commas (`30,0 °C`); the explanation text uses dd.mm.yyyy and space thousands (8 Dec).
+- [x] Assistant topics map by e360 cause class (`CLASS_TOPICS`), falling back to the cause text (8 Dec).
 
+
+## 2026-12-08 (day) · Sample + progress, honest early warning, PDF report, portfolio, batch + Docker
+
+- **Try with sample + progress screen:** "Nümunə ilə sına" (empty page and upload dialog) runs the organizers' 2025 file
+  shipped in `backend/samples/` (`POST /api/analyses/sample`). Uploads send a `progress_id`; `GET /api/progress/{id}`
+  reports the real stages (read → baseline month k/12 → findings → savings → save). One uvicorn worker keeps this in memory.
+  Upload and sample share `_run()` in `backend/main.py`. MODEL bumped to `…,part-hgb1` (cache key).
+- **Honest early warning (`backend/forecast.py`, `ml/early_warning.py`):** the replay no longer uses the stored out-of-month
+  baseline (it saw the future). It refits every midnight on past hours only, has a 14-day warm-up, gives no alarm in weather it
+  has not seen, and its thresholds were fixed on synthetic train years. Held-out: synthetic 53 % alerted / 60 % avoidable /
+  2.0 false a year (was 83 / 84 / 5.8 with the leak); BDG2 64 / 80 / 0.6. Dataset 1: 4 of 8 findings alerted, 48 % of the
+  excess avoidable. UI shows the missed ones with a reason and the validation line. `check_predict` threshold changed (it
+  encoded the leak); see the comment there. Details in `ml/README.md`.
+- **PDF (`backend/report.py`, reportlab):** `GET {BASE}/report.pdf` (13 pages for dataset 1) and
+  `GET {BASE}/episodes/{ep}/work-order.pdf` (one page with sign-off). Buttons: "Audit PDF" next to Excel/CSV, and "İş tapşırığını
+  çap et" in the finding drawer. The report invents three things the data doesn't hold (who does the job, priority, saving) and
+  says so in the PDF. Fonts in `backend/fonts/` (OFL / DejaVu).
+- **Portfolio (`/portfolio`, `backend/portfolio.py`, `ml/portfolio.py`):** your buildings ranked by open AZN/yr, and the engine run on
+  322 real BDG2 buildings (2.8 M meter-hours, median 5.9 s per building, no failures; `web/public/portfolio/bdg2.json`).
+  The run exposed overlapping rows on real buildings: the building total now counts each hour once (`overlap_kwh`, `rows_kwh`
+  in the result). Dataset 1 has no overlap (89 874 kWh unchanged).
+- **Batch + Docker:** `python -m backend.batch data/ --out results/ [--pdf]` (table identical to the web export;
+  `backend/check_batch.py`), `Dockerfile`, `docker-compose.yml`. README rewritten (Docker, Python, batch, checks).
+- **Small:** decimal commas in evidence, assistant topics by cause class, headline names a repeated cause once
+  ("… (iyun və avqust)"), no dash + spaced-caps kickers (user found them template-like), dev CORS accepts any localhost port.
+- **Dry run (`ml/dryrun.py`):** 10 unseen synthetic years in the organizers' exact layout through upload → export → jury scoring:
+  71 % found, 50 % kWh ±30 %, 3.2 false rows per file, ~10 s per file (local).
+- **Checks:** check, check_robust 24/24, check_predict, check_batch, detector_v2 self-test, `next build` pass.
+  `check_engineering` needs MS Edge (Windows only).
+- **Open:** the organizers' file is now in git (`backend/samples/`) for the sample button: fine while the repo is private.
 
 ## 2026-12-08 · Real buildings (BDG2), day-part calibrator, assistant fixes
 

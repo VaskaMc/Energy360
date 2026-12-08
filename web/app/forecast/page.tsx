@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CountUp } from "@/components/Motion";
 import { get } from "@/lib/api";
 import { causeTitle } from "@/lib/causes";
-import { alarmDay, azn, day, kwh, num, pctPoints, period } from "@/lib/format";
+import { alarmDay, azn, day, ewReason, kwh, num, pctPoints, period } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Forecast, Trajectory } from "@/lib/types";
 import { Legend, LineChart, CHART } from "@/components/charts";
@@ -41,13 +41,17 @@ export default function ForecastPage() {
 
   if (!summary) return <Empty title="Əvvəlcə fayl yükləyin" body="Proqnoz binanın öyrənilmiş modelinə əsaslanır." />;
 
-  const ewItems = (ew?.items ?? []).filter((i) => i.lead_days != null).sort((a, b) => b.avoidable_kwh - a.avoidable_kwh);
-  const ewSaved = ewItems.reduce((s, i) => s + i.avoidable_azn, 0);
+  // alerted findings first (largest avoidable first), then those the live replay would have missed
+  const ewItems = [...(ew?.items ?? [])].sort((a, b) => Number(b.lead_days != null) - Number(a.lead_days != null) || b.avoidable_kwh - a.avoidable_kwh);
+  const ewAlerted = ewItems.filter((i) => i.lead_days != null);
+  const ewSaved = ewAlerted.reduce((s, i) => s + i.avoidable_azn, 0);
+  const vs = ew?.validation?.synthetic;
+  const vb = ew?.validation?.bdg2;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Proqnoz · eyni kölgə bina modeli"
+        kicker="Eyni kölgə bina modeli ilə"
         title="Əvvəlcədən xəbər verin."
         sub="Üç sual: itkini nə qədər tez tutmaq olardı, açıq problem hara gedir, gələn ay nə qədər enerji və pul lazım olacaq."
       />
@@ -59,14 +63,18 @@ export default function ForecastPage() {
           <div>
             <h2 className="text-[26px] font-light">Erkən xəbərdarlıq</h2>
             <p className="mt-1 max-w-[680px] text-[13.5px] text-ink-3">
-              İl saat-saat yenidən oynadılır, model yalnız keçmişi görür. Hər tapıntı üçün siqnalın neçənci gün çıxacağı və reaksiya verilsəydi nə qədər
-              qənaət olunacağı göstərilir.
+              İl saat-saat yenidən oynadılır və model hər gün yalnız keçmişi görür, sanki Energy360 yanvardan bu binada işləyirdi. Hər tapıntı üçün siqnalın
+              neçənci gün çıxacağı və reaksiya verilsəydi nə qədər qənaət olunacağı göstərilir.
             </p>
           </div>
-          {ewItems.length > 0 && (
+          {ewAlerted.length > 0 && (
             <div className="text-right">
               <p className="text-[12.5px] text-ink-3">Vaxtında reaksiya ilə qənaət</p>
               <p className="numeral text-[40px] text-ok"><CountUp value={ewSaved} suffix=" AZN" /></p>
+              <p className="mt-1 text-[12.5px] text-ink-3">
+                {ew?.avoidable_share != null && <>tapılan itkinin {num(ew.avoidable_share * 100)} %-i · </>}
+                {ewAlerted.length} / {ewItems.length} tapıntıda siqnal
+              </p>
             </div>
           )}
         </div>
@@ -92,20 +100,47 @@ export default function ForecastPage() {
                         {e ? causeTitle(e.cause_class) : `#${i.ep_id}`}
                       </td>
                       <td className="px-3 py-3 text-ink-2">{period(i.start, i.end)}</td>
-                      <td className="num px-3 py-3 text-right font-medium text-accent">{alarmDay(i.lead_days ?? 0)}</td>
+                      {i.lead_days != null ? (
+                        <td className="num px-3 py-3 text-right font-medium text-accent">{alarmDay(i.lead_days)}</td>
+                      ) : (
+                        <td className="px-3 py-3 text-right text-ink-4">{ewReason(i.status)}</td>
+                      )}
                       <td className="num px-3 py-3 text-right text-ink-2">{num(i.duration_days)} gün</td>
                       <td className="num py-3 pl-3 text-right">
-                        <span className="font-medium">{azn(i.avoidable_azn)}</span> <span className="text-ink-3">· {kwh(i.avoidable_kwh)}</span>
+                        {i.lead_days != null ? (
+                          <>
+                            <span className="font-medium">{azn(i.avoidable_azn)}</span> <span className="text-ink-3">· {kwh(i.avoidable_kwh)}</span>
+                          </>
+                        ) : (
+                          <span className="text-ink-4">–</span>
+                        )}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            <p className="mt-3 text-[12.5px] text-ink-3">
-              {ew.method}
-              {ew.false_alarms_per_year != null && ` Normal dövrlərdə yalançı siqnal: ildə ${num(ew.false_alarms_per_year, 1)}.`}
-            </p>
+            {vs && (
+              <div className="mt-5 border-t border-line pt-4 text-[13.5px] text-ink-2">
+                <p>
+                  <span className="text-ink">Əvvəlcədən yoxlanılıb, modelin görmədiyi məlumatda.</span> {num(vs.years)} sintetik ildə ({num(vs.anomalies)} əkilmiş itki):
+                  itkilərin {num(vs.honest.alerted * 100)} %-i siqnallanıb (median {num(vs.honest.median_lead_days, 1)} gün), enerjinin{" "}
+                  {num(vs.honest.avoidable_share * 100)} %-nin qarşısı alına bilərdi, ildə {num(vs.honest.false_alarms_per_year, 1)} yalançı siqnal.
+                  {vb && (
+                    <>
+                      {" "}
+                      {num(vb.buildings)} real binada (BDG2): {num(vb.honest.alerted * 100)} % siqnal, {num(vb.honest.avoidable_share * 100)} % qarşısı alına bilən enerji, ildə{" "}
+                      {num(vb.honest.false_alarms_per_year, 1)} yalançı siqnal.
+                    </>
+                  )}{" "}
+                  Qısa sıçrayışlar və tək günlər adətən tutulmur.
+                </p>
+              </div>
+            )}
+            <details className="mt-3 text-[12.5px] text-ink-3">
+              <summary className="cursor-pointer">Necə hesablanır</summary>
+              <p className="mt-2">{ew.method}</p>
+            </details>
           </div>
         ) : (
           !missing && <Skeleton className="mt-5 h-40 w-full" />

@@ -81,7 +81,7 @@ export default function SavingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Qənaət · tapılandan sübut olunana qədər"
+        kicker="Tapılandan sübut olunana qədər"
         title="Qənaəti sübut edin."
         sub="Hansı tapıntı təsdiqlənib, düzəldilib və sayğacla ölçülüb; düzəldilməsə gələn il nə qədər itki gözlənilir; bu yanaşma portfelə tətbiq olunsa nə qazanılır."
       />

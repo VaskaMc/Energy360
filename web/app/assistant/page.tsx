@@ -50,7 +50,6 @@ export default function AssistantPage() {
   return (
     <div className="mx-auto max-w-[820px] space-y-5">
       <PageHeader
-        kicker="Köməkçi"
         title="Binadan soruşun."
         sub="Rəqəmləri server hesablayır, köməkçi yalnız izah edir. Sualı yerli model (Qwen) və ya qaydalar başa düşür: binanın məlumatı kənara çıxmır."
       />

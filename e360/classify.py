@@ -129,6 +129,11 @@ CLASSES: dict[str, tuple[str, list[str], str, float]] = {
 }
 
 
+
+def _dec(x: float, digits: int = 1) -> str:
+    """Azerbaijani decimal comma for evidence text (30,0 °C)."""
+    return f"{x:.{digits}f}".replace(".", ",")
+
 def _daily(df: pd.DataFrame, f: Finding) -> pd.Series:
     return pd.Series(f.excess_by_hour).groupby(df["date"].to_numpy()[f.hours]).sum().sort_index()
 
@@ -229,19 +234,19 @@ def classify(df: pd.DataFrame, base: Baseline, f: Finding, equipment: list[dict]
     d = f.detail
     if f.kind == "nonwork_uplift":
         ev = (f"Qeyri-iş günü orta {d['nonwork_mean']:.0f} kVt·saat/saat vs eyni temperaturda iş günü gecəsi "
-              f"{d['workday_night_equiv']:.0f}; +{d['uplift_kwh_h']:.1f} kVt·saat/saat, {d['n_days']} qeyri-iş günü")
+              f"{d['workday_night_equiv']:.0f}; +{_dec(d['uplift_kwh_h'])} kVt·saat/saat, {d['n_days']} qeyri-iş günü")
     elif f.kind == "shoulder_hours":
         hrs = d.get("hours_of_day", [d.get("hour")])
         ev = (f"İş günü {', '.join(f'{h:02d}:00' for h in hrs)} saatlarında binada demək olar heç kim yoxdur, "
-              f"amma sərf eyni günün gecəsindən +{d['uplift_kwh_h']:.1f} kVt·saat/saat yüksəkdir ({d['n_days']} gün)")
+              f"amma sərf eyni günün gecəsindən +{_dec(d['uplift_kwh_h'])} kVt·saat/saat yüksəkdir ({d['n_days']} gün)")
     elif f.kind == "spike":
         ev = (f"{f.start:%Y-%m-%d} {d['first_hour']:02d}:00, {d['n_hours']} saat: {d['actual_mean']:.0f} vs gözlənilən "
               f"{d['expected_mean']:.0f} kVt·saat (z={f.z:.0f})")
     else:
         ev = (f"Orta {d['actual_mean']:.0f} vs gözlənilən {d['expected_mean']:.0f} kVt·saat/saat "
-              f"({n_days} gün, orta T {t:.1f} °C, z={f.z:.0f})" + _twin_days(df, base, f))
+              f"({n_days} gün, orta T {_dec(t)} °C, z={f.z:.0f})" + _twin_days(df, base, f))
         if ramp >= 1.5 and n_days >= 5:
-            ev += f"; artıq sərf dövr ərzində {ramp:.1f} dəfə artır"
+            ev += f"; artıq sərf dövr ərzində {_dec(ramp)} dəfə artır"
     f.evidence = ev
     f.confidence = "yüksək" if f.z >= 20 else "orta" if f.z >= 8 else "aşağı"
     return f

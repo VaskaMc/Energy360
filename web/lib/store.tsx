@@ -16,13 +16,17 @@ interface AppState {
   error: string | null;
   uploadOpen: boolean;
   setUploadOpen: (v: boolean) => void;
+  /** "sample": the dialog starts the bundled organizers' file as soon as it opens */
+  uploadIntent: "file" | "sample";
+  openUpload: (intent?: "file" | "sample") => void;
   setUser: (id: string) => void;
   setBuilding: (id: string) => void;
   setAnalysis: (id: string) => void;
   reloadEpisodes: () => Promise<void>;
   reloadAll: (analysisId?: string) => Promise<void>;
   createBuilding: (b: Partial<Building> & { name: string }) => Promise<string>;
-  upload: (buildingId: string, hourly: File, equipment: File | null) => Promise<string>;
+  upload: (buildingId: string, hourly: File, equipment: File | null, progressId?: string) => Promise<string>;
+  runSample: (buildingId: string, progressId?: string) => Promise<string>;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -44,6 +48,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadIntent, setUploadIntent] = useState<"file" | "sample">("file");
   const [userId, setUserId] = useState<string | null>(null);
 
   // 1. who am I
@@ -150,6 +155,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [buildingId, analysisId, loadAnalysis],
   );
 
+  /** After an upload or sample run: select that building and analysis and load it. */
+  const adopt = useCallback(
+    async (bid: string, r: AnalysisMeta) => {
+      localStorage.setItem(LS.building, bid);
+      localStorage.setItem(LS.analysis, r.analysis_id);
+      if (bid !== buildingId) setBuildingId(bid);
+      else {
+        const list = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${bid}`);
+        setAnalyses([...list.items].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+        if (r.analysis_id === analysisId) await loadAnalysis(r.analysis_id);
+        else setAnalysisId(r.analysis_id);
+      }
+      return r.analysis_id;
+    },
+    [buildingId, analysisId, loadAnalysis],
+  );
+
   const value = useMemo<AppState>(
     () => ({
       me,
@@ -162,7 +184,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       loading,
       error,
       uploadOpen,
-      setUploadOpen,
+      setUploadOpen: (v) => {
+        setUploadOpen(v);
+        if (!v) setUploadIntent("file");
+      },
+      uploadIntent,
+      openUpload: (intent = "file") => {
+        setUploadIntent(intent);
+        setUploadOpen(true);
+      },
       setUser: (id) => {
         localStorage.setItem(LS.user, id);
         setApiUser(id);
@@ -184,25 +214,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setBuildings(list.items);
         return r.building_id;
       },
-      upload: async (bid, hourly, equipment) => {
+      upload: async (bid, hourly, equipment, progressId) => {
         const fd = new FormData();
         fd.append("building_id", bid);
         fd.append("hourly", hourly);
         if (equipment) fd.append("equipment", equipment);
-        const r = await post<AnalysisMeta>("/api/analyses/upload", fd);
-        localStorage.setItem(LS.building, bid);
-        localStorage.setItem(LS.analysis, r.analysis_id);
-        if (bid !== buildingId) setBuildingId(bid);
-        else {
-          const list = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${bid}`);
-          setAnalyses([...list.items].sort((a, b) => b.created_at.localeCompare(a.created_at)));
-          if (r.analysis_id === analysisId) await loadAnalysis(r.analysis_id);
-          else setAnalysisId(r.analysis_id);
-        }
-        return r.analysis_id;
+        if (progressId) fd.append("progress_id", progressId);
+        return adopt(bid, await post<AnalysisMeta>("/api/analyses/upload", fd));
       },
+      runSample: async (bid, progressId) => adopt(bid, await post<AnalysisMeta>("/api/analyses/sample", { building_id: bid, progress_id: progressId })),
     }),
-    [me, buildings, buildingId, analyses, analysisId, summary, episodes, loading, error, uploadOpen, reloadEpisodes, reloadAll, loadAnalysis],
+    [me, buildings, buildingId, analyses, analysisId, summary, episodes, loading, error, uploadOpen, uploadIntent, reloadEpisodes, reloadAll, adopt],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

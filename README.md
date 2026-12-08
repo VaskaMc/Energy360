@@ -2,22 +2,50 @@
 
 Binaların saatlıq elektrik sərfiyyatını təhlil edən lokal mühəndis paneli. Aktiv model: Detector V2-nin sızmasız OOF bazası + `e360` tapıntı mühərriki (dözümlü Excel oxuyucu, dövr seqmentasiyası, səbəb sinifləri); maliyyə simulyatoru Scenario V4-dür. `ENERGY360_DETECTOR=v2` əvvəlki Detector V2-yə qaytarır. Detector V3 və V4 ayrıca təcrübələrdir. Son vəziyyət və növbəti addımlar: [handoff.md](handoff.md).
 
-## Windows-da başlamaq
+Canlı versiya: https://energy360.artoghrul.com (faylınız yoxdursa, "Nümunə ilə sına" düyməsi təşkilatçıların 2025 faylını təhlil edir).
 
-Python 3.11+ və PowerShell istifadə edin. Repo kökündə aşağıdakı əmrləri icra edin.
+## Docker ilə başlamaq (tövsiyə olunur)
+
+```bash
+docker compose up -d --build        # http://localhost:8000
+```
+
+Və ya Compose olmadan: `docker build -t energy360 .` və `docker run -d -p 8000:8000 -v energy360-data:/data energy360`. Obraz işləyərkən internet tələb etmir; baza `/data/energy360.sqlite` faylındadır.
+
+## Python ilə başlamaq (Windows, macOS, Linux)
+
+Python 3.11+ və Node.js 22 lazımdır. Repo kökündə:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe demo.py
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt      # macOS/Linux: .venv/bin/python -m pip ...
+cd web; npm ci; npm run build; cd ..                                # interfeys: web/out
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
-1. [Paneli açın](http://127.0.0.1:8765/). Baş mühəndis profilini seçin.
-2. “Excel yüklə” düyməsi ilə demo-data/hourly.xlsx və demo-data/equipment.xlsx fayllarını seçin.
-3. “Panel turu” ilə qrafikləri, tapıntıları, izah və ixracı sınayın. Oflayn nümayiş üçün frontend/dist/index.html faylını birbaşa açın.
+[http://127.0.0.1:8765](http://127.0.0.1:8765) ünvanını açın. "Fayl yüklə" ilə saatlıq Excel faylını (və istəyə bağlı avadanlıq faylını) seçin və ya "Nümunə ilə sına" düyməsini basın. Təhlil bir neçə saniyə çəkir; mərhələlər ekranda görünür. Nəticə: tapıntılar cədvəli (Excel/CSV, ən çox 25 sətir), hər tapıntı üçün sübut və iş tapşırığı, audit hesabatı (PDF), proqnoz, qənaət və portfel.
 
-demo.py yalnız sintetik məlumat yaradır. Təkrar icra demo fayllarını yeniləyir. Həqiqi Excel faylları və lokal bazalar depoya daxil edilməyib. Bəzi müqayisə testləri orijinal A binası məlumatları tələb edir.
+## Toplu təhlil (çox bina, oflayn)
+
+```bash
+python -m backend.batch data/ --out results/                       # data/ qovluğundakı bütün .xlsx faylları
+python -m backend.batch a.xlsx b.xlsx --out results/ --format csv --procs 2
+python -m backend.batch data/ -r --out results/ --equipment equipment.xlsx --pdf
+docker run --rm -v "$PWD/in:/in:ro" -v "$PWD/out:/out" energy360 python -m backend.batch /in --out /out
+```
+
+Hər fayl üçün `<ad>_findings.xlsx` (veb tətbiqin ixracı ilə eyni rəsmi 7 sütunlu cədvəl) və `--pdf` ilə `<ad>_report.pdf`; bütün qaçış üçün bir `batch_summary.xlsx` (saatlar, ümumi kVt·saat, tapıntılar, artıq sərf, qənaət, saniyə, xəta). Oxunmayan fayl xəta ilə qeyd olunur, qalanları davam edir. Linux-da Docker ilə `--user "$(id -u):$(id -g)"` əlavə edin.
+
+## Yoxlamalar
+
+| Əmr | Nəyi yoxlayır |
+|---|---|
+| `python -m backend.check hourly.xlsx equipment.xlsx` | API axını: yükləmə, tapıntılar, simulyator, izah |
+| `python -m backend.check_robust hourly.xlsx equipment.xlsx` | 24 dəyişdirilmiş fayl (başlıq yeri, Wh, vergüllü ədədlər, boşluqlar, sıçrayış ili, temperatur/doluluq yoxdur) eyni tapıntıları verir |
+| `python -m backend.check_batch hourly.xlsx equipment.xlsx` | toplu təhlil veb ixracı ilə eynidir |
+| `python -m ml.dryrun --n 10 --url http://127.0.0.1:8765` | final məşqi: görünməmiş illər təşkilatçı formatında API-dən keçir, jüri qaydaları ilə qiymətləndirilir |
+
+Dəqiqlik (sintetik və 322 real bina üzərində əkilmiş itki testi): [ml/README.md](ml/README.md).
 
 ## Lokal AI
 
@@ -25,7 +53,7 @@ Ollama ilə `ollama pull qwen3:4b` icra edin və lokal xidməti işə salın. Xi
 
 ## Məxfilik
 
-Rol seçimi nümayiş üçündür. Serveri yalnız 127.0.0.1 üzərində işlədin. Real məlumatları, demo_snapshot.js və açarları Git-ə əlavə etməyin. Driver.js 1.14.0 MIT lisenziyası frontend/src/driver-LICENSE.txt faylındadır.
+Rol seçimi nümayiş üçündür. Serveri yalnız 127.0.0.1 üzərində işlədin. Real məlumatları, demo_snapshot.js və açarları Git-ə əlavə etməyin; yeganə istisna `backend/samples/` qovluğundakı təşkilatçı faylıdır (nümunə düyməsi üçün). Driver.js 1.14.0 MIT lisenziyası frontend/src/driver-LICENSE.txt faylındadır.
 
 ## Mühəndis yoxlaması
 

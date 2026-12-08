@@ -489,11 +489,14 @@ def main() -> None:
         payload = "window.ENERGY360_DEMO = " + json.dumps(snap, ensure_ascii=False, separators=(",", ":")) + ";\n"
         snap_path.write_text(payload, encoding="utf-8")
         print(f"Compiled full real-telemetry snapshot ({snap_path.stat().st_size:,} bytes)")
-    elif not snap_path.exists():
+    elif not snap_path.exists() and (ENERGY_DIR / "findings_v2.csv").exists():
         snap = compile_minimal_fallback_snapshot()
         payload = "window.ENERGY360_DEMO = " + json.dumps(snap, ensure_ascii=False, separators=(",", ":")) + ";\n"
         snap_path.write_text(payload, encoding="utf-8")
         print(f"Compiled fallback snapshot ({snap_path.stat().st_size:,} bytes)")
+    elif not snap_path.exists():  # fresh clone: the classic UI then starts without demo data
+        snap_path.write_text("window.ENERGY360_DEMO = null;\n", encoding="utf-8")
+        print("No demo data in this checkout; wrote an empty snapshot")
     else:
         print(f"Preserved existing {snap_path.name} ({snap_path.stat().st_size:,} bytes)")
 

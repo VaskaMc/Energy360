@@ -28,7 +28,7 @@ app = FastAPI(docs_url=None, redoc_url=None)
 if os.environ.get("ENERGY360_DEV_CORS"):  # local Next.js dev server on another port
     from fastapi.middleware.cors import CORSMiddleware
 
-    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"], allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+", allow_methods=["*"], allow_headers=["*"])
 ROOT = Path(__file__).resolve().parents[1]
 DB = Path(
     os.getenv(
@@ -37,7 +37,7 @@ DB = Path(
     )
 )
 DB.parent.mkdir(parents=True, exist_ok=True)
-MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof,mv1,cause-hgb1)") + "+scenario_v4.1"
+MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof,mv1,cause-hgb1,part-hgb1)") + "+scenario_v4.1"
 BASE = "/api/analyses/{id}"
 roles = ["engineer", "operator", "analyst", "executive"]
 
@@ -200,55 +200,70 @@ def save(f, path):
     return hashlib.sha256(data).hexdigest()
 
 
-@app.post("/api/analyses/upload")
-def upload(
-    u: User,
-    hourly: UploadFile,
-    building_id: str = Form(...),
-    equipment: UploadFile | None = None,
-):
+SAMPLES = ROOT / "backend" / "samples"
+SAMPLE = dict(hourly=SAMPLES / "hourly-2025.xlsx", equipment=SAMPLES / "equipment-2025.xlsx")
+PROGRESS: dict[str, dict] = {}  # progress_id → current stage; one uvicorn worker, so in-process state is enough
+
+
+def _progress(pid: str | None):
+    if not pid:
+        return None
+    t0 = time.time()
+    PROGRESS[pid] = dict(stage="upload", done=0, total=1, elapsed=0.0)
+    for k in [k for k, v in PROGRESS.items() if time.time() - v.get("t0", time.time()) > 600]:
+        PROGRESS.pop(k, None)
+
+    def step(stage, done, total):
+        PROGRESS[pid] = dict(stage=stage, done=done, total=total, elapsed=round(time.time() - t0, 2), t0=t0)
+
+    return step
+
+
+@app.get("/api/progress/{pid}")
+def progress(pid: str, u: User):
+    # unknown id: the upload has not reached the server yet (or finished long ago); the client stops polling when its POST returns
+    p = PROGRESS.get(pid) or dict(stage="upload", done=0, total=1, elapsed=0.0)
+    return {k: v for k, v in p.items() if k != "t0"}
+
+
+def _run(u, building_id: str, h: Path, e: Path | None, sha: str, eq_sha: str | None, pid: str | None):
+    """Analyse a saved workbook for a building (cached by file hashes, building settings and model)."""
     permit(u, building_id)
     if u["role"] not in ("engineer", "analyst"):
         fail(403, "forbidden")
     b = next(i for i in buildings(u)["items"] if i["building_id"] == building_id)
-    with tempfile.TemporaryDirectory() as tmp:
-        h, e = Path(tmp) / "h.xlsx", Path(tmp) / "e.xlsx"
-        meta = dict(
-            building_id=building_id,
-            sha256=save(hourly, h),
-            equipment_sha256=save(equipment, e),
-            model_version=MODEL,
+    meta = dict(building_id=building_id, sha256=sha, equipment_sha256=eq_sha, model_version=MODEL)
+    key = hashlib.sha256(json.dumps([meta, b], sort_keys=True).encode()).hexdigest()
+    with db() as c:
+        existing = c.execute("select meta from analyses where id=?", (key,)).fetchone()
+    if existing:
+        if pid:
+            PROGRESS[pid] = dict(stage="done", done=1, total=1, elapsed=0.0, t0=time.time())
+        return dict(**json.loads(existing[0]), reused=True)
+    step = _progress(pid)
+    try:
+        res = analyze(h, e, Building(**{k: b[k] for k in Building.model_fields}), step)
+    except Invalid as exc:
+        PROGRESS.pop(pid or "", None)  # the poller stops on 404; the POST carries the error
+        fail(422, "invalid_workbook", str(exc), exc.rows)
+    except (
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError,
+        zipfile.BadZipFile,
+        AssertionError,
+        ArithmeticError,
+        SyntaxError,
+    ):
+        PROGRESS.pop(pid or "", None)
+        fail(
+            422,
+            "invalid_workbook",
+            "Excel formatını, qrupları və enerji balansını yoxlayın",
         )
-        key = hashlib.sha256(json.dumps([meta, b], sort_keys=True).encode()).hexdigest()
-        with db() as c:
-            existing = c.execute(
-                "select meta from analyses where id=?", (key,)
-            ).fetchone()
-        if existing:
-            return dict(**json.loads(existing[0]), reused=True)
-        try:
-            res = analyze(
-                h,
-                e if equipment else None,
-                Building(**{k: b[k] for k in Building.model_fields}),
-            )
-        except Invalid as exc:
-            fail(422, "invalid_workbook", str(exc), exc.rows)
-        except (
-            ValueError,
-            KeyError,
-            IndexError,
-            TypeError,
-            zipfile.BadZipFile,
-            AssertionError,
-            ArithmeticError,
-            SyntaxError,
-        ):
-            fail(
-                422,
-                "invalid_workbook",
-                "Excel formatını, qrupları və enerji balansını yoxlayın",
-            )
+    if step:
+        step("save", 0, 1)
     meta.update(
         analysis_id=key,
         created_at=now(),
@@ -265,12 +280,44 @@ def upload(
                 json.dumps(res, default=str, allow_nan=False, ensure_ascii=False),
             ),
         ).rowcount
-        return dict(
-            **json.loads(
-                c.execute("select meta from analyses where id=?", (key,)).fetchone()[0]
-            ),
+        out = dict(
+            **json.loads(c.execute("select meta from analyses where id=?", (key,)).fetchone()[0]),
             reused=not inserted,
         )
+    if step:
+        step("done", 1, 1)
+    return out
+
+
+@app.post("/api/analyses/upload")
+def upload(
+    u: User,
+    hourly: UploadFile,
+    building_id: str = Form(...),
+    equipment: UploadFile | None = None,
+    progress_id: str | None = Form(None),
+):
+    permit(u, building_id)
+    with tempfile.TemporaryDirectory() as tmp:
+        h, e = Path(tmp) / "h.xlsx", Path(tmp) / "e.xlsx"
+        sha, eq_sha = save(hourly, h), save(equipment, e)
+        return _run(u, building_id, h, e if equipment else None, sha, eq_sha, progress_id)
+
+
+class SampleRun(BaseModel):
+    building_id: str
+    progress_id: str | None = None
+
+
+@app.post("/api/analyses/sample")
+def sample(p: SampleRun, u: User):
+    """The organizers' 2025 file shipped with the app: try the product without a file of your own."""
+    if not SAMPLE["hourly"].exists():
+        fail(404, "no_sample", "Nümunə fayl bu quraşdırmada yoxdur")
+    sha = hashlib.sha256(SAMPLE["hourly"].read_bytes()).hexdigest()
+    eq = SAMPLE["equipment"] if SAMPLE["equipment"].exists() else None
+    eq_sha = hashlib.sha256(eq.read_bytes()).hexdigest() if eq else None
+    return _run(u, p.building_id, SAMPLE["hourly"], eq, sha, eq_sha, p.progress_id)
 
 
 def load(id: str, u: User):
@@ -349,7 +396,9 @@ def detail(e: Annotated[dict, Depends(episode)]):
                 code, source = choice, "local_llm"
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         pass
-    text = f"{e['start_date']} – {e['end_date']}, {e['excess_kwh']:.2f} kVt·saat. Ehtimal: {e['cause']}. {e['evidence']}."
+    dmy = lambda iso: ".".join(reversed(str(iso)[:10].split("-")))  # noqa: E731 — 2025-06-23 → 23.06.2025
+    kwh = f"{round(e['excess_kwh']):,}".replace(",", " ")
+    text = f"{dmy(e['start_date'])} – {dmy(e['end_date'])}, {kwh} kVt·saat. Ehtimal: {e['cause']}. {e['evidence']}."
     # e360 findings carry a work order per cause class; the generic step stays as the last check
     actions = [a.strip().rstrip(".") + "." for a in e.get("action", "").split(";") if a.strip()]
     return dict(
@@ -517,9 +566,13 @@ def export(
 # Prediction features and the model arena; imported here because they use the helpers above.
 from .forecast import router as forecast_router  # noqa: E402
 from .arena import router as arena_router  # noqa: E402
+from .portfolio import router as portfolio_router  # noqa: E402
+from .report import router as report_router  # noqa: E402
 
 app.include_router(forecast_router)
 app.include_router(arena_router)
+app.include_router(portfolio_router)
+app.include_router(report_router)
 
 
 dist = ROOT / "frontend/dist"  # classic UI (vanilla JS), kept at /classic/

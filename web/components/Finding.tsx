@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { get, post } from "@/lib/api";
+import { download, get, post } from "@/lib/api";
 import { causeTitle, rankedCauses, statusOf } from "@/lib/causes";
-import { alarmDay, azn, day, daysBetween, kwh, num, period } from "@/lib/format";
+import { alarmDay, azn, day, daysBetween, ewReason, kwh, num, period } from "@/lib/format";
 import { findingDaily, hoursBetween, isChronic, shiftDate } from "@/lib/series";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Episode, EpisodeDetail, Hour } from "@/lib/types";
@@ -300,6 +300,12 @@ export function FindingDrawer({
             </p>
             <h2 className="display mt-2 text-[32px]">{causeTitle(e.cause_class)}</h2>
             <p className="mt-2 text-[14px] text-ink-3">{e.equipment_hint}</p>
+            <button
+              className="mt-3 text-[13.5px] text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan"
+              onClick={() => download(`/api/analyses/${analysisId}/episodes/${e.ep_id}/work-order.pdf`, `Energy360-is-tapsirigi-${e.ep_id}.pdf`)}
+            >
+              İş tapşırığını çap et (PDF)
+            </button>
           </div>
           <CloseButton onClick={onClose} />
         </header>
@@ -317,7 +323,7 @@ export function FindingDrawer({
               <p className="eyebrow mt-2 text-ink-4">AZN</p>
             </div>
             <div className="border-l border-line py-5 pl-5">
-              <p className="eyebrow text-ink-4">{ew && !chronic ? "Erkən siqnal" : "Müddət"}</p>
+              <p className="eyebrow text-ink-4">{ew?.lead_days != null && !chronic ? "Erkən siqnal" : "Müddət"}</p>
               <p className="numeral mt-3 text-[34px]">
                 {ew?.lead_days != null && !chronic ? alarmDay(ew.lead_days) : `${num(daysBetween(e.start_date, e.end_date))} gün`}
               </p>
@@ -327,6 +333,11 @@ export function FindingDrawer({
             <Notice tone="info">
               Energy360 bunu canlı rejimdə {day(ew.alarm_at ?? e.start_date)} tarixində ({alarmDay(ew.lead_days)}) siqnal edərdi. Siqnaldan sonra
               reaksiya verilsəydi təxminən <b className="num">{kwh(ew.avoidable_kwh)}</b> (<b className="num">{azn(ew.avoidable_azn)}</b>) qənaət olunardı.
+            </Notice>
+          )}
+          {ew && !chronic && ew.lead_days == null && (
+            <Notice tone="info">
+              Bu tapıntı ilin bütün məlumatı ilə tapılıb. Canlı rejimdə (model yalnız keçmişi görəndə) {ewReason(ew.status)}.
             </Notice>
           )}
 

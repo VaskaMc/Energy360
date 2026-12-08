@@ -1,0 +1,30 @@
+# Energy360 with Docker Compose.
+#   docker compose up -d --build              -> http://localhost:8000 (analyses kept in the energy360-data volume)
+#   docker compose run --rm batch             -> findings for every workbook in ./in, written to ./out
+#     (create ./in and ./out first; on Linux add --user "$(id -u):$(id -g)" so the container can write to ./out;
+#      other options replace the whole command: ... batch python -m backend.batch /in --out /out --format csv)
+#   ENERGY360_PORT=8080 docker compose up -d  -> another host port
+x-energy360: &energy360
+  build: .
+  image: energy360:latest
+  init: true
+
+services:
+  app:
+    <<: *energy360
+    ports:
+      - "${ENERGY360_PORT:-8000}:8000"
+    volumes:
+      - energy360-data:/data
+    restart: unless-stopped
+
+  batch:
+    <<: *energy360
+    profiles: ["batch"]  # not started by `up`; run it with `docker compose run --rm batch`
+    command: ["python", "-m", "backend.batch", "/in", "--out", "/out"]
+    volumes:
+      - ./in:/in:ro
+      - ./out:/out
+
+volumes:
+  energy360-data:

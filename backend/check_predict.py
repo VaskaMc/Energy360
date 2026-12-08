@@ -44,8 +44,20 @@ def check():
         assert 0 <= it["avoidable_kwh"] <= it["kwh_after_alarm"] + 1e-6 <= it["excess_kwh"] * 1.001 + 1
         if it["alarm_at"]:
             assert 0 <= it["lead_days"] <= it["duration_days"]
+    # Since 8 Dec 2026 the replay is causal (no data after the hour judged; k, h, warm-up fixed on synthetic train
+    # years). It alerts fewer findings than the old replay, which used the out-of-fold baseline (trained on later
+    # months) and a per-file threshold: on held-out synthetic years 53 % vs 83 % of planted anomalies
+    # (ml/README.md, "Early-warning replay"); on dataset 1, 4 of 8 findings. The old "≥ 75 % alarmed" check encoded
+    # the leak, so it is replaced by what the causal replay guarantees.
+    assert ew["causal"] is True and ew["warmup_days"] > 0 and ew["validation"]["synthetic"]["years"] > 0
     alarmed = [i for i in ew["items"] if i["alarm_at"]]
-    assert len(alarmed) >= 0.75 * len(eps), "most findings should raise an alarm"
+    assert len(alarmed) >= 0.4 * len(eps), "the causal replay should still alarm a fair share of findings"
+    assert all(i["status"] in ("warmup", "unseen_weather", "missed") for i in ew["items"] if not i["alarm_at"])
+    from datetime import date, timedelta
+
+    warm_end = date.fromisoformat(a["series"][0]["timestamp"][:10]) + timedelta(days=ew["warmup_days"])
+    for it in alarmed:  # CUSUM alarms wait for the warm-up; the chronic check for its 21 days of evidence
+        assert date.fromisoformat(it["alarm_at"][:10]) >= warm_end, it
     big = max(ew["items"], key=lambda i: i["excess_kwh"])
     assert big["alarm_at"] and big["avoidable_kwh"] > 0.5 * big["excess_kwh"]
     slow = client.get(url + "/early-warning?lag_hours=168").json()

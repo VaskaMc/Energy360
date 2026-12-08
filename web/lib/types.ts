@@ -115,10 +115,29 @@ export interface SimResult {
   recurring_net_azn: number;
 }
 
+export type EwStatus = "alarm" | "warmup" | "unseen_weather" | "missed";
+export interface EwCheck {
+  alerted: number;
+  within_1d: number;
+  within_3d: number;
+  within_7d: number;
+  median_lead_days: number;
+  false_alarms_per_year: number;
+  avoidable_share: number;
+}
 export interface EarlyWarning {
   method: string;
+  causal?: boolean;
+  warmup_days?: number;
   false_alarms_per_year?: number;
+  total_avoidable_azn?: number;
+  avoidable_share?: number;
+  validation?: {
+    synthetic?: { years: number; anomalies: number; honest: EwCheck };
+    bdg2?: { buildings: number; anomalies: number; honest: EwCheck };
+  };
   items: {
+    status?: EwStatus;
     ep_id: number;
     start: string;
     end: string;

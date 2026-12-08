@@ -1,7 +1,8 @@
 """Prediction features on a stored analysis: early warning replay, degradation trajectory, 30-day forecast.
 
 Everything here reads only the stored result (``series`` + ``episodes``), so it works for any analysis,
-including ones re-run with a user model (backend/arena.py). Nothing touches the network except the optional
+including ones re-run with a user model (backend/arena.py). The early-warning replay ignores the stored baseline
+(out-of-fold, so it has seen later months) and refits its own model on the past at every midnight. Nothing touches the network except the optional
 Open-Meteo call in the forecast, which falls back to climatology on any error.
 """
 
@@ -153,31 +154,256 @@ def _applies(ep: dict, workday: bool) -> bool:
     return True if part == ALLDAY else workday
 
 
-# ---------------------------------------------------------------- early warning
+# ---------------------------------------------------------------- early warning (causal replay)
+#
+# "If Energy360 had been running, when would it have raised the alarm?" The year is replayed day by day and
+# hour by hour, and nothing at hour t uses data after t:
+#   * the expectation is the engine's V2 design (per regime and hour, temperature hinges, occupancy) plus a
+#     temperature slope per hour and a post-weekend restart term, refitted every midnight on the past only, and held
+#     flat outside the temperatures already seen; the stored baseline is NOT used (it is out-of-fold: the model for
+#     March saw April to December);
+#   * hours judged as waste stay out of training (self-cleaning) unless the deviation fills most of 10 days, which
+#     is then learnt as a change (the first warm season, a new schedule);
+#   * sigma comes from the past one-day-ahead errors of that same model (clean hours only);
+#   * k, h, the warm-up and the unseen-weather rule are constants chosen on synthetic train years
+#     (ml/early_warning.py), never on the file being replayed;
+#   * the chronic non-working-day check compares the last 21 days of non-working days with workday nights,
+#     using only those past hours.
+# The stored findings are used only afterwards, to say which alarm belongs to which finding and to count the
+# alarms that belong to none.
 
-K_CUSUM = 1.0
-H_GRID = [4, 5, 6, 8, 10, 12, 15, 20, 25, 30]
-TARGET_FALSE_PER_YEAR = 2.0
-CHRONIC_EVIDENCE_DAYS = 21
+# Settings chosen on 80 synthetic train years (python -m ml.early_warning synth --tune --sub 80): the largest
+# avoidable-kWh share with ≤ 2 false alarms per year. Nothing here is fitted to the file being replayed.
+EW = dict(
+    k=1.0,  # CUSUM allowance, in sigma
+    h=40.0,  # CUSUM threshold
+    warmup_days=14,  # no alarm and no self-cleaning before this much history
+    ridge=1.0,  # ridge on the regime-level weather/occupancy slopes (hour intercepts: 1e-2, as detector_v2)
+    cell_ridge=1.0,  # ridge on the per-(regime, hour) temperature slopes
+    forget=1.0,  # daily discount of past days in the fit (1 = expanding window)
+    clamp=True,  # outside the temperatures already seen, predict as at the edge (no linear extrapolation)
+    sigma_n=40,  # sigma per (regime, hour) from its last N clean one-day-ahead errors
+    sigma_from_day=7,  # errors of the first week's model are not representative
+    support_c=2,  # an hour is judged only if the model has seen its weather:
+    support_min=48,  # ≥ support_min past training hours of the same regime within ±support_c °C
+    hour_z=3.5,  # self-cleaning, as detector_v2.fit_block_trimmed_huber: an hour above this z
+    block_z=2.8,  # ... or a (day, regime) block whose summed z / √n is above this stays out of training
+    huber=1.345,
+    release_days=7,  # ... unless that happens on this many of the regime's last 10 days: then it is learnt
+    chronic_days=21,  # chronic non-working-day check: days of evidence
+    chronic_rearm_days=14,
+)
+CHRONIC_EVIDENCE_DAYS = EW["chronic_days"]
+K_CUSUM = EW["k"]
+_HINGES = [(th, tc) for th in (8.0, 10.0, 12.0, 14.0, 16.0, 18.0) for tc in (16.0, 18.0, 20.0, 22.0, 24.0, 26.0) if tc > th]
+_KNOTS = (4.0, 8.0, 12.0, 16.0, 20.0, 24.0, 28.0)  # detector_v2.TEMP_KNOTS
+_NCOL = 72 + 3 * 10 + 2 + 72 + 48 + 2
+
+# Measured by `python -m ml.early_warning synth|bdg2` on data never used to choose the settings (fixed here; the
+# route does not re-measure). Shares are of planted anomalies; avoidable = planted kWh from alarm + 24 h on, over
+# all planted kWh; false alarms = alarm bursts outside every planted anomaly ± 1 day, per year after the warm-up.
+# "leaky" is the replay this one replaced (stored out-of-fold baseline + per-file threshold). See ml/README.md.
+EW_VALIDATION: dict = {
+    "synthetic": dict(
+        split="held-out synthetic years (seed % 5 == 0), derived from dataset 1",
+        years=300, anomalies=935,
+        honest=dict(alerted=0.530, within_1d=0.158, within_3d=0.252, within_7d=0.366, median_lead_days=3.1,
+                    false_alarms_per_year=1.97, avoidable_share=0.602),
+        leaky=dict(alerted=0.827, within_1d=0.554, within_3d=0.621, within_7d=0.681, median_lead_days=0.2,
+                   false_alarms_per_year=5.82, avoidable_share=0.838),
+    ),
+    "bdg2": dict(
+        split="BDG2 held-out buildings (index % 5 == 0): real meters with planted waste, cold start on one year",
+        buildings=65, years=195, anomalies=585,
+        honest=dict(alerted=0.644, within_1d=0.280, within_3d=0.386, within_7d=0.489, median_lead_days=1.4,
+                    false_alarms_per_year=0.59, avoidable_share=0.800),
+        leaky=dict(alerted=0.884, within_1d=0.624, within_3d=0.708, within_7d=0.779, median_lead_days=0.1,
+                   false_alarms_per_year=1.26, avoidable_share=0.909),
+        # 28 of those buildings also have 2016: replaying 2017 after a year of history (no cold start)
+        with_history=dict(buildings=28, years=84, anomalies=272, alerted=0.717, within_1d=0.287, within_3d=0.434,
+                          within_7d=0.544, median_lead_days=1.5, false_alarms_per_year=0.76, avoidable_share=0.853),
+    ),
+    "measured": "2026-12-08",
+}
 
 
-def robust_sigma(f: pd.DataFrame, resid: np.ndarray, clean: np.ndarray) -> np.ndarray:
-    sig = np.zeros(len(f))
-    for _, idx in f.groupby(["regime", "h"]).indices.items():
-        c = idx[clean[idx]]
-        x = resid[c] if len(c) >= 10 else resid[idx]
-        sig[idx] = 1.4826 * np.median(np.abs(x - np.median(x))) + 0.5
-    return sig
+def causal24(temp: np.ndarray) -> np.ndarray:
+    """Mean temperature of the current and 23 previous hours (detector_v2's causal daily temperature)."""
+    cs = np.cumsum(np.insert(temp, 0, 0.0))
+    i = np.arange(len(temp))
+    lo = np.maximum(0, i - 23)
+    return (cs[i + 1] - cs[lo]) / (i - lo + 1)
 
 
-def cusum_alarms(z: np.ndarray, regime: np.ndarray, h: float, k: float = K_CUSUM) -> np.ndarray:
+def design_causal(g, hours, temp, t24, occ, ao) -> np.ndarray:
+    """detector_v2.build_design_matrix with fixed columns, plus a temperature slope per (regime, hour).
+
+    Columns: 72 (regime, hour) intercepts; per regime: temperature, 24-h temperature, 7 hinges, occupancy; the two
+    work-hour occupancy × hot/cold interactions; 72 (regime, hour) temperature slopes; for the first workday after
+    a non-working day (`ao`), 48 workday hour shifts and a hot/cold pick-up term (a building restarting after a
+    weekend setback). The per-hour slopes matter when the model is fitted on a few months only: one slope per
+    regime is dominated by the big shoulder hours and, extrapolated into spring, sends the night load to zero."""
+    n = len(g)
+    r = np.arange(n)
+    cell = g * 24 + hours
+    tl = (temp - 18.0) / 10.0
+    X = np.zeros((n, _NCOL))
+    X[r, cell] = 1.0
+    base = 72 + g * 10
+    X[r, base] = tl
+    X[r, base + 1] = (t24 - 18.0) / 10.0
+    for j, k in enumerate(_KNOTS):
+        X[r, base + 2 + j] = np.maximum(0.0, temp - k) / 10.0
+    X[r, base + 9] = occ / 1000.0
+    w = g == 0
+    X[w, 102] = occ[w] / 1000.0 * np.maximum(0.0, temp[w] - 22.0) / 10.0
+    X[w, 103] = occ[w] / 1000.0 * np.maximum(0.0, 14.0 - temp[w]) / 10.0
+    X[r, 104 + cell] = tl
+    a = np.asarray(ao, bool) & (g < 2)
+    X[a, 176 + cell[a]] = 1.0
+    X[a, 224] = np.maximum(0.0, temp[a] - 20.0) / 10.0
+    X[a, 225] = np.maximum(0.0, 12.0 - temp[a]) / 10.0
+    return X
+
+
+def causal_replay(ts, y, temp, occ, regime, p: dict | None = None) -> dict:
+    """One-day-ahead expectation, sigma and z for every hour, each computed from earlier days only.
+
+    Returns pred, sigma, z (0 where not judged), judged (past warm-up and weather already seen), novel (weather
+    not seen yet), admitted (hour used for training afterwards), day index and hour of day."""
+    p = {**EW, **(p or {})}
+    ts = np.asarray(ts, "datetime64[h]")
+    y, temp, occ, regime = (np.asarray(y, float), np.asarray(temp, float), np.asarray(occ, float),
+                            np.asarray(regime).astype(str))
+    n = len(y)
+    dd = ts.astype("datetime64[D]")
+    hours = (ts - dd.astype("datetime64[h]")).astype(int)
+    day = (dd - dd[0]).astype(int)
+    g = np.where(regime == WORK_HOUR, 0, np.where(regime == OFF_HOUR, 1, 2))
+    t24 = causal24(temp)
+    # first workday after a non-working day (known from the calendar, not from the meter)
+    off_day = pd.Series(g == 2).groupby(day).transform("all").to_numpy()
+    first = np.flatnonzero(np.r_[True, day[1:] != day[:-1]])
+    prev_off = np.r_[False, off_day[first][:-1]]  # per day: was the previous day non-working?
+    ao = ~off_day & np.repeat(prev_off, np.diff(np.r_[first, n]))
+    X = design_causal(g, hours, temp, t24, occ, ao)
+    lam = np.r_[np.full(72, 1e-2), np.full(32, float(p["ridge"])), np.full(72, float(p["cell_ridge"])),
+                np.full(48, 1.0), np.full(2, float(p["ridge"]))]
+    lam = np.diag(lam)
+    A, b, beta = np.zeros((_NCOL, _NCOL)), np.zeros(_NCOL), None
+    pred, sig, z = np.full(n, np.nan), np.full(n, np.nan), np.zeros(n)
+    judged, admitted, novel = np.zeros(n, bool), np.zeros(n, bool), np.zeros(n, bool)
+    admit_day = np.full(n, -1)  # day on which an hour entered the training set (-1: never)
+    cell = g * 24 + hours
+    N = int(p["sigma_n"])
+    buf, fill = np.full((72, N), np.nan), np.zeros(72, int)
+    s_cell, s_reg = np.full(72, np.nan), np.full(3, np.nan)
+    tbin = np.clip(np.floor(temp).astype(int) + 50, 0, 109)  # 1 °C bins
+    hist = np.zeros((3, 110))
+    lo_t, hi_t = np.full(72, np.inf), np.full(72, -np.inf)  # temperature range of the training hours, per cell
+    c, W = int(p["support_c"]), int(p["warmup_days"])
+    flags, quarantine = [[], [], []], [[], [], []]  # per regime: block flags and excluded rows of its last 10 days
+    starts = np.flatnonzero(np.r_[True, day[1:] != day[:-1]])
+    for a0, a1 in zip(starts, np.r_[starts[1:], n]):
+        d, sl = int(day[a0]), slice(a0, a1)
+        yd, gd = y[sl], g[sl]
+        m = a1 - a0
+        if beta is not None:
+            if p["clamp"]:
+                lo, hi = lo_t[cell[sl]], hi_t[cell[sl]]
+                lo, hi = np.where(np.isfinite(lo), lo, -99.0), np.where(np.isfinite(hi), hi, 99.0)
+                Xd = design_causal(gd, hours[sl], np.clip(temp[sl], lo, hi), np.clip(t24[sl], lo, hi), occ[sl], ao[sl])
+            else:
+                Xd = X[sl]
+            pr = np.maximum(0.0, Xd @ beta)
+            sc = s_cell[cell[sl]]
+            sc = np.where(np.isfinite(sc), sc, s_reg[gd])
+            s = np.maximum(np.where(np.isfinite(sc), sc, 0.1 * pr), np.maximum(1.0, 0.02 * pr))
+            cs = np.cumsum(hist, axis=1)
+            hb, lb = np.minimum(tbin[sl] + c, 109), tbin[sl] - c - 1
+            sup = cs[gd, hb] - np.where(lb >= 0, cs[gd, np.maximum(lb, 0)], 0.0)
+            nov = sup < p["support_min"]
+            zz = (yd - pr) / s
+            ok = (d >= W) & ~nov
+            pred[sl], sig[sl], novel[sl], judged[sl] = pr, s, nov, ok
+            z[sl] = np.where(ok, zz, 0.0)
+        late = []
+        if beta is None or d < W:
+            adm, w = np.ones(m, bool), np.ones(m)
+        else:  # self-cleaning; hours in weather the model has not seen cannot be judged, so they teach it
+            bad = zz > p["hour_z"]
+            for k in range(3):
+                gm = gd == k
+                if not gm.any():
+                    continue
+                flagged = gm.sum() >= 4 and zz[gm].sum() / math.sqrt(gm.sum()) > p["block_z"]
+                if flagged:
+                    bad |= gm
+                bad &= ~(nov & gm)
+                flags[k] = (flags[k] + [flagged])[-10:]
+                quarantine[k] = (quarantine[k] + [a0 + np.flatnonzero(bad & gm)])[-10:]
+                if sum(flags[k]) >= p["release_days"]:
+                    # a deviation on most of the last 10 days has long been alarmed; kept out of training, the
+                    # model would never catch up with a change it could not know (e.g. the first warm season)
+                    bad &= ~gm
+                    late += [i for q in quarantine[k][:-1] for i in q.tolist()]
+                    flags[k], quarantine[k] = [], []
+            adm = ~bad
+            w = np.where(nov, 1.0, np.minimum(1.0, p["huber"] * s / np.maximum(np.abs(yd - pr), 1e-9)))
+        admitted[sl] = adm
+        admit_day[a0:a1][adm] = d
+        if beta is not None and d >= p["sigma_from_day"]:
+            for i in np.flatnonzero(adm):
+                cc = cell[a0 + i]
+                buf[cc, fill[cc] % N] = yd[i] - pr[i]
+                fill[cc] += 1
+            touched = np.unique(cell[sl][adm])
+            if len(touched):
+                cnt = np.minimum(fill[touched], N)
+                v = buf[touched]
+                med = np.nanmedian(v, axis=1)
+                mad = np.nanmedian(np.abs(v - med[:, None]), axis=1)
+                s_cell[touched] = np.where(cnt >= 8, 1.4826 * mad, np.nan)
+                for k in np.unique(gd[adm]):
+                    vals = buf[k * 24 : k * 24 + 24]
+                    vals = vals[np.isfinite(vals)]
+                    if len(vals) >= 12:
+                        s_reg[k] = 1.4826 * float(np.median(np.abs(vals - np.median(vals))))
+        if p["forget"] < 1.0:  # older days weigh less: the model follows the season instead of averaging it
+            A *= p["forget"]
+            b *= p["forget"]
+            hist *= p["forget"]
+        Xa, wa = X[sl][adm], w[adm]
+        A += (Xa * wa[:, None]).T @ Xa
+        b += Xa.T @ (wa * yd[adm])
+        if late:
+            late = np.array(late, int)
+            admitted[late] = True
+            admit_day[late] = d
+            A += X[late].T @ X[late]
+            b += X[late].T @ y[late]
+        else:
+            late = np.zeros(0, int)
+        beta = np.linalg.solve(A + lam, b)
+        for rows in (np.arange(a0, a1)[adm], late):
+            if len(rows):
+                np.add.at(hist, (g[rows], tbin[rows]), 1)
+                cr = cell[rows]
+                np.fmin.at(lo_t, cr, np.minimum(temp[rows], t24[rows]))
+                np.fmax.at(hi_t, cr, np.maximum(temp[rows], t24[rows]))
+    return dict(pred=pred, sigma=sig, z=z, judged=judged, novel=novel, admitted=admitted, admit_day=admit_day, day=day,
+                hour=hours, g=g)
+
+
+def cusum_alarms(z: np.ndarray, regime: np.ndarray, h: float, k: float = K_CUSUM, judged: np.ndarray | None = None) -> np.ndarray:
     """One-sided CUSUM per regime, hours replayed in time order; each statistic sees only past hours of its regime.
-    The statistic resets after an alarm."""
+    Hours that cannot be judged are skipped. The statistic resets after an alarm."""
     out = []
     for g in np.unique(regime):
+        sel = regime == g if judged is None else (regime == g) & judged
         s = 0.0
-        for i in np.flatnonzero(regime == g):
-            s = max(0.0, s + z[i] - k)
+        for i, v in zip(np.flatnonzero(sel).tolist(), (z[sel] - k).tolist()):
+            s = s + v if s + v > 0 else 0.0
             if s > h:
                 out.append(i)
                 s = 0.0
@@ -194,61 +420,178 @@ def alarm_events(alarms: np.ndarray, gap: int = 24) -> np.ndarray:
     return np.array(ev, int)
 
 
+def chronic_alarms(day, hours, y, temp, work, admit_day, p: dict | None = None) -> np.ndarray:
+    """Causal version of the engine's non-working-day check (e360/detect.find_nonwork_uplift): at the end of each
+    day, non-working days of the last `chronic_days` days are compared with workday nights (h ≤ 6 or ≥ 21) at the
+    same weather; the weather reference is fitted on the workday nights that had entered the training set by then
+    (`admit_day` from causal_replay: an hour released from quarantine later counts only from then). The test is on daily means
+    (≥ 4 non-working days, ≥ 8 workdays): uplift above max(2 kWh/h, 6 % of the non-working level) and 3 standard
+    errors. An alarm is raised at the end of the first such day and re-armed after `chronic_rearm_days` negative
+    days."""
+    p = {**EW, **(p or {})}
+    L = int(p["chronic_days"])
+    n = len(y)
+    work = np.asarray(work, bool)
+    night = work & ((hours <= 6) | (hours >= 21))
+    train = night & (admit_day >= 0)
+    # normal equations of [1, heating hinge, cooling hinge] for every hinge pair, accumulated by the day each hour
+    # entered the training set
+    F = np.stack([np.stack([np.ones(n), np.maximum(th - temp, 0), np.maximum(temp - tc, 0)], 1) for th, tc in _HINGES])
+    nd = int(day.max()) + 1
+    rows = np.flatnonzero(train)
+    ad = admit_day[rows]
+    Fr = F[:, rows]
+    xx = (Fr[:, :, :, None] * Fr[:, :, None, :]).reshape(len(_HINGES), len(rows), 9)
+    xy = Fr * y[rows][None, :, None]
+    cxx = np.cumsum(np.stack([[np.bincount(ad, xx[j, :, q], minlength=nd) for q in range(9)]
+                              for j in range(len(_HINGES))]), axis=2).transpose(0, 2, 1).reshape(len(_HINGES), nd, 3, 3)
+    cxy = np.cumsum(np.stack([[np.bincount(ad, xy[j, :, q], minlength=nd) for q in range(3)]
+                              for j in range(len(_HINGES))]), axis=2).transpose(0, 2, 1)
+    cyy = np.cumsum(np.bincount(ad, y[rows] ** 2, minlength=nd))
+    cnt = np.cumsum(np.bincount(ad, minlength=nd))
+    starts = np.flatnonzero(np.r_[True, day[1:] != day[:-1]])
+    ends = np.r_[starts[1:], n]
+    out, armed, neg = [], True, 0
+    for a0, a1 in zip(starts, ends):
+        d = int(day[a0])
+        if d < L - 1 or cnt[d] < 48:
+            continue
+        e = a1 - 1
+        best = None
+        for j in range(len(_HINGES)):
+            bj = np.linalg.solve(cxx[j, d] + 1e-3 * np.eye(3), cxy[j, d])
+            sse = cyy[d] - 2 * bj @ cxy[j, d] + bj @ cxx[j, d] @ bj
+            if best is None or sse < best[0]:
+                best = (sse, j, bj)
+        _, j, bj = best
+        lo = np.searchsorted(day, d - L + 1)
+        win = slice(lo, a1)
+        dv = y[win] - F[j, win] @ bj
+        nw, wo = ~work[win], night[win]
+        # one number per day: hours of a day are strongly autocorrelated, days much less
+        dk = day[win] - day[lo]
+        u = np.bincount(dk[nw], dv[nw], minlength=L)[np.bincount(dk[nw], minlength=L) > 0] / \
+            np.bincount(dk[nw], minlength=L)[np.bincount(dk[nw], minlength=L) > 0]
+        v = np.bincount(dk[wo], dv[wo], minlength=L)[np.bincount(dk[wo], minlength=L) > 0] / \
+            np.bincount(dk[wo], minlength=L)[np.bincount(dk[wo], minlength=L) > 0]
+        positive = False
+        if len(u) >= 4 and len(v) >= 8:
+            mad = lambda x: 1.4826 * float(np.median(np.abs(x - np.median(x))))  # noqa: E731
+            diff = float(np.median(u) - np.median(v))
+            se = 1.25 * math.sqrt(mad(u) ** 2 / len(u) + mad(v) ** 2 / len(v))
+            thr = max(2.0, 0.06 * float(np.median(y[win][nw])))
+            positive = diff > thr and diff > 3.0 * se
+        if positive and armed:
+            out.append(e)
+            armed, neg = False, 0
+        elif not positive:
+            neg += 1
+            if neg >= p["chronic_rearm_days"]:
+                armed = True
+    return np.array(out, int)
+
+
+def replay_alarms(ts, y, temp, occ, regime, p: dict | None = None) -> dict:
+    """Causal replay + CUSUM + chronic check: everything the route needs, from the raw hourly columns only."""
+    p = {**EW, **(p or {})}
+    R = causal_replay(ts, y, temp, occ, regime, p)
+    regime = np.asarray(regime).astype(str)
+    R["alarms"] = cusum_alarms(R["z"], regime, p["h"], p["k"], R["judged"])
+    R["chronic"] = chronic_alarms(R["day"], R["hour"], np.asarray(y, float), np.asarray(temp, float),
+                                  regime != OFF_DAY, R["admit_day"], p)
+    return R
+
+
+def _first_alarm(idx: np.ndarray, regime: np.ndarray, alarms: np.ndarray) -> int | None:
+    """First alarm inside a finding's span, in one of its regimes; an alarm on the finding's own hours wins."""
+    if not len(idx) or not len(alarms):
+        return None
+    regs = set(regime[idx])
+    cand = alarms[(alarms >= idx.min()) & (alarms <= idx.max())]
+    own = set(idx.tolist())
+    cand = [i for i in cand if regime[i] in regs and i in own] or [i for i in cand if regime[i] in regs]
+    return int(cand[0]) if cand else None
+
+
+def _method_text(lag_hours: int) -> str:
+    v = (EW_VALIDATION.get("synthetic") or {}).get("honest")
+    check = (
+        f" Yoxlama: modelin görmədiyi {EW_VALIDATION['synthetic']['years']} sintetik ildə əkilmiş itkilərin "
+        f"{100 * v['alerted']:.0f} %-i siqnal aldı, artıq enerjinin {100 * v['avoidable_share']:.0f} %-inin qarşısı "
+        "alına bilərdi; "
+        f"ildə {v['false_alarms_per_year']:.1f} yalançı siqnal."
+        if v else ""
+    )
+    return (
+        "İl gün-gün, saat-saat yenidən oynadılır və heç bir addımda gələcək məlumat istifadə olunmur. Gözlənilən "
+        "istehlak modeli hər gecə yarısı yalnız keçmiş saatlarla yenidən öyrədilir; itki kimi görünən saatlar "
+        "öyrənməyə qatılmır (son 10 günün 7-də davam edən sapma isə yeni norma sayılır). Sapma keçmiş günlərin "
+        f"proqnoz xətası ilə ölçülür və hər rejim üzrə toplanır (CUSUM, k={EW['k']:g}, h={EW['h']:g}). Bu hədlər "
+        "fayla görə yox, əvvəlcədən sintetik binalarda seçilib. "
+        f"İlk {EW['warmup_days']} gün model öyrənir və siqnal vermir; hələ görmədiyi havada da siqnal vermir. "
+        f"Qeyri-iş günləri son {EW['chronic_days']} gündə iş günü gecələri ilə müqayisə olunur. "
+        f"Qarşısı alına bilən enerji = siqnaldan {lag_hours} saat sonra başlayan artıq istehlak." + check
+    )
+
+
 def early_warning(a: dict, lag_hours: int = 24) -> dict:
     f = frame(a)
     eps = a["episodes"]
-    resid = f["actual"].to_numpy() - f["baseline"].to_numpy()
-    inside = finding_mask(f, eps)
-    # a 1-day margin around findings: onset/tail hours are not "clean"
+    regime = f["regime"].to_numpy().astype(str)
+    # the stored baseline is not used: it is out-of-fold, i.e. trained on months after the hour being judged
+    R = replay_alarms(f["ts"].to_numpy(), f["actual"].to_numpy(float), f["temp"].to_numpy(float),
+                      f["occ"].to_numpy(float), regime)
+    alarms, chronic = R["alarms"], R["chronic"]
+    ts = f["ts"]
+    tsv = ts.to_numpy()
     d = f["date"].to_numpy()
+    n_days = int(R["day"].max()) + 1
+    warm_end = int(np.searchsorted(R["day"], EW["warmup_days"]))
+    nonwork_eps = [ep for ep in eps if ep.get("kind") == "nonwork_uplift" or ep.get("part_of_day") == NONWORK]
+    # alarms that belong to no finding (1-day margin; the chronic uplift covers every non-working day, so it
+    # does not excuse a CUSUM alarm)
     margin = np.zeros(len(f), bool)
     for ep in eps:
         if ep.get("kind") == "nonwork_uplift":
             continue
         margin |= (d >= np.datetime64(ep["start_date"]) - np.timedelta64(1, "D")) & (
-            d <= np.datetime64(ep["end_date"]) + np.timedelta64(1, "D")
-        )
-    clean = ~inside
-    z = resid / robust_sigma(f, resid, clean)
-    regime = f["regime"].to_numpy()
-    years = len(f) / 8760
-    chosen = None
-    for h in H_GRID:
-        ev = alarm_events(cusum_alarms(z, regime, h))
-        false = int((~margin[ev]).sum()) if len(ev) else 0
-        chosen = (h, cusum_alarms(z, regime, h), false)
-        if false / years <= TARGET_FALSE_PER_YEAR:
-            break
-    h, alarms, false = chosen
-    ts = f["ts"]
+            d <= np.datetime64(ep["end_date"]) + np.timedelta64(1, "D"))
+    ev = alarm_events(alarms)
+    false = int((~margin[ev]).sum()) if len(ev) else 0
+    for i in chronic:
+        if not any(np.datetime64(ep["start_date"]) <= d[i] <= np.datetime64(ep["end_date"]) for ep in nonwork_eps):
+            false += 1
+    years = max(n_days - EW["warmup_days"], 1) / 365
     items = []
     for ep in eps:
         idx, ex = episode_hours(f, ep)
         start = pd.Timestamp(ep["start_date"])
         end = pd.Timestamp(ep["end_date"])
-        alarm = None
-        if len(idx):
-            if ep.get("kind") == "nonwork_uplift":
-                # absorbed by the per-hour baseline: no residual alarm; flagged once 3 weeks of
-                # non-working days have been compared with workday nights
-                after = idx[ts.to_numpy()[idx] >= np.datetime64(start + pd.Timedelta(days=CHRONIC_EVIDENCE_DAYS))]
-                alarm = int(after[0]) if len(after) else None
-            else:
-                regs = set(regime[idx])
-                cand = alarms[(alarms >= idx.min()) & (alarms <= idx.max())]
-                cand = [i for i in cand if regime[i] in regs and i in set(idx.tolist())] or [
-                    i for i in cand if regime[i] in regs
-                ]
-                alarm = int(cand[0]) if cand else None
+        if ep.get("kind") == "nonwork_uplift":
+            in_span = chronic[(chronic >= idx.min()) & (chronic <= idx.max())] if len(idx) else chronic[:0]
+            alarm = int(in_span[0]) if len(in_span) else None
+        else:
+            cand = [x for x in (_first_alarm(idx, regime, alarms),
+                                _first_alarm(idx, regime, chronic) if ep in nonwork_eps else None) if x is not None]
+            alarm = min(cand) if cand else None
+        judged = float(R["judged"][idx].mean()) if len(idx) else 0.0
         if alarm is None:
             after_kwh = avoid = 0.0
             alarm_at = lead = None
+            later = idx[idx >= warm_end]
+            if len(idx) and not len(later):
+                status = "warmup"  # over before the model had enough history to judge
+            elif len(later) and float(R["novel"][later].mean()) > 0.5:
+                status = "unseen_weather"  # mostly in weather the model had not seen yet
+            else:
+                status = "missed"
         else:
             at = ts.iat[alarm]
-            after_kwh = float(ex[ts.to_numpy()[idx] > np.datetime64(at)].sum())
-            avoid = float(ex[ts.to_numpy()[idx] >= np.datetime64(at + pd.Timedelta(hours=lag_hours))].sum())
+            after_kwh = float(ex[tsv[idx] > np.datetime64(at)].sum())
+            avoid = float(ex[tsv[idx] >= np.datetime64(at + pd.Timedelta(hours=lag_hours))].sum())
             alarm_at = f["timestamp"].iat[alarm]
-            lead = round((at - start).total_seconds() / 86400, 2)
+            lead = round(max((at - start).total_seconds(), 0.0) / 86400, 2)
+            status = "alarm"
         items.append(
             dict(
                 ep_id=ep["ep_id"],
@@ -262,23 +605,26 @@ def early_warning(a: dict, lag_hours: int = 24) -> dict:
                 kwh_after_alarm=round(after_kwh, 1),
                 avoidable_kwh=round(max(avoid, 0.0), 1),
                 avoidable_azn=round(max(avoid, 0.0) * tariff(a), 2),
+                status=status,
+                judged_share=round(judged, 3),
             )
         )
     avoid_total = sum(i["avoidable_kwh"] for i in items)
+    excess_total = sum(float(i["excess_kwh"]) for i in items)
     return dict(
-        method=(
-            "İl saat-saat yenidən oynadılır: həyəcan statistikası hər saatda yalnız keçmiş saatları görür. Sayğacın saxlanmış "
-            f"baza xəttindən (aydan kənar model) normallaşdırılmış qalıqla (z) ayrılır, hər rejim üçün birtərəfli CUSUM (k={K_CUSUM}, h={h}) toplanır; "
-            "h təmiz saatlarda ildə ən çox 2 yalançı həyəcan verəcək ən kiçik dəyər seçilib. Xronik qeyri-iş günü "
-            f"artımı üçün həyəcan {CHRONIC_EVIDENCE_DAYS} gün dəlil toplandıqdan sonra verilir. Qarşısı alına bilən "
-            f"enerji = həyəcandan {lag_hours} saat reaksiya gecikməsindən sonrakı artıq istehlak."
-        ),
-        cusum=dict(k=K_CUSUM, h=h, regimes=sorted(set(regime))),
+        method=_method_text(lag_hours),
+        causal=True,
+        cusum=dict(k=EW["k"], h=EW["h"], regimes=sorted(set(regime.tolist()))),
+        warmup_days=EW["warmup_days"],
         lag_hours=lag_hours,
+        judged_share=round(float(R["judged"].mean()), 3),
         false_alarms=false,
         false_alarms_per_year=round(false / years, 2),
         total_avoidable_kwh=round(avoid_total, 1),
         total_avoidable_azn=round(avoid_total * tariff(a), 2),
+        total_excess_kwh=round(excess_total, 1),
+        avoidable_share=round(avoid_total / excess_total, 3) if excess_total > 0 else None,
+        validation=EW_VALIDATION,
         items=items,
     )
 

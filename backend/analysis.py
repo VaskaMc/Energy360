@@ -192,10 +192,13 @@ def read_equipment(equipment):
     return totals
 
 
-def analyze(hourly, equipment, config):
-    """Tolerant reader → V2 leak-free OOF baseline → e360 findings, in the same episode schema."""
+def analyze(hourly, equipment, config, progress=None):
+    """Tolerant reader → V2 leak-free OOF baseline → e360 findings, in the same episode schema.
+    `progress(stage, done, total)` is called as each stage starts (stages: read, baseline, findings, savings)."""
+    step = progress or (lambda *a: None)
     if e_run is None or os.environ.get("ENERGY360_DETECTOR", "e360") == "v2":
         return analyze_v2(hourly, equipment, config)
+    step("read", 0, 1)
     with zipfile.ZipFile(hourly) as book:
         if sum(i.file_size for i in book.infolist()) > 64000000:
             raise Invalid("Excel faylı çox böyükdür", [])
@@ -214,7 +217,11 @@ def analyze(hourly, equipment, config):
     hours = df["h"].to_numpy()
     off = regime == e_run.REGIME_OFF_DAY
     design = d.build_design_matrix(regime, hours, temp, occ)
-    pred, sigma = d.run_oof_12m(times, y, regime, hours, np.arange(len(y)) // 24, design)
+    months = len({t.month for t in times})  # the baseline holds out one calendar month at a time
+    step("baseline", 0, months)
+    pred, sigma = d.run_oof_12m(times, y, regime, hours, np.arange(len(y)) // 24, design,
+                                on_fold=lambda i, n: step("baseline", i, n))
+    step("findings", 0, 1)
     eq = [dict(group=k, kwh=v, share=v / max(sum(totals.values()), 1)) for k, v in totals.items()] or None
     found = e_run.findings(df, pred, sigma, eq, ds.meta.get("staff"), occ_estimated=bool(ds.meta.get("occ_estimated")))
 
@@ -270,6 +277,7 @@ def analyze(hourly, equipment, config):
             chronic_kwh += f.kwh
         add(f, idx, annual=f.kind == "nonwork_uplift")
 
+    step("savings", 0, 1)
     cache = None
     if totals:
         gap = abs(sum(totals.values()) - y.sum()) / max(y.sum(), 1)
@@ -281,9 +289,21 @@ def analyze(hourly, equipment, config):
             cache = prepare(config, totals, times, y, temp, occ, regime, excess, age, chronic_kwh)
         except ValueError as exc:  # e.g. sub-meter totals no longer match after interpolated hours
             issues.append(f"Simulyator söndürüldü: {exc}")
+    # Rows may share hours (e.g. a few all-day weeks inside the year-long non-working-day row). Each row keeps
+    # its own kWh for the table; the building total counts every hour once (the larger row's excess there).
+    tot, top, cnt = np.zeros_like(y), np.full_like(y, -np.inf), np.zeros(len(y), int)
+    for f in found[:25]:
+        hrs, ex = np.asarray(f.hours, int), np.asarray(f.excess_by_hour, float)
+        np.add.at(tot, hrs, ex)
+        np.maximum.at(top, hrs, ex)
+        np.add.at(cnt, hrs, 1)
+    overlap = float((tot[cnt > 1] - top[cnt > 1]).sum())
+    rows_kwh = sum(e["excess_kwh"] for e in episodes)
     return dict(
         total_kwh=float(y.sum()),
-        excess_kwh=round(sum(e["excess_kwh"] for e in episodes), 2),
+        excess_kwh=round(rows_kwh - overlap, 2),
+        rows_kwh=round(rows_kwh, 2),
+        overlap_kwh=round(overlap, 2),
         episode_count=len(episodes),
         equipment=[dict(name=k, kwh=v) for k, v in totals.items()],
         series=series,

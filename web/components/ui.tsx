@@ -40,18 +40,17 @@ export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDiv
   );
 }
 
-/** Kicker over a light title (ch4nges PageHeader). */
-export function PageHeader({ kicker, title, sub, right }: { kicker: string; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
+/** A plain line of context over a light title. */
+export function PageHeader({ kicker, title, sub, right }: { kicker?: string; title: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
   return (
     <header className="mb-12 flex flex-wrap items-end justify-between gap-6">
       <div className="min-w-0">
-        <p className="eyebrow flex items-center gap-4 text-ink-3">
-          <span className="motion-draw-x h-px w-10 bg-mercan" aria-hidden />
-          <span className="motion-fade" style={{ animationDelay: "250ms" }}>
+        {kicker && (
+          <p className="motion-fade text-[15px] text-ink-3" style={{ animationDelay: "250ms" }}>
             {kicker}
-          </span>
-        </p>
-        <h1 className="display motion-rise mt-5 text-[44px] text-ink md:text-[56px]" style={{ animationDelay: "120ms" }}>
+          </p>
+        )}
+        <h1 className={cx("display motion-rise text-[44px] text-ink md:text-[56px]", kicker && "mt-3")} style={{ animationDelay: "120ms" }}>
           {title}
         </h1>
         {sub && (
@@ -161,11 +160,7 @@ export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFo
 export function Empty({ title, body, action }: { title: string; body?: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="border-y border-line py-20">
-      <p className="eyebrow flex items-center gap-4 text-ink-3">
-        <span className="h-px w-10 bg-mercan" aria-hidden />
-        ENERGY360
-      </p>
-      <h1 className="display mt-5 text-[48px]">{title}</h1>
+      <h1 className="display text-[48px]">{title}</h1>
       {body && <p className="mt-4 max-w-[620px] text-[19px] font-light text-ink-2">{body}</p>}
       {action && <div className="mt-8">{action}</div>}
     </div>

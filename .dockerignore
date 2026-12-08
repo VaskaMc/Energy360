@@ -1,0 +1,39 @@
+# Build context for the Energy360 image: Python app + web sources. Everything below is rebuilt in the
+# image, local-only, or data that must never ship. (Patterns are relative to the repo root; use **/ for any depth.)
+.git
+.github
+.claude
+.venv
+**/__pycache__
+**/*.pyc
+.ruff_cache
+**/.env*
+**/.DS_Store
+**/*.log
+
+# frontend dependencies and build products (rebuilt inside the image)
+**/node_modules
+web/.next
+web/out
+web/next-env.d.ts
+web/tsconfig.tsbuildinfo
+frontend/dist
+
+# data: organiser workbooks, benchmark downloads, local databases
+**/*.xlsx
+**/*.xls
+**/*.csv
+**/*.docx
+**/*.db
+**/*.db-*
+**/*.sqlite*
+ml/data
+ml/data_server
+demo-data
+# the sample workbooks behind "try it with the organisers' file" (POST /api/analyses/sample), if present
+!backend/samples/*.xlsx
+
+# not needed at runtime
+brand
+!brand/logo/svg
+deploy

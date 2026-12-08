@@ -87,3 +87,10 @@ export function alarmDay(leadDays: number) {
 export function pctPoints(v: number, digits = 1) {
   return `${num(v, digits)} %`;
 }
+
+/** Why the live replay gave no alert for a finding (early-warning item status). */
+export function ewReason(status?: string) {
+  if (status === "warmup") return "ilk günlər: model hələ öyrənirdi";
+  if (status === "unseen_weather") return "model bu havanı hələ görməmişdi";
+  return "canlı rejimdə siqnal çıxmazdı";
+}

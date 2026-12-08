@@ -82,7 +82,7 @@ export default function ModelsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Modellər · ASHRAE Guideline 14"
+        kicker="ASHRAE Guideline 14 meyarları ilə"
         title="Öz modelinizi gətirin."
         sub="Bütün modellər eyni binanın, anomaliya olmayan eyni saatları üzərində yoxlanılır. Ən dəqiqini seçib tapıntıları onunla yenidən hesablayın."
       />

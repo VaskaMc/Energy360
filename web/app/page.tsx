@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { download, get } from "@/lib/api";
 import { causeTitle, statusOf, type StatusKey } from "@/lib/causes";
-import { alarmDay, azn, day, num, pct, period } from "@/lib/format";
+import { alarmDay, azn, day, ewReason, monthName, num, pct, period } from "@/lib/format";
 import { isChronic } from "@/lib/series";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Episode, Hour } from "@/lib/types";
@@ -14,8 +14,10 @@ import { Button, Empty, Meter, Notice, Segmented, Skeleton, StatusText, cx } fro
 
 type Filter = "all" | StatusKey;
 
+const LINK = "inline text-ink underline decoration-line-strong decoration-1 underline-offset-[6px] hover:decoration-mercan";
+
 export default function FindingsPage() {
-  const { summary, episodes, loading, error, analysisId, setUploadOpen, me } = useApp();
+  const { summary, episodes, loading, error, analysisId, setUploadOpen, openUpload, me } = useApp();
   const [open, setOpen] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<"list" | "table">("list");
@@ -53,9 +55,12 @@ export default function FindingsPage() {
         body="Binanın saatlıq sayğac faylını yükləyin. Energy360 kölgə binanı qurur, artıq sərfiyyatı tapır, səbəbini və dəyərini göstərir."
         action={
           me && (me.role === "engineer" || me.role === "analyst") ? (
-            <Button variant="primary" onClick={() => setUploadOpen(true)}>
-              Fayl yüklə
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="primary" onClick={() => setUploadOpen(true)}>
+                Fayl yüklə
+              </Button>
+              <Button onClick={() => openUpload("sample")}>Nümunə ilə sına</Button>
+            </div>
           ) : undefined
         }
       />
@@ -64,6 +69,12 @@ export default function FindingsPage() {
   const tariff = summary.building.tariff;
   const share = summary.excess_kwh / summary.total_kwh;
   const top3 = sorted.slice(0, 3).reduce((s, e) => s + e.excess_kwh, 0);
+  const top3Groups = sorted.slice(0, 3).reduce<{ cls: string; eps: typeof sorted }[]>((gs, e) => {
+    const g = gs.find((x) => x.cls === e.cause_class);
+    if (g) g.eps.push(e);
+    else gs.push({ cls: e.cause_class, eps: [e] });
+    return gs;
+  }, []);
   const year = summary.series[0]?.timestamp.slice(0, 4);
   const counts = {
     all: sorted.length,
@@ -77,6 +88,7 @@ export default function FindingsPage() {
     const e = sorted.find((x) => x.ep_id === i.ep_id);
     return i.lead_days != null && e && !isChronic(e);
   });
+  const alarmed = (ew?.items ?? []).filter((i) => i.lead_days != null).length;
   const medianLead = leads.length ? [...leads].sort((a, b) => a.lead_days! - b.lead_days!)[Math.floor(leads.length / 2)].lead_days! : null;
 
   const stats: { node: React.ReactNode; label: string[]; waste?: boolean }[] = [
@@ -84,7 +96,7 @@ export default function FindingsPage() {
     { node: <CountUp value={summary.excess_kwh * tariff} />, label: ["AZN", "itki"] },
     { node: <CountUp value={share * 100} digits={1} suffix=" %" />, label: ["illik", "sərfiyyatın"] },
     medianLead != null
-      ? { node: alarmDay(medianLead).split(" ")[0], label: ["gün", "erkən siqnal"] }
+      ? { node: alarmDay(medianLead).split(" ")[0], label: ["gün, siqnal", `${alarmed} / ${ew?.items.length ?? 0} tapıntıda`] }
       : { node: <CountUp value={sorted.length} />, label: ["tapıntı", `${counts.pending} baxılmayıb`] },
   ];
 
@@ -100,23 +112,36 @@ export default function FindingsPage() {
       )}
 
       <section>
-        <p className="eyebrow flex items-center gap-4 text-ink-3">
-          <span className="motion-draw-x h-px w-10 bg-mercan" aria-hidden />
-          <span className="motion-fade" style={{ animationDelay: "300ms" }}>
-            {summary.building.name} · {year} · {num(summary.series.length)} saat
-          </span>
+        <p className="motion-fade text-[15px] text-ink-3" style={{ animationDelay: "300ms" }}>
+          {summary.building.name}, {year}-ci il, {num(summary.series.length)} saatlıq sayğac məlumatı
         </p>
-        <h1 className="display motion-rise mt-6 text-[52px] md:text-[76px]" style={{ animationDelay: "120ms" }}>
+        <h1 className="display motion-rise mt-3 text-[52px] md:text-[76px]" style={{ animationDelay: "120ms" }}>
           Görünməyən itkini tapın.
         </h1>
         <p className="motion-rise mt-5 max-w-[920px] text-[20px] font-light leading-[1.5] text-ink-2 md:text-[23px]" style={{ animationDelay: "320ms" }}>
           {year}-ci ildə bina gözləniləndən <span className="text-mercan">{num(summary.excess_kwh)} kVt·saat</span> artıq sərf edib. Ən böyük üç tapıntı itkinin{" "}
           {pct(top3 / summary.excess_kwh, 0)}-ni izah edir:{" "}
-          {sorted.slice(0, 3).map((e, i, arr) => (
-            <span key={e.ep_id} className="whitespace-nowrap">
-              <button className="inline text-ink underline decoration-line-strong decoration-1 underline-offset-[6px] hover:decoration-mercan" onClick={() => setOpen(e.ep_id)}>
-                {causeTitle(e.cause_class).toLowerCase()}
-              </button>
+          {top3Groups.map((g, i, arr) => (
+            <span key={g.cls} className="whitespace-nowrap">
+              {g.eps.length === 1 ? (
+                <button className={LINK} onClick={() => setOpen(g.eps[0].ep_id)}>
+                  {causeTitle(g.cls).toLowerCase()}
+                </button>
+              ) : (
+                // the same cause twice: name it once, months link to each finding
+                <>
+                  {causeTitle(g.cls).toLowerCase()} (
+                  {g.eps.map((e, k) => (
+                    <span key={e.ep_id}>
+                      <button className={LINK} onClick={() => setOpen(e.ep_id)}>
+                        {monthName(Number(e.start_date.slice(5, 7)))}
+                      </button>
+                      {k < g.eps.length - 1 ? " və " : ""}
+                    </span>
+                  ))}
+                  )
+                </>
+              )}
               {i < arr.length - 2 ? ", " : i === arr.length - 2 ? " və " : "."}
             </span>
           ))}
@@ -137,7 +162,7 @@ export default function FindingsPage() {
       <section aria-label="Əsas rəqəmlər" className="mt-16 grid grid-cols-2 border-y border-line md:grid-cols-4">
         {stats.map((s, i) => (
           <div key={i} className={cx("motion-rise flex items-center gap-3.5 py-7 pr-4", i > 0 && "md:border-l md:border-line md:pl-6")} style={{ animationDelay: `${560 + i * 110}ms` }}>
-            <span className={cx("numeral text-[44px] md:text-[54px]", s.waste ? "text-mercan" : "text-ink")}>{s.node}</span>
+            <span className={cx("numeral whitespace-nowrap text-[44px] md:text-[54px]", s.waste ? "text-mercan" : "text-ink")}>{s.node}</span>
             <span className="text-[30px] font-extralight text-mercan" aria-hidden>
               /
             </span>
@@ -183,6 +208,9 @@ export default function FindingsPage() {
                 <input type="checkbox" checked={withRejected} onChange={(e) => setWithRejected(e.target.checked)} /> Rədd edilənlər də
               </label>
             )}
+            <Button size="sm" onClick={() => download(`/api/analyses/${analysisId}/report.pdf`, "Energy360-audit.pdf")} title="Tapıntılar, sübut, iş tapşırıqları və qənaət: çap üçün">
+              Audit PDF
+            </Button>
             <Button size="sm" onClick={() => download(`/api/analyses/${analysisId}/export?format=xlsx&include_rejected=${withRejected}`, "Energy360.xlsx")}>
               Excel
             </Button>
@@ -233,7 +261,7 @@ function FacadeSection({
         const at = w?.alarm_at ?? null;
         const date = (at ?? e.start_date).slice(0, 10);
         const doy = Math.floor((Date.parse(date + "T00:00:00Z") - Date.parse(date.slice(0, 4) + "-01-01T00:00:00Z")) / 86400000);
-        return { e, at: at ?? e.start_date, week: Math.min(Math.floor(doy / 7), FACADE_WEEKS - 1), avoidable: w?.avoidable_kwh ?? null, causal: Boolean(at) };
+        return { e, at: at ?? e.start_date, week: Math.min(Math.floor(doy / 7), FACADE_WEEKS - 1), avoidable: at ? (w?.avoidable_kwh ?? null) : null, causal: Boolean(at), status: w?.status };
       })
       .sort((a, b) => a.at.localeCompare(b.at));
   }, [episodes, ew]);
@@ -338,11 +366,11 @@ function FacadeSection({
             .slice(0, 4)
             .map((a) => (
               <li key={a.e.ep_id} className="motion-flash grid grid-cols-[150px_1fr_auto] items-baseline gap-6 px-2 py-3.5 text-[15px]">
-                <span className="eyebrow text-mercan">{day(a.at)} · siqnal</span>
+                <span className={cx("eyebrow", a.causal ? "text-mercan" : "text-ink-4")}>{day(a.at)} · {a.causal ? "siqnal" : "tapıntı"}</span>
                 <button className="text-left hover:underline" onClick={() => onPick(a.e.ep_id)}>
                   {rank.get(a.e.ep_id)}. {causeTitle(a.e.cause_class)} <span className="text-ink-4">· {a.e.part_of_day}</span>
                 </button>
-                <span className="num text-ink-3">{a.avoidable != null ? `qarşısı alınardı ${azn(a.avoidable * tariff)}` : "tapıntının başlanğıcı"}</span>
+                <span className="num text-ink-3">{a.causal ? `qarşısı alınardı ${azn((a.avoidable ?? 0) * tariff)}` : ewReason(a.status)}</span>
               </li>
             ))}
         </ol>

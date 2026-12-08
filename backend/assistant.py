@@ -54,6 +54,40 @@ HELP = (
 )
 
 
+# Which question topics each e360 cause class answers (HVAC causes count for every HVAC topic).
+HVAC = ("cooling", "heating", "ventilation")
+CLASS_TOPICS = {
+    "NONWORK_SETBACK": ("offday",),
+    "HOLIDAY_NOT_SETBACK": ("offday",),
+    "NIGHT_COOLING_ON": ("cooling",),
+    "NIGHT_HEATING_ON": ("heating",),
+    "NIGHT_LEFT_ON": ("ventilation", "lighting"),
+    "EARLY_START": HVAC,
+    "EVENING_OVERRUN": HVAC + ("lighting",),
+    "CHILLER_DEGRADATION": ("cooling",),
+    "CHILLER_FAULT": ("cooling",),
+    "CHANGEOVER_OVERLAP": ("cooling", "heating"),
+    "PLUG_HEATERS": ("heating",),
+    "HEATING_OVERRUN": ("heating",),
+}
+
+
+def matches_topic(e, topic):
+    """Does this finding belong to the asked topic? By cause class when the engine gave one, else by its text."""
+    if topic == "all":
+        return True
+    if topic in CLASS_TOPICS.get(e.get("cause_class") or "", ()):
+        return True
+    cause = norm(e["cause"])
+    return (
+        topic_of(cause) == topic
+        or topic == "ventilation" and "ahu" in cause
+        or topic == "lighting" and "isiq" in cause
+        or topic == "heating" and "isitme" in cause
+        or topic == "offday" and ("qeyri-is" in cause or e.get("part_of_day") == "qeyri-iş günü")
+    )
+
+
 def topic_of(q):
     for key, terms in [
         ("cooling", ("ciller", "chiller", "vrf", "soyut", "serinlet")),
@@ -193,18 +227,7 @@ def answer(a, question, context=None, scenario=None):
     rows = []
     omitted = []
     for e in a["episodes"]:
-        cause = norm(e["cause"])
-        if topic != "all" and not (
-            topic_of(cause) == topic
-            or topic == "ventilation"
-            and "ahu" in cause
-            or topic == "lighting"
-            and "isiq" in cause
-            or topic == "heating"
-            and "isitme" in cause
-            or topic == "offday"
-            and "qeyri-is" in cause
-        ):
+        if not matches_topic(e, topic):
             continue
         if (e.get("decision") or {}).get("status") == "rejected":
             continue

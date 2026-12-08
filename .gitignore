@@ -17,7 +17,12 @@ demo-data/
 !web/package.json
 !web/package-lock.json
 !web/tsconfig.json
+# the 322-building scale run shown on /portfolio (ml/portfolio.py)
+!web/public/portfolio/*.json
 # brand book PDF
 !brand/*.pdf
 ml/data/
 ml/data_server/
+
+# the organizers' 2025 file, shipped for the "try with sample" button
+!backend/samples/*.xlsx

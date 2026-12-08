@@ -9,3 +9,4 @@ pandas>=2.2
 onnxruntime>=1.18
 scikit-learn==1.9.1  # e360/models/cause_hgb.joblib and part_hgb.joblib were trained with this version
 joblib>=1.3
+reportlab>=5.1  # PDF audit report and work orders (tested with 5.1.3)

@@ -422,3 +422,150 @@ into `analyze()`.
   The paired comparisons above are tighter but still include zero for the recall changes.
 - The ranker needs scikit-learn 1.9.1. If it is missing or a different version fails to load the
   pickle, `causes._load` falls back to the rules without an error.
+
+## Early-warning replay: honest (causal) vs the old replay (8 Dec 2026)
+
+`GET /api/analyses/{id}/early-warning` answers "if Energy360 had been running, when would it have alarmed, and how
+much waste could have been avoided?" The old replay leaked the future in two ways. Its residuals came from the
+stored baseline, which is out-of-fold: the model for March was trained on the other 11 months, including the months
+after March. Its CUSUM threshold `h` and sigma were chosen per file, against the final findings of the whole year.
+Since 8 Dec, `backend/forecast.py::early_warning` replays the year so that nothing at hour *t* uses data after *t*.
+`ml/early_warning.py` measures both replays on planted waste.
+
+```bash
+$PY -m ml.early_warning synth --tune --sub 80 --procs 2   # choose the settings on 80 synthetic train years (~5 min)
+$PY -m ml.early_warning synth --procs 2                   # held-out synthetic years, both replays (~1 min with cached baselines)
+$PY -m ml.early_warning bdg2 --test-only --k 3 --procs 2  # BDG2 held-out buildings, cold start and with 2016 history (~2 min)
+$PY -m ml.early_warning org                               # the organizer's file, per finding
+```
+
+### What the causal replay does
+
+- **Expectation:** the V2 design (per regime and hour intercepts, temperature, causal 24-h temperature, hinges at
+  4–28 °C, occupancy). We add a temperature slope per (regime, hour) and a "first workday after a non-working day"
+  shift (the building restarting after a weekend setback). It is refitted every midnight on past hours only (ridge).
+  - We tried the engine's own design first. Fitted on winter only, its single temperature slope per regime is
+    dominated by the big shoulder hours (07, 18, 19). Extrapolated into spring, it pushed predicted night load
+    from 26 to 5 kWh.
+  - Outside the temperatures already seen by an hour-of-day cell, the prediction is held at the edge of the seen
+    range instead of extrapolated.
+- **Self-cleaning:** hours above z = 3.5, and (day, regime) blocks with Σz/√n > 2.8 (detector_v2's rules), stay out
+  of training. If a regime is flagged on 7 of its last 10 days, the quarantined hours are learned. Without this
+  release, a first warm season that the model cannot know keeps it wrong for months. On train, no never-release setting got
+  below 2.4 false alarms per year at any h up to 70 (the worst stayed at 25).
+  - The cost: waste that runs for 10 days without being fixed becomes the new normal.
+- **Sigma:** robust spread of the last 40 clean one-day-ahead errors of the same (regime, hour). It is honest
+  out-of-sample error, from the past only.
+- **Unseen weather:** an hour is judged only if ≥ 48 past training hours of its regime lie within ±2 °C. Otherwise
+  it raises no alarm, and it is used for training without cleaning.
+- **Warm-up:** 14 days with no alarm and no cleaning.
+- **CUSUM:** one-sided, per regime, on judged hours, with k = 1 and h = 40.
+- **Chronic non-working-day check:** a causal port of `find_nonwork_uplift`. At the end of each day, the
+  non-working days of the last 21 days are compared with workday nights at the same weather, on daily means. The
+  first version tested hourly values; their autocorrelation made it fire on a third of the train years.
+- **How the settings were chosen:** on 80 synthetic train years. The objective was the largest avoidable-kWh
+  share with ≤ 2 false alarms per year. Grid:
+  - stage 1: release 5 / 7 / never × block z 2.8 / 5 × support 0 / 48, each with k ∈ {0.5, 1, 1.5} and 12 values of h;
+  - stage 2: warm-up 14 / 21 / 28 × per-hour slope ridge 1 / 10.
+- **Run time:** 0.33–0.44 s per request for a one-year file (route incl. DB load), so nothing is precomputed.
+
+### Scoring (per planted anomaly; truth = injected kWh of every hour)
+
+- **Alerted:** an alarm inside the anomaly's span, in one of its regimes. An alarm on its own hours wins. For
+  non-working-day anomalies the chronic alarm also counts.
+- **Lead:** alarm − first wasted hour.
+- **Avoidable:** injected kWh from alarm + 24 h, over all injected kWh.
+- **False alarm:** an alarm burst (alarms < 24 h apart are one burst) or a chronic alarm dated outside every planted
+  anomaly ± 1 day, per year of monitoring (after the warm-up). On BDG2, alarms on the building's own clean-run
+  findings are not counted.
+- **Old replay:** its logic is reproduced verbatim (`ml/early_warning.py::leaky_alarms`), including its per-file h.
+
+### Results (held-out data, never used to choose anything)
+
+**Synthetic held-out split** (seed % 5 == 0: 300 years, 935 planted anomalies):
+
+| | old replay (leaky) | causal, shipped (h = 40) | causal at the old false-alarm rate (h = 15)* |
+|---|---|---|---|
+| alerted at all | 82.7 % | **53.0 %** | 71.8 % |
+| alerted within 1 / 3 / 7 days of onset | 55.4 / 62.1 / 68.1 % | **15.8 / 25.2 / 36.6 %** | 35.9 / 46.3 / 55.7 % |
+| median lead (alarm − onset) | 0.2 days | **3.1 days** | 1.0 day |
+| false alarms per year | 5.8 | **1.97** | 5.3 |
+| avoidable kWh share (24 h reaction) | 83.8 % | **60.2 %** | 75.7 % |
+
+\* The h = 15 column reads a frontier that was measured on the test years. It shows the cost at an equal
+false-alarm rate; it was not used to choose h.
+
+Paired bootstrap 95 % intervals (by year), causal − old:
+
+| comparison | alerted | within 3 days | avoidable share | false alarms/yr |
+|---|---|---|---|---|
+| shipped (h = 40) | −32.6 to −26.5 pt | −39.9 to −33.8 pt | −26.8 to −20.7 pt | −4.6 to −3.1 |
+| h = 15 | −13.9 to −7.8 pt | −18.9 to −12.9 pt | −10.1 to −6.1 pt | −1.3 to +0.2 |
+
+**Real buildings, BDG2 held-out split** (65 buildings, 3 planted years each: 195 years, 585 anomalies). Settings
+are unchanged from the synthetic train split. The cold-start replay judges each planted year on its own. The
+history replay adds the building's untouched 2016 year before the planted 2017 year. Only 28 held-out buildings have
+a usable 2016 year (≥ 97 % of hours, same filters as `ml/bdg2.py`).
+
+| | old replay (leaky) | causal, cold start | causal, 2016 as history (28 bldg) |
+|---|---|---|---|
+| alerted at all | 88.4 % | **64.4 %** | 71.7 % (same 28: old 90.1 %, cold 64.0 %) |
+| within 1 / 3 / 7 days | 62.4 / 70.8 / 77.9 % | **28.0 / 38.6 / 48.9 %** | 28.7 / 43.4 / 54.4 % |
+| median lead | 0.1 days | **1.4 days** | 1.5 days |
+| false alarms per year (own findings excluded) | 1.26 | **0.59** | 0.76 |
+| avoidable kWh share | 90.9 % | **80.0 %** | 85.3 % (same 28: old 92.6 %, cold 80.1 %) |
+
+Bootstrap by building, cold − old:
+- alerted −27.8 to −19.7 pt;
+- avoidable −15.7 to −7.9 pt;
+- false alarms −0.94 to −0.41 per year.
+
+History − cold on the 28 buildings: alerted +2.5 to +12.9 pt, avoidable −0.0 to +11.8 pt.
+
+**Where the causal replay loses (synthetic, by type and onset month):**
+- **Short events, almost nothing:** spikes 3 % alerted (old 52 %), single days 7 % (80 %). Their avoidable kWh
+  is 0 for both replays: the event is over before alarm + 24 h.
+- **Small schedule faults, little:** evening overrun 20 % (59 %), early start 15 % (23 %).
+- **Big, long faults, most of it:**
+  - all-day override 96 % (100 %);
+  - chiller ramp 88 % (98 %);
+  - weekend setback 86 % (95 %);
+  - chiller fault 77 % (96 %).
+- **Spring onsets cost the most:** March–April onsets have 33–34 % of kWh avoidable (old 73–80 %): this is the
+  model meeting its first mild season. June–August onsets have 67–75 % (old 85–87 %).
+
+### Dataset 1 (the organizer's file), per finding
+
+| # | finding | period | kWh | old alarm (lead) | old avoidable | causal alarm (lead) | causal avoidable |
+|---|---|---|---|---|---|---|---|
+| 1 | chiller degradation | 23.06–16.07 | 21 579 | 23.06 13:00 (0.5 d) | 20 408 | 25.06 11:00 (2.5 d) | 18 809 |
+| 2 | chiller degradation | 25.08–26.09 | 19 116 | 25.08 11:00 (0.5 d) | 18 256 | none (missed) | 0 |
+| 3 | non-working days not set back | whole year | 18 036 | 25.01 00:00 (24 d) | 16 487 | 21.01 23:00 (21 d) | 16 628 |
+| 4 | heating/cooling overlap | 07.04–02.05 | 12 228 | 08.04 16:00 (1.7 d) | 11 120 | none (missed; 45 % of its hours in unseen weather) | 0 |
+| 5 | heating overrun | 12.11–28.11 | 8 489 | 12.11 09:00 (0.4 d) | 7 525 | 14.11 14:00 (2.6 d) | 5 742 |
+| 6 | plug heaters | 21.01–31.01 | 4 905 | 21.01 11:00 (0.5 d) | 4 264 | 27.01 17:00 (6.7 d) | 1 673 |
+| 7 | chiller fault | 13.08–20.08 | 4 384 | 13.08 14:00 (0.6 d) | 3 396 | none (missed) | 0 |
+| 8 | plug heaters | 04.11–06.11 | 1 135 | 05.11 11:00 (1.5 d) | 362 | none (missed) | 0 |
+| | **total** | | **89 874** | 8 of 8 alarmed | **81 818 (91 %)** | **4 of 8 alarmed** | **42 852 (48 %)** |
+
+- **No false alarms on dataset 1:** the causal replay raises none outside the findings; the old replay raised 2.
+- **Why the August chiller findings are missed:** the June–July chiller degradation ran for more than 10 days
+  without being fixed, so it was learned as the new normal. A degraded chiller in August then looks normal.
+  - In real use, the operator's answer to the June alarm ("waste" vs "not waste") should decide whether those
+    hours are learned.
+  - We did not simulate that: it would need labels the replay cannot know.
+
+### Caveats
+
+- **The synthetic years come from dataset 1:** they share its weather year (shifted ±3 °C), schedule shape and
+  noise. The settings were therefore chosen on years that resemble the file being replayed: on its noise, not on its
+  anomalies or findings. BDG2 is the independent check: the settings were never tuned there, and the causal replay
+  holds up (64 % alerted, 80 % avoidable, 0.6 false alarms per year).
+- **Every replayed year starts cold** (BDG2 history set-up aside). One year of history lifts BDG2 from 64 % to
+  72 % alerted. A building monitored for a second year should look like that column, not the cold-start one.
+- **The release rule trades misses for fewer false alarms:** waste left unfixed for ~10 days is learned. The
+  avoidable figure assumes a reaction within 24 h of the alarm. It does not model a building that keeps wasting.
+- **Planted waste is our generator's**, on both benches.
+- **Tuning used 80 train years and a small grid**, run with 2 processes on a shared laptop.
+- **The leaky replay's false-alarm rate here is against planted truth.** Against its own findings it was ≤ 2 per
+  year by construction.

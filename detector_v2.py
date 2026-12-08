@@ -149,16 +149,20 @@ def run_oof_12m(
     hours: np.ndarray,
     day_idx: np.ndarray,
     X: np.ndarray,
+    on_fold=None,
 ) -> tuple[np.ndarray, np.ndarray]:
     months = np.array([t.month for t in times])
     oof_pred = np.zeros(len(kwh))
     oof_sig = np.zeros(len(kwh))
-    for m_fold in np.unique(months):
+    folds = np.unique(months)
+    for i, m_fold in enumerate(folds):
         train_mask = months != m_fold
         te_mask = months == m_fold
         pred_all, sig_all = fit_block_trimmed_huber(X, kwh, regime, hours, day_idx, train_mask)
         oof_pred[te_mask] = pred_all[te_mask]
         oof_sig[te_mask] = sig_all[te_mask]
+        if on_fold:  # progress for the upload screen: folds done, folds in total
+            on_fold(i + 1, len(folds))
     return oof_pred, oof_sig
 
 
