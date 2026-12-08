@@ -84,6 +84,7 @@ jobs:
           $code = $LASTEXITCODE
           Write-Output $out
           if ($code -ne 9 -or $out -notmatch 'python\.org/downloads') { throw "expected exit 9 and the python.org hint, got $code" }
+          exit 0  # the expected 9 would otherwise become the step's exit code
 
       - name: App - PyInstaller build and zip
         env:
