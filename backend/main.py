@@ -350,7 +350,14 @@ Analysis = Annotated[dict, Depends(load)]
 
 @app.get(BASE + "/summary")
 def summary(a: Analysis):
-    return {k: v for k, v in a.items() if k not in ("cache", "episodes")}
+    # The hourly series is most of this response (8 760 rows): send it at display precision, so the first load
+    # stays light on a phone network. The stored analysis keeps full precision for the engine and simulator.
+    out = {k: v for k, v in a.items() if k not in ("cache", "episodes", "series")}
+    out["series"] = [
+        {**h, "actual": round(h["actual"], 2), "baseline": round(h["baseline"], 2), "temperature": round(h["temperature"], 1)}
+        for h in a.get("series", [])
+    ]
+    return out
 
 
 @app.get(BASE + "/episodes")
