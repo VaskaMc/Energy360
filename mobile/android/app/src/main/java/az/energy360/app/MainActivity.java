@@ -33,9 +33,14 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void handleOnBackPressed() {
                     WebView webView = bridge != null ? bridge.getWebView() : null;
+                    String url = webView != null ? webView.getUrl() : null;
                     // From the offline page, going back would only retry the page that failed.
-                    boolean offline = webView != null && webView.getUrl() != null && webView.getUrl().equals(bridge.getErrorUrl());
-                    if (webView != null && webView.canGoBack() && !offline) {
+                    boolean offline = url != null && url.equals(bridge.getErrorUrl());
+                    // The site's home page is the app's first screen: back leaves, whatever the WebView history
+                    // holds (a reload or a redirect can leave an entry behind the home page).
+                    String path = url != null ? android.net.Uri.parse(url).getPath() : null;
+                    boolean home = path == null || path.isEmpty() || path.equals("/");
+                    if (webView != null && webView.canGoBack() && !offline && !home) {
                         webView.goBack();
                     } else {
                         moveTaskToBack(true);
