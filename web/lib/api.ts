@@ -63,6 +63,11 @@ export async function post<T>(path: string, body?: unknown): Promise<T> {
   return handle<T>(res);
 }
 
+export async function del<T>(path: string): Promise<T> {
+  const res = await send(API_BASE + path, { method: "DELETE", headers: { "X-User-Id": currentUser } });
+  return handle<T>(res);
+}
+
 export function fileUrl(path: string) {
   return API_BASE + path;
 }

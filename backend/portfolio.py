@@ -41,14 +41,17 @@ from analyses a, json_each(a.result, '$.episodes') e where a.id = ?
 """
 
 
-def _latest(c, ids: list[str]) -> dict[str, dict]:
-    """Newest analysis per building by created_at (as the app's store picks it), later insert on a tie."""
+def _latest(c, ids: list[str], demo: bool = False) -> dict[str, dict]:
+    """Newest analysis per building by created_at (as the app's store picks it), later insert on a tie.
+    demo: include demo-button analyses (only for a visitor who ran the demo)."""
     out: dict[str, dict] = {}
     if not ids:
         return out
     q = f"select bid, meta from analyses where bid in ({','.join('?' * len(ids))}) order by rowid"
     for bid, meta in c.execute(q, ids):
         m = json.loads(meta)
+        if m.get("sample") and not demo:
+            continue
         if bid not in out or m.get("created_at", "") >= out[bid].get("created_at", ""):
             out[bid] = m
     return out
@@ -130,11 +133,11 @@ def _summary(c, bid: str, name: str, cfg: dict, meta: dict) -> dict:
 
 
 @router.get("/api/portfolio")
-def portfolio(u: User):
+def portfolio(u: User, demo: bool = False):
     ids = list(u["building_ids"])
     with db() as c:
         configs = {i: json.loads(b) for i, b in c.execute("select id, config from buildings")}
-        latest = _latest(c, ids)
+        latest = _latest(c, ids, demo)
         items = []
         for bid in ids:
             cfg = configs.get(bid, {})

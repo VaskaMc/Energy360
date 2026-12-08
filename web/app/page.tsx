@@ -16,7 +16,8 @@ type Filter = "all" | StatusKey;
 const LINK = "inline text-ink underline decoration-line-strong decoration-1 underline-offset-[6px] hover:decoration-mercan";
 
 export default function FindingsPage() {
-  const { summary, episodes, loading, error, analysisId, setUploadOpen, openUpload, me } = useApp();
+  const { summary, episodes, loading, error, analysisId, analyses, removeAnalysis, setUploadOpen, openUpload, me } = useApp();
+  const [removing, setRemoving] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<"list" | "table">("list");
@@ -103,6 +104,26 @@ export default function FindingsPage() {
           <p className="motion-rise mt-5 max-w-[920px] text-[17px] font-light leading-[1.5] text-ink-2 sm:text-[19px]" style={{ animationDelay: "320ms" }}>
             Bu, illik sərfin {pct(share)}-i deməkdir ({num(summary.excess_kwh)} kVt·saat). {sorted.length} tapıntı var
             {sorted.length > 3 && <>; ən böyük üçü itkinin {pct(top3 / summary.excess_kwh, 0)}-ni verir</>}.
+          </p>
+        )}
+        {analyses.find((a) => a.analysis_id === analysisId)?.sample && (me?.role === "engineer" || me?.role === "analyst") && (
+          <p className="mt-4 text-[15px] text-ink-3">
+            Bu, demo məlumatıdır: təşkilatçıların 2025 faylı.{" "}
+            <button
+              type="button"
+              disabled={removing}
+              className="hit text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan disabled:opacity-50"
+              onClick={async () => {
+                setRemoving(true);
+                try {
+                  if (analysisId) await removeAnalysis(analysisId);
+                } finally {
+                  setRemoving(false);
+                }
+              }}
+            >
+              {removing ? "Silinir…" : "Demo məlumatını sil"}
+            </button>
           </p>
         )}
       </section>

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { get, post, setApiUser } from "./api";
+import { del, get, post, setApiUser } from "./api";
 import type { AnalysisMeta, Building, Episode, Me, Summary } from "./types";
 
 interface AppState {
@@ -24,6 +24,7 @@ interface AppState {
   setAnalysis: (id: string) => void;
   reloadEpisodes: () => Promise<void>;
   reloadAll: (analysisId?: string) => Promise<void>;
+  removeAnalysis: (analysisId: string) => Promise<void>;
   createBuilding: (b: Partial<Building> & { name: string }) => Promise<string>;
   upload: (buildingId: string, hourly: File, equipment: File | null, progressId?: string) => Promise<string>;
   runSample: (buildingId: string, progressId?: string) => Promise<string>;
@@ -35,7 +36,12 @@ const LS = {
   user: "e360.user",
   building: "e360.building",
   analysis: "e360.analysis",
+  /** set when this browser ran the demo: only then is the demo analysis listed for it */
+  demo: "e360.demo",
 };
+
+/** The demo is per visitor (see backend listing). Read at call time: the flag changes when the demo runs. */
+export const demoQuery = () => (typeof window !== "undefined" && localStorage.getItem(LS.demo) ? "&demo=1" : "");
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -90,7 +96,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     (async () => {
       try {
-        const r = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${buildingId}`);
+        const r = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${buildingId}${demoQuery()}`);
         if (!alive) return;
         const items = [...r.items].sort((a, b) => b.created_at.localeCompare(a.created_at));
         setAnalyses(items);
@@ -142,7 +148,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reloadAll = useCallback(
     async (id?: string) => {
       if (!buildingId) return;
-      const r = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${buildingId}`);
+      const r = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${buildingId}${demoQuery()}`);
       const items = [...r.items].sort((a, b) => b.created_at.localeCompare(a.created_at));
       setAnalyses(items);
       const next = id ?? analysisId;
@@ -153,6 +159,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [buildingId, analysisId, loadAnalysis],
+  );
+
+  /** Delete an analysis on the server; show the next one, or the empty page when none is left. */
+  const removeAnalysis = useCallback(
+    async (id: string) => {
+      // the demo is per visitor: "deleting" it only hides it here; another visitor may be looking at it
+      if (analyses.find((a) => a.analysis_id === id)?.sample) localStorage.removeItem(LS.demo);
+      else await del(`/api/analyses/${id}`);
+      if (!buildingId) return;
+      const r = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${buildingId}${demoQuery()}`);
+      const items = [...r.items].sort((a, b) => b.created_at.localeCompare(a.created_at));
+      setAnalyses(items);
+      const next = items[0]?.analysis_id ?? null;
+      if (next) localStorage.setItem(LS.analysis, next);
+      else {
+        localStorage.removeItem(LS.analysis);
+        setSummary(null);
+        setEpisodes([]);
+      }
+      setAnalysisId(next);
+    },
+    [buildingId, analyses],
   );
 
   /** After an upload or sample run: select that building and analysis and load it. */
@@ -166,7 +194,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(LS.analysis, r.analysis_id);
       if (bid !== buildingId) setBuildingId(bid);
       else {
-        const list = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${bid}`);
+        const list = await get<{ items: AnalysisMeta[] }>(`/api/analyses?building_id=${bid}${demoQuery()}`);
         setAnalyses([...list.items].sort((a, b) => b.created_at.localeCompare(a.created_at)));
         if (r.analysis_id === analysisId) await loadAnalysis(r.analysis_id);
         else setAnalysisId(r.analysis_id);
@@ -212,6 +240,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
       reloadEpisodes,
       reloadAll,
+      removeAnalysis,
       createBuilding: async (b) => {
         const r = await post<Building>("/api/buildings", b);
         const list = await get<{ items: Building[] }>("/api/buildings");
@@ -226,9 +255,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (progressId) fd.append("progress_id", progressId);
         return adopt(bid, await post<AnalysisMeta>("/api/analyses/upload", fd));
       },
-      runSample: async (bid, progressId) => adopt(bid, await post<AnalysisMeta>("/api/analyses/sample", { building_id: bid, progress_id: progressId })),
+      runSample: async (bid, progressId) => {
+        const r = await post<AnalysisMeta>("/api/analyses/sample", { building_id: bid, progress_id: progressId });
+        localStorage.setItem(LS.demo, "1");
+        return adopt(bid, r);
+      },
     }),
-    [me, buildings, buildingId, analyses, analysisId, summary, episodes, loading, error, uploadOpen, uploadIntent, reloadEpisodes, reloadAll, adopt],
+    [me, buildings, buildingId, analyses, analysisId, summary, episodes, loading, error, uploadOpen, uploadIntent, reloadEpisodes, reloadAll, removeAnalysis, adopt],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

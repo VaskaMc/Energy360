@@ -28,6 +28,8 @@ export interface AnalysisMeta {
   episode_count: number;
   total_kwh: number;
   excess_kwh: number;
+  /** the organizers' 2025 file that ships with the app ("Demo məlumatı") */
+  sample?: boolean;
 }
 
 export interface Hour {

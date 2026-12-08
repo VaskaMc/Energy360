@@ -165,8 +165,8 @@ body {
 }
 
 /* Lock the page behind a sheet or the menu. */
-html.scroll-lock,
-html.scroll-lock body {
+/* Only the root: overflow on <body> too would make it a scroll container and unstick the sticky header. */
+html.scroll-lock {
   overflow: hidden;
 }
 

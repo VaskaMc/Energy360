@@ -313,8 +313,9 @@ function ConnectionNotice() {
 }
 
 function AccountMenu() {
-  const { me, setUser, summary, analyses, analysisId, setAnalysis } = useApp();
+  const { me, setUser, summary, analyses, analysisId, setAnalysis, removeAnalysis } = useApp();
   const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const close = (e: PointerEvent) => {
@@ -393,6 +394,32 @@ function AccountMenu() {
               <p>
                 Fayl <span className="font-mono text-ink-3">{summary.sha256.slice(0, 12)}</span> · {num(summary.series.length)} saat
               </p>
+              {(me.role === "engineer" || me.role === "analyst") && analysisId && (
+                <p className="pt-1">
+                  {confirmDelete ? (
+                    <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span className="text-ink-3">Bu təhlil serverdən silinsin?</span>
+                      <button
+                        className="eyebrow hit text-mercan hover:text-ink"
+                        onClick={async () => {
+                          setConfirmDelete(false);
+                          setOpen(false);
+                          await removeAnalysis(analysisId);
+                        }}
+                      >
+                        Bəli, sil
+                      </button>
+                      <button className="eyebrow hit text-ink-3 hover:text-ink" onClick={() => setConfirmDelete(false)}>
+                        Xeyr
+                      </button>
+                    </span>
+                  ) : (
+                    <button className="eyebrow hit text-ink-3 underline decoration-line-strong underline-offset-4 hover:text-ink" onClick={() => setConfirmDelete(true)}>
+                      Bu təhlili sil
+                    </button>
+                  )}
+                </p>
+              )}
               <p className="pt-1">
                 <a href="/classic/" className="eyebrow text-ink-3 underline decoration-line-strong underline-offset-4 hover:text-ink">
                   Köhnə interfeys

@@ -153,6 +153,13 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   overwritten (`DEFAULT_NAMES` in `backend/main.py`). The upload form shows the building field only when there are
   two or more buildings; "Başqa bina üçün yükləyin" adds one. The live database was emptied on 8 Dec so the site opens
   on the upload page; backup on the server: `~/apps/energy360-data/energy360-backup-2026-12-08-before-empty.sqlite`.
+- **Demo is per visitor (8 Dec, late):** "Demo məlumatı" (top bar), "Demo məlumatını yüklə" (empty page, phone
+  menu) runs the bundled organizers' file as an analysis marked `sample` in its meta (its own cache entry). The list
+  and portfolio show it only with `?demo=1`, which a browser sends after it ran the demo itself (`e360.demo` in
+  localStorage). "Demo məlumatını sil" only hides it for that visitor. The same file uploaded with "Fayl yüklə" is an
+  ordinary, shared analysis. `DELETE /api/analyses/{id}` (engineer, analyst) removes a real upload with its
+  decisions; in the app: account menu → "Bu təhlili sil" (two steps). The demo never renames the building.
+- **Phone menu fix:** the scroll lock sets overflow only on <html>; on <body> too it unstuck the sticky header.
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

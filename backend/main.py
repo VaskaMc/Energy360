@@ -178,18 +178,37 @@ def create(b: Building, u: User):
 
 
 @app.get("/api/analyses")
-def listing(building_id: str, u: User):
+def listing(building_id: str, u: User, demo: bool = False):
+    """Analyses of a building. The demo (run from the demo button) is per visitor: listed only with demo=1,
+    which a browser sends after it ran the demo itself, so one visitor's demo never shows to another.
+    The same file uploaded as one's own is a separate, ordinary analysis."""
     permit(u, building_id)
     with db() as c:
-        return dict(
-            items=[
-                json.loads(r[0])
-                for r in c.execute(
-                    "select meta from analyses where bid=? order by rowid desc",
-                    (building_id,),
-                )
-            ]
-        )
+        items = [
+            json.loads(r[0])
+            for r in c.execute(
+                "select meta from analyses where bid=? order by rowid desc",
+                (building_id,),
+            )
+        ]
+    items = [{**m, "sample": bool(m.get("sample"))} for m in items]
+    return dict(items=[m for m in items if demo or not m["sample"]])
+
+
+@app.delete("/api/analyses/{id}")
+def remove(id: str, u: User):
+    """Delete an analysis with its decisions and interventions (the demo data, or a wrong upload)."""
+    if u["role"] not in ("engineer", "analyst"):
+        fail(403, "forbidden")
+    with db() as c:
+        r = c.execute("select bid from analyses where id=?", (id,)).fetchone()
+        if not r:
+            fail(404, "analysis_missing")
+        permit(u, r[0])
+        for t in ("decisions", "interventions"):
+            c.execute(f"delete from {t} where aid=?", (id,))
+        c.execute("delete from analyses where id=?", (id,))
+    return dict(deleted=id)
 
 
 def save(f, path):
@@ -228,13 +247,15 @@ def progress(pid: str, u: User):
     return {k: v for k, v in p.items() if k != "t0"}
 
 
-def _run(u, building_id: str, h: Path, e: Path | None, sha: str, eq_sha: str | None, pid: str | None):
+def _run(u, building_id: str, h: Path, e: Path | None, sha: str, eq_sha: str | None, pid: str | None, demo: bool = False):
     """Analyse a saved workbook for a building (cached by file hashes, building settings and model)."""
     permit(u, building_id)
     if u["role"] not in ("engineer", "analyst"):
         fail(403, "forbidden")
     b = next(i for i in buildings(u)["items"] if i["building_id"] == building_id)
     meta = dict(building_id=building_id, sha256=sha, equipment_sha256=eq_sha, model_version=MODEL)
+    if demo:
+        meta["sample"] = True  # its own cache entry: the demo never merges with an own upload of the same file
     # the name does not change the analysis, and the first upload may rename the building from the workbook
     params = {k: v for k, v in b.items() if k != "name"}
     key = hashlib.sha256(json.dumps([meta, params], sort_keys=True).encode()).hexdigest()
@@ -271,7 +292,7 @@ def _run(u, building_id: str, h: Path, e: Path | None, sha: str, eq_sha: str | N
     # A building still on its default name takes the name written in the workbook ("Obyektin adı").
     # A name someone typed is never overwritten.
     new_name = res.get("workbook_name")
-    if new_name and b.get("name") in DEFAULT_NAMES and new_name != b["name"]:
+    if new_name and not demo and b.get("name") in DEFAULT_NAMES and new_name != b["name"]:  # the demo renames nothing
         b = {**b, "name": new_name}
         with db() as c:
             row = c.execute("select config from buildings where id=?", (building_id,)).fetchone()
@@ -330,7 +351,7 @@ def sample(p: SampleRun, u: User):
     sha = hashlib.sha256(SAMPLE["hourly"].read_bytes()).hexdigest()
     eq = SAMPLE["equipment"] if SAMPLE["equipment"].exists() else None
     eq_sha = hashlib.sha256(eq.read_bytes()).hexdigest() if eq else None
-    return _run(u, p.building_id, SAMPLE["hourly"], eq, sha, eq_sha, p.progress_id)
+    return _run(u, p.building_id, SAMPLE["hourly"], eq, sha, eq_sha, p.progress_id, demo=True)
 
 
 def load(id: str, u: User):

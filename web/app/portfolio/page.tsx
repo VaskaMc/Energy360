@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, get } from "@/lib/api";
 import { causeTitle } from "@/lib/causes";
 import { azn, dateTime, kwh, num, pct, pctPoints, period } from "@/lib/format";
-import { useApp } from "@/lib/store";
+import { demoQuery, useApp } from "@/lib/store";
 import { CountUp } from "@/components/Motion";
 import { Button, Meter, Notice, PageHeader, Skeleton, StatStrip, cx } from "@/components/ui";
 import { PARTS, type Portfolio, type PortfolioAnalysed, type PortfolioEmpty } from "./data";
@@ -25,7 +25,7 @@ export default function PortfolioPage() {
   useEffect(() => {
     if (!me) return;
     let alive = true;
-    get<Portfolio>("/api/portfolio")
+    get<Portfolio>(`/api/portfolio${demoQuery().replace("&", "?")}`)
       .then((r) => {
         if (!alive) return;
         setData(r);
