@@ -235,7 +235,9 @@ def _run(u, building_id: str, h: Path, e: Path | None, sha: str, eq_sha: str | N
         fail(403, "forbidden")
     b = next(i for i in buildings(u)["items"] if i["building_id"] == building_id)
     meta = dict(building_id=building_id, sha256=sha, equipment_sha256=eq_sha, model_version=MODEL)
-    key = hashlib.sha256(json.dumps([meta, b], sort_keys=True).encode()).hexdigest()
+    # the name does not change the analysis, and the first upload may rename the building from the workbook
+    params = {k: v for k, v in b.items() if k != "name"}
+    key = hashlib.sha256(json.dumps([meta, params], sort_keys=True).encode()).hexdigest()
     with db() as c:
         existing = c.execute("select meta from analyses where id=?", (key,)).fetchone()
     if existing:
