@@ -1,0 +1,20 @@
+{
+  "appId": "az.energy360.app",
+  "appName": "Energy360",
+  "webDir": "www",
+  "backgroundColor": "#08141a",
+  "server": {
+    "url": "https://energy360.artoghrul.com",
+    "androidScheme": "https",
+    "errorPath": "index.html"
+  },
+  "android": {
+    "appendUserAgent": "Energy360Android"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "disable"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# The repo root ignores *.json; this folder needs its own.
+!package.json
+!package-lock.json
+!capacitor.config.json
+
+node_modules/
+*.apk
+*.aab
+
+# Android build output and per-machine files (android/.gitignore covers the generated web assets)
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/*.iml
+android/.kotlin/

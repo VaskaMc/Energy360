@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Energy360</string>
+    <string name="title_activity_main">Energy360</string>
+    <string name="package_name">az.energy360.app</string>
+    <string name="custom_url_scheme">az.energy360.app</string>
+    <!-- Toasts after an export (PDF, Excel, CSV) from the web app -->
+    <string name="download_saved">Saxlanıldı: %1$s</string>
+    <string name="download_failed">Fayl saxlanılmadı</string>
+</resources>
