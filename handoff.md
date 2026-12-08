@@ -129,6 +129,9 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
   `.github/workflows/desktop.yml` (push to `ci/**`, tags `v*`): Windows install + exe smoke, Linux launcher, Docker amd64.
   No macOS runners (10× minutes on the free plan); the Mac app is built locally (`python desktop/build.py`) and uploaded
   to the release by hand. Unsigned: SmartScreen/Gatekeeper warnings are expected (README says how to open).
+- **Android app (`mobile/`, Capacitor 9):** wraps the live site; blob downloads saved to `Download/Energy360`;
+  offline page; Back leaves the app from the first page; WebView kept out of the system bars (edge-to-edge on
+  Android 15+). CI `.github/workflows/android.yml` builds a debug APK and smoke-tests it on an API 35 emulator.
 - **Mobile + PWA:** phone menu, full-screen finding sheet, list layouts, installable app (manifest, `web/public/sw.js`,
   never caches `/api`, versioned per build). Not yet checked on a real iPhone (keyboard lift, safe areas).
 - **Tariff resolved:** 0.125 AZN/kWh = Tariff Council decision No. 19 (29 Dec 2024), non-household "other", incl. VAT.

@@ -35,6 +35,8 @@ Hazır proqramı özünüz qurmaq: `python desktop/build.py` (ətraflı: `deskto
 
 Sayt telefonda tam işləyir və tətbiq kimi quraşdırılır: iPhone-da Safari → Paylaş → **Ana ekrana əlavə et**; Android-də Chrome → **Quraşdır**. Bir dəfə açılmış səhifələr internetsiz də açılır; canlı məlumat həmişə serverdən gəlir.
 
+**Android tətbiqi** (`mobile/`): canlı saytı öz pəncərəsində açır; PDF/Excel/CSV ixracları telefonun `Download/Energy360` qovluğuna yazılır (Android 10 və yenisi). APK: [Releases](https://github.com/VaskaMc/Energy360/releases/latest) → `Energy360-debug.apk` (və ya Actions → **android** → son uğurlu iş → Artifacts). Faylı telefonda açın; Android bir dəfə icazə istəyəcək: **Parametrlər** → faylı açdığınız proqram üçün **"Naməlum mənbələrdən quraşdırmaya icazə ver"**, sonra **Quraşdır**. Play Protect xəbərdarlıq etsə, **"Yenə də quraşdır"**: bu, debug açarı ilə imzalanmış test versiyasıdır. Android 8.0+ lazımdır; internet olmayanda tətbiq bildiriş səhifəsi göstərir və bağlantı qayıdanda özü yenidən açılır.
+
 ## Docker ilə başlamaq (tövsiyə olunur)
 
 ```bash
