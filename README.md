@@ -4,6 +4,37 @@ Binaların saatlıq elektrik sərfiyyatını təhlil edən lokal mühəndis pane
 
 Canlı versiya: https://energy360.artoghrul.com (faylınız yoxdursa, "Nümunə ilə sına" düyməsi təşkilatçıların 2025 faylını təhlil edir).
 
+## Windows, macOS və Linux: iki kliklə quraşdırma
+
+### Hazır proqram (Python və Node.js lazım deyil)
+
+[Releases](https://github.com/VaskaMc/Energy360/releases/latest) səhifəsindən yükləyin:
+
+| Sistem | Fayl | Necə açmaq |
+|---|---|---|
+| Windows 10/11, 64-bit | `Energy360-Windows-x64.zip` | ZIP-i tam çıxarın (sağ klik → **Extract All…**), sonra `Energy360\Energy360.exe` |
+| macOS 14+, Apple silicon (M1 və sonrakı) | `Energy360-macOS-arm64.zip` | ZIP-i açın və `Energy360.app`-ı açın |
+
+Kiçik Energy360 pəncərəsi açılır, bir neçə saniyədən sonra brauzerdə `http://127.0.0.1:8765` açılır (port məşğuldursa, növbəti boş port). Excel faylınızı yükləyin və ya **Nümunə ilə sına** düyməsini basın. Dayandırmaq üçün pəncərədə **Dayandır və çıx** basın və ya pəncərəni bağlayın (macOS-da Cmd+Q). Analizlər yalnız bu kompüterdə qalır: Windows `%LOCALAPPDATA%\Energy360`, macOS `~/Library/Application Support/Energy360`. İnternet lazım deyil; server yalnız `127.0.0.1`-də açılır.
+
+Proqram rəqəmsal imzasızdır, ona görə ilk açılışda xəbərdarlıq çıxır:
+- Windows SmartScreen "Windows protected your PC": **More info → Run anyway**.
+- macOS "Apple could not verify…": macOS 15+ — **System Settings → Privacy & Security → Open Anyway**; macOS 14 — `Energy360.app` üzərində sağ klik → **Open → Open**. Və ya Terminalda bir dəfə: `xattr -dr com.apple.quarantine /Applications/Energy360.app`
+
+### Mənbə koddan iki kliklə (Python 3.11–3.14 lazımdır)
+
+- **Windows:** `Energy360-Windows.bat` faylını iki dəfə klikləyin.
+- **macOS:** `Energy360-macOS.command` faylını iki dəfə klikləyin (Terminal açılır).
+- **Linux:** `./energy360-linux.sh` (Debian/Ubuntu-da əvvəlcə `sudo apt install python3-venv` lazım ola bilər).
+
+İlk açılışda launcher `.venv` yaradır və Python kitabxanalarını yükləyir (internet, 2–5 dəqiqə); git klonunda veb interfeysi Node.js 20+ ilə qurur (1–3 dəqiqə). Sonrakı açılışlar 2–3 saniyədir. Brauzer özü açılır; pəncərəni bağlamaq və ya Ctrl+C Energy360-ı dayandırır. Python yoxdursa, launcher python.org səhifəsini açır (Windows quraşdırıcısında **"Add python.exe to PATH"** qutusunu işarələyin). Qovluq adında boşluq və Azərbaycan hərfləri problem deyil. Parametrlər: `ENERGY360_PORT=8800`, `ENERGY360_NO_BROWSER=1`, `ENERGY_DB=<yol>`, `ENERGY360_LANG=en`.
+
+Hazır proqramı özünüz qurmaq: `python desktop/build.py` (ətraflı: `desktop/` qovluğu). `v*` teqi push olunanda GitHub Actions (`desktop.yml`) Windows ZIP-ini relizə əlavə edir.
+
+## Telefonda
+
+Sayt telefonda tam işləyir və tətbiq kimi quraşdırılır: iPhone-da Safari → Paylaş → **Ana ekrana əlavə et**; Android-də Chrome → **Quraşdır**. Bir dəfə açılmış səhifələr internetsiz də açılır; canlı məlumat həmişə serverdən gəlir.
+
 ## Docker ilə başlamaq (tövsiyə olunur)
 
 ```bash

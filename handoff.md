@@ -123,6 +123,18 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - [x] Assistant topics map by e360 cause class (`CLASS_TOPICS`), falling back to the cause text (8 Dec).
 
 
+## 2026-12-08 (afternoon) · Installers, mobile, PWA, tariff
+
+- **Windows/macOS/Linux:** double-click launchers in the repo root and standalone apps (`desktop/`, PyInstaller). CI
+  `.github/workflows/desktop.yml` (push to `ci/**`, tags `v*`): Windows install + exe smoke, Linux launcher, Docker amd64.
+  No macOS runners (10× minutes on the free plan); the Mac app is built locally (`python desktop/build.py`) and uploaded
+  to the release by hand. Unsigned: SmartScreen/Gatekeeper warnings are expected (README says how to open).
+- **Mobile + PWA:** phone menu, full-screen finding sheet, list layouts, installable app (manifest, `web/public/sw.js`,
+  never caches `/api`, versioned per build). Not yet checked on a real iPhone (keyboard lift, safe areas).
+- **Tariff resolved:** 0.125 AZN/kWh = Tariff Council decision No. 19 (29 Dec 2024), non-household "other", incl. VAT.
+- **Overlapping rows:** benched three fixes; all cost recall on real buildings, so they stay off (ml/README.md).
+- **Qwen on the live server:** not installed on purpose (2 vCPU shared, 1.5 GB free; the model needs ~2.6 GB). Works locally with Ollama.
+
 ## 2026-12-08 (day) · Sample + progress, honest early warning, PDF report, portfolio, batch + Docker
 
 - **Try with sample + progress screen:** "Nümunə ilə sına" (empty page and upload dialog) runs the organizers' 2025 file
