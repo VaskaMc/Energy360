@@ -5,15 +5,15 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.SystemBarStyle;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.CapConfig;
 
 /**
  * Energy360 is the live web app (server.url in capacitor.config.json) in a native shell.
- * Capacitor does the rest: the offline page (server.errorPath), the back button (@capacitor/app)
- * and the system bar insets (SystemBars). This class only adds file downloads, which a WebView
- * does not do by itself.
+ * Capacitor shows the bundled offline page (server.errorPath) and pads the page for the system
+ * bars (SystemBars). This class adds the back button and file downloads.
  */
 public class MainActivity extends BridgeActivity {
 
@@ -22,6 +22,26 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // Light icons on transparent bars over the night window background (#08141a).
         EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
+
+        // Back walks the page history; with nothing left to go back to, Android's default (leave the app).
+        getOnBackPressedDispatcher().addCallback(
+            this,
+            new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    WebView webView = bridge != null ? bridge.getWebView() : null;
+                    // From the offline page, going back would only retry the page that failed.
+                    boolean offline = webView != null && webView.getUrl() != null && webView.getUrl().equals(bridge.getErrorUrl());
+                    if (webView != null && webView.canGoBack() && !offline) {
+                        webView.goBack();
+                    } else {
+                        setEnabled(false);
+                        getOnBackPressedDispatcher().onBackPressed();
+                        setEnabled(true);
+                    }
+                }
+            }
+        );
     }
 
     @Override

@@ -45,7 +45,8 @@ async function page() {
   return targets.find((t) => t.type === "page") ?? null;
 }
 
-async function evaluate(expression) {
+// One DevTools Protocol command to the app's page.
+async function cdp(method, params = {}) {
   const target = await page();
   if (!target) throw new Error("no WebView page");
   const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -59,14 +60,24 @@ async function evaluate(expression) {
       if (msg.id === 1) resolve(msg);
     };
   });
-  ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
-  const msg = await Promise.race([reply, sleep(15_000).then(() => ({ error: { message: "evaluate timed out" } }))]);
+  ws.send(JSON.stringify({ id: 1, method, params }));
+  const msg = await Promise.race([reply, sleep(15_000).then(() => ({ error: { message: `${method} timed out` } }))]);
   ws.close();
   if (msg.error) throw new Error(msg.error.message);
-  if (msg.result.exceptionDetails) throw new Error(msg.result.exceptionDetails.text);
-  return msg.result.result.value;
+  return msg.result;
 }
 
+async function evaluate(expression) {
+  const result = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+  return result.result.value;
+}
+
+const resumed = () => adb("shell", "dumpsys", "activity", "activities", "|", "grep", "-E", "'topResumedActivity|mResumedActivity'", "||", "true");
+const network = (on) => {
+  adb("shell", "cmd", "connectivity", "airplane-mode", on ? "disable" : "enable");
+  for (const radio of ["wifi", "data"]) adb("shell", "svc", radio, on ? "enable" : "disable");
+};
 const pageUrl = async () => (await page())?.url ?? "";
 const start = () => adb("shell", "am", "start", "-W", "-n", `${PKG}/.MainActivity`);
 
@@ -90,8 +101,9 @@ check(info.ua.includes("Energy360Android"), "user agent carries Energy360Android
 await sleep(3000);
 shot("1-online");
 
-// 2. Back button goes back in the page history instead of closing the app.
-await evaluate(`location.href = ${JSON.stringify(SITE + "/forecast/")}; true`).catch(() => {});
+// 2. Back walks the page history; at the first page it leaves the app.
+// (Page.navigate is a browser-initiated navigation: a script one without a tap would be skipped by back.)
+await cdp("Page.navigate", { url: SITE + "/forecast/" });
 await until("/forecast/", async () => (await pageUrl()).startsWith(SITE + "/forecast"));
 await sleep(2000);
 adb("shell", "input", "keyevent", "KEYCODE_BACK");
@@ -100,6 +112,13 @@ const back = await until("back navigation", async () => {
   return url && !url.includes("/forecast") ? url : null;
 }, 30_000).catch((err) => String(err));
 check(back === SITE + "/" || back === SITE, `back button returned to ${back}`);
+await sleep(1500);
+adb("shell", "input", "keyevent", "KEYCODE_BACK");
+await sleep(2000);
+const top = resumed();
+check(!top.includes(PKG), `back on the first page left the app (${top.split("\n")[0].trim()})`);
+start();
+await sleep(2000);
 
 // 3. A blob download, made the way web/lib/api.ts download() makes it, lands in Download/Energy360.
 const name = `energy360-smoke-${Date.now()}.csv`;
@@ -120,22 +139,43 @@ if (saved) check(adb("shell", "cat", `/sdcard/Download/Energy360/${name}`).inclu
 await sleep(2000);
 shot("2-download");
 
-// 4. No connection: the bundled offline page, then back to the site by itself when the network returns.
-adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
+// 4. No connection. With the site's service worker cache (a visit happened above) the cached site opens;
+// on a first launch with nothing cached, the bundled offline page opens, and the app returns to the site
+// by itself when the network comes back.
+network(false);
 await sleep(5000);
 adb("shell", "am", "force-stop", PKG);
 start();
-await until("the offline page", async () => (await pageUrl()) === OFFLINE_PAGE, 60_000);
-await sleep(1500);
-const offline = await evaluate(`({ title: document.getElementById("title").textContent, online: navigator.onLine })`);
-console.log("offline page:", JSON.stringify(offline));
-check(offline.title === "İnternet bağlantısı yoxdur", `offline page says "${offline.title}" (navigator.onLine=${offline.online})`);
-shot("3-offline");
-adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
+await sleep(8000);
+const cached = await pageUrl().catch(() => "");
+const probe = await evaluate(`fetch("${SITE}/sw.js?probe=" + Date.now(), { cache: "no-store" }).then(() => "up", () => "down")`).catch((e) => String(e));
+console.log(`offline, warm cache: page ${cached || "(none)"}, network ${probe}`);
+shot("3-offline-cached");
+
+adb("shell", "pm", "clear", PKG);
+start();
+const offlineUrl = await until("the offline page", async () => {
+  const url = await pageUrl();
+  return url === OFFLINE_PAGE || url.startsWith(SITE) ? url : null;
+}, 60_000).catch(() => "");
+check(offlineUrl === OFFLINE_PAGE, `first launch offline shows the bundled page (${offlineUrl || "nothing"})`);
+if (offlineUrl === OFFLINE_PAGE) {
+  await sleep(1500);
+  const offline = await evaluate(`({ title: document.getElementById("title").textContent, online: navigator.onLine })`);
+  console.log("offline page:", JSON.stringify(offline));
+  check(offline.title === "İnternet bağlantısı yoxdur", `offline page says "${offline.title}" (navigator.onLine=${offline.online})`);
+  shot("4-offline-page");
+  adb("shell", "input", "keyevent", "KEYCODE_BACK");
+  await sleep(2000);
+  check(!resumed().includes(PKG), "back on the offline page left the app");
+  start();
+  await sleep(1500);
+}
+network(true);
 const recovered = await until("recovery", async () => (await pageUrl()).startsWith(SITE), 90_000).catch(() => false);
 check(Boolean(recovered), "the app returned to the site by itself when the network came back");
-await sleep(4000);
-shot("4-recovered");
+await sleep(5000);
+shot("5-recovered");
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
 process.exit(failures ? 1 : 0);
