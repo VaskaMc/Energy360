@@ -25,7 +25,8 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         keepPageClearOfSystemBars();
 
-        // Back walks the page history; with nothing left to go back to, Android's default (leave the app).
+        // Back walks the page history; with nothing left to go back to, the app goes to the background
+        // (what Android 12+ does for an app's first screen, kept as is: the page stays where it was).
         getOnBackPressedDispatcher().addCallback(
             this,
             new OnBackPressedCallback(true) {
@@ -37,9 +38,7 @@ public class MainActivity extends BridgeActivity {
                     if (webView != null && webView.canGoBack() && !offline) {
                         webView.goBack();
                     } else {
-                        setEnabled(false);
-                        getOnBackPressedDispatcher().onBackPressed();
-                        setEnabled(true);
+                        moveTaskToBack(true);
                     }
                 }
             }

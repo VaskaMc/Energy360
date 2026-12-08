@@ -152,7 +152,7 @@ async function cdp(method, params = {}) {
 
 async function evaluate(expression) {
   const result = await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-  if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
   return result.result.value;
 }
 
@@ -165,6 +165,17 @@ const network = (on) => {
   for (const radio of ["wifi", "data"]) adb("shell", "svc", radio, on ? "enable" : "disable");
 };
 const pageUrl = async () => (await page())?.url ?? "";
+// The DevTools target URL shows a browser-initiated navigation as soon as it starts, so waits that
+// matter read location from the committed document instead.
+const committed = (test) => evaluate(`document.readyState === "complete" && (${test}) ? location.href : ""`);
+// A step that throws is one failed check; the next steps still run (and still take their screenshots).
+async function step(name, fn) {
+  try {
+    await fn();
+  } catch (err) {
+    check(false, `${name}: ${err.message}`);
+  }
+}
 const start = () => adb("shell", "am", "start", "-W", "-n", `${PKG}/.MainActivity`);
 
 // 1. Install and open: the live site loads inside the app.
@@ -196,98 +207,106 @@ const safeArea = await evaluate(`(() => {
 check(safeArea === "0px 0px", `the page gets zero safe-area insets, so nothing is padded twice (${safeArea})`);
 
 // 1b. System bars in the site's dark theme (default) and light theme (localStorage e360.theme, as the menu toggle sets it).
-await sleep(3000);
-checkSystemBars("1-dark", "dark");
-await evaluate("localStorage.setItem('e360.theme', 'light'); true");
-await cdp("Page.reload");
-await until("the light theme", () => evaluate("document.readyState === 'complete' && document.documentElement.dataset.theme === 'light' && document.body.innerText.trim().length > 40"));
-await sleep(3000);
-const lightPage = checkSystemBars("2-light", "light");
-check(luma(lightPage.rgb) > 150, `the light theme is on screen (page ${lightPage.colour})`);
-await evaluate("localStorage.removeItem('e360.theme'); true");
-await cdp("Page.reload");
-await until("the dark theme again", () => evaluate("document.readyState === 'complete' && document.documentElement.dataset.theme === 'dark' && document.body.innerText.trim().length > 40"));
-await sleep(1500);
+await step("system bars", async () => {
+  await sleep(3000);
+  checkSystemBars("1-dark", "dark");
+  await evaluate("localStorage.setItem('e360.theme', 'light'); true");
+  await cdp("Page.reload");
+  await until("the light theme", () => evaluate("document.readyState === 'complete' && document.documentElement.dataset.theme === 'light' && document.body.innerText.trim().length > 40"));
+  await sleep(3000);
+  const lightPage = checkSystemBars("2-light", "light");
+  check(luma(lightPage.rgb) > 150, `the light theme is on screen (page ${lightPage.colour})`);
+  await evaluate("localStorage.removeItem('e360.theme'); true");
+  await cdp("Page.reload");
+  await until("the dark theme again", () => evaluate("document.readyState === 'complete' && document.documentElement.dataset.theme === 'dark' && document.body.innerText.trim().length > 40"));
+  await sleep(1500);
+});
 
 // 2. Back walks the page history; at the first page it leaves the app.
 // (Page.navigate is a browser-initiated navigation: a script one without a tap would be skipped by back.)
-await cdp("Page.navigate", { url: SITE + "/forecast/" });
-await until("/forecast/", async () => (await pageUrl()).startsWith(SITE + "/forecast"));
-await sleep(2000);
-adb("shell", "input", "keyevent", "KEYCODE_BACK");
-const back = await until("back navigation", async () => {
-  const url = await pageUrl();
-  return url && !url.includes("/forecast") ? url : null;
-}, 30_000).catch((err) => String(err));
-check(back === SITE + "/" || back === SITE, `back button returned to ${back}`);
-await sleep(1500);
-adb("shell", "input", "keyevent", "KEYCODE_BACK");
-await sleep(2000);
-const top = resumed();
-check(top !== "" && !top.includes(PKG), `back on the first page left the app (${top.split("\n")[0].trim()})`);
-start();
-await sleep(2000);
+await step("back button", async () => {
+  await cdp("Page.navigate", { url: SITE + "/forecast/" });
+  await until("/forecast/", () => committed(`location.pathname.startsWith("/forecast")`));
+  await sleep(2000);
+  adb("shell", "input", "keyevent", "KEYCODE_BACK");
+  const back = await until("back navigation", () => committed(`location.pathname === "/"`), 45_000).catch((err) => String(err));
+  check(back === SITE + "/", `back button returned to ${back}`);
+  await sleep(2500);
+  adb("shell", "input", "keyevent", "KEYCODE_BACK");
+  await sleep(2500);
+  const top = resumed();
+  check(top !== "" && !top.includes(PKG), `back on the first page left the app (${top.split("\n")[0].trim()})`);
+  start();
+  await sleep(2000);
+});
 
 // 3. A blob download, made the way web/lib/api.ts download() makes it, lands in Download/Energy360.
-const name = `energy360-smoke-${Date.now()}.csv`;
-await evaluate(`(() => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["bina,itki\\nsmoke,1\\n"], { type: "text/csv" }));
-  a.download = ${JSON.stringify(name)};
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  return true;
-})()`);
-const saved = await until("the downloaded file", () => {
-  const list = adb("shell", "ls", "/sdcard/Download/Energy360/ 2>/dev/null || true");
-  return list.includes(name) ? list : null;
-}, 30_000).catch(() => "");
-check(saved.includes(name), `blob download saved as Download/Energy360/${name}`);
-if (saved) check(adb("shell", "cat", `/sdcard/Download/Energy360/${name}`).includes("smoke,1"), "downloaded file has the right content");
-await sleep(2000);
-shot("3-download");
+await step("download", async () => {
+  const name = `energy360-smoke-${Date.now()}.csv`;
+  await evaluate(`(() => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["bina,itki\\nsmoke,1\\n"], { type: "text/csv" }));
+    a.download = ${JSON.stringify(name)};
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return true;
+  })()`);
+  const saved = await until("the downloaded file", () => {
+    const list = adb("shell", "ls", "/sdcard/Download/Energy360/ 2>/dev/null || true");
+    return list.includes(name) ? list : null;
+  }, 30_000).catch(() => "");
+  check(saved.includes(name), `blob download saved as Download/Energy360/${name}`);
+  if (saved) check(adb("shell", "cat", `/sdcard/Download/Energy360/${name}`).includes("smoke,1"), "downloaded file has the right content");
+  await sleep(2000);
+  shot("3-download");
+});
 
 // 4. No connection. With the site's service worker cache (a visit happened above) the cached site opens;
 // on a first launch with nothing cached, the bundled offline page opens, and the app returns to the site
 // by itself when the network comes back.
-network(false);
-await sleep(5000);
-adb("shell", "am", "force-stop", PKG);
-start();
-await sleep(8000);
-const cached = await pageUrl().catch(() => "");
-const probe = await evaluate(`fetch("${SITE}/sw.js?probe=" + Date.now(), { cache: "no-store" }).then(() => "up", () => "down")`).catch((e) => String(e));
-console.log(`offline, warm cache: page ${cached || "(none)"}, network ${probe}`);
-shot("4-offline-cached");
-
-adb("shell", "pm", "clear", PKG);
-start();
-// While the failing load is in flight the page still reports the site's URL, so wait for the page itself.
-const offlineUrl = await until("the offline page", async () => ((await pageUrl()) === OFFLINE_PAGE ? OFFLINE_PAGE : null), 60_000)
-  .catch(async () => `not shown, page is ${await pageUrl().catch(() => "(none)")}`);
-check(offlineUrl === OFFLINE_PAGE, `first launch offline shows the bundled page (${offlineUrl})`);
-if (offlineUrl === OFFLINE_PAGE) {
-  await sleep(1500);
-  const offline = await evaluate(`({ title: document.getElementById("title").textContent, online: navigator.onLine, logo: !!document.querySelector("svg.logo") })`);
-  console.log("offline page:", JSON.stringify(offline));
-  check(offline.title === "İnternet bağlantısı yoxdur", `offline page says "${offline.title}" (navigator.onLine=${offline.online})`);
-  check(offline.logo, "offline page has its logo");
-  shot("5-offline-page");
-  adb("shell", "input", "keyevent", "KEYCODE_BACK");
-  await sleep(2000);
-  const front = resumed();
-  check(front !== "" && !front.includes(PKG), "back on the offline page left the app");
+await step("offline", async () => {
+  network(false);
+  await sleep(5000);
+  adb("shell", "am", "force-stop", PKG);
   start();
-  await sleep(1500);
-}
-network(true);
-const recovered = await until("the site after the network came back", async () => {
-  if (!(await pageUrl()).startsWith(SITE)) return false;
-  return evaluate("document.readyState === 'complete' && document.title === 'Energy360' && document.body.innerText.trim().length > 40");
-}, 120_000).catch(() => false);
-check(Boolean(recovered), "the app returned to the site by itself when the network came back");
-await sleep(4000);
-shot("6-recovered");
+  await sleep(8000);
+  const cached = await pageUrl().catch(() => "");
+  const probe = await evaluate(`fetch("${SITE}/sw.js?probe=" + Date.now(), { cache: "no-store" }).then(() => "up", () => "down")`).catch((e) => String(e));
+  console.log(`offline, warm cache: page ${cached || "(none)"}, network ${probe}`);
+  shot("4-offline-cached");
+
+  adb("shell", "pm", "clear", PKG);
+  start();
+  // While the failing load is in flight the page still reports the site's URL, so wait for the page itself.
+  const offlineUrl = await until(
+    "the offline page",
+    () => committed(`location.href === ${JSON.stringify(OFFLINE_PAGE)} && !!document.getElementById("title")`),
+    60_000,
+  ).catch(async () => `not shown, page is ${await pageUrl().catch(() => "(none)")}`);
+  check(offlineUrl === OFFLINE_PAGE, `first launch offline shows the bundled page (${offlineUrl})`);
+  if (offlineUrl === OFFLINE_PAGE) {
+    await sleep(1500);
+    const offline = await evaluate(`({ title: document.getElementById("title").textContent, online: navigator.onLine, logo: !!document.querySelector("svg.logo") })`);
+    console.log("offline page:", JSON.stringify(offline));
+    check(offline.title === "İnternet bağlantısı yoxdur", `offline page says "${offline.title}" (navigator.onLine=${offline.online})`);
+    check(offline.logo, "offline page has its logo");
+    shot("5-offline-page");
+    adb("shell", "input", "keyevent", "KEYCODE_BACK");
+    await sleep(2000);
+    const front = resumed();
+    check(front !== "" && !front.includes(PKG), "back on the offline page left the app");
+    start();
+    await sleep(1500);
+  }
+  network(true);
+  const recovered = await until("the site after the network came back", async () => {
+    if (!(await pageUrl()).startsWith(SITE)) return false;
+    return evaluate("document.readyState === 'complete' && document.title === 'Energy360' && document.body.innerText.trim().length > 40");
+  }, 120_000).catch(() => false);
+  check(Boolean(recovered), "the app returned to the site by itself when the network came back");
+  await sleep(4000);
+  shot("6-recovered");
+});
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
 process.exit(failures ? 1 : 0);
