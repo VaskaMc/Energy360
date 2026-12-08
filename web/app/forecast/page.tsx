@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CountUp } from "@/components/Motion";
 import { get } from "@/lib/api";
 import { causeTitle } from "@/lib/causes";
-import { alarmDay, azn, day, ewReason, kwh, num, pctPoints, period } from "@/lib/format";
+import { alarmDay, approx, azn, day, ewReason, kwh, num, pctPoints, period } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Forecast, Trajectory } from "@/lib/types";
 import { Legend, LineChart, CHART } from "@/components/charts";
@@ -52,7 +52,11 @@ export default function ForecastPage() {
     <div className="space-y-6">
       <PageHeader
         title="Əvvəlcədən xəbər verin."
-        sub="Üç sual: itkini nə qədər tez tutmaq olardı, açıq problem hara gedir, gələn ay nə qədər enerji və pul lazım olacaq."
+        sub={
+          ew && ewItems.length > 0
+            ? `Energy360 ilin əvvəlindən bu binada işləsəydi, ${ewItems.length} itkidən ${ewAlerted.length} dənəsi barədə vaxtında xəbər verərdi və təxminən ${approx(ewSaved)} AZN qənaət olunardı.`
+            : "İtkini nə qədər tez tutmaq olardı, açıq problem hara gedir, gələn ay nə qədər enerji və pul lazım olacaq."
+        }
       />
 
       {missing && <Notice tone="info">Proqnoz xidməti bu serverdə hələ aktiv deyil.</Notice>}

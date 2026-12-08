@@ -115,7 +115,7 @@ def plain(e: dict) -> dict:
     per = R.period(e["start_date"], e["end_date"]).replace(" ", " ")
     fact = f"{R.az_cap(per)}, {when}" + (f": gözləniləndən {pct} % çox" if pct else "")
     chart = f"{R.az_cap(when)} bina gözləniləndən {pct} % çox enerji işlədib" if pct else f"{R.az_cap(when)}: faktiki və gözlənilən sərf"
-    proof = [_text(p) for p in R.plain_evidence(e) if "Siqnalın gücü" not in p]
+    proof = [_text(p) for p in R.plain_evidence(e) if not p.startswith("Etibarlılıq:")]
     also = None  # the model is torn: name the other likely cause too
     ranked = [c for c in (e.get("causes") or []) if c.get("p") is not None]
     if ranked and ranked[0]["p"] < 0.6:
@@ -133,3 +133,10 @@ def plain(e: dict) -> dict:
         proof=proof,
         confidence=CONFIDENCE.get(e.get("confidence") or "", None),
     )
+
+
+def approx(v: float) -> float:
+    """A number for a sentence: 2 697 → 2 700, 613 → 610. Tables and exports keep the exact value."""
+    a = abs(v)
+    step = 100 if a >= 1000 else 10 if a >= 100 else 1
+    return round(v / step) * step

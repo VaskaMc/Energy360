@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { CountUp } from "@/components/Motion";
 import { post } from "@/lib/api";
-import { azn, kwh, num, pct } from "@/lib/format";
+import { approx, azn, kwh, num, pct } from "@/lib/format";
+import { exposureKwh } from "@/lib/recurrence";
 import { useApp } from "@/lib/store";
 import type { SimResult } from "@/lib/types";
 import { Button, Card, Empty, Label, Notice, PageHeader, Segmented } from "@/components/ui";
@@ -53,7 +54,7 @@ function Slider({ label, value, min, max, step, onChange, fmt }: { label: string
 }
 
 export default function SavingsPage() {
-  const { analysisId, summary } = useApp();
+  const { analysisId, summary, episodes } = useApp();
   const [o, setO] = useState<Opts>(DEFAULTS);
   const [preset, setPreset] = useState("base");
   const [r, setR] = useState<SimResult | null>(null);
@@ -76,13 +77,18 @@ export default function SavingsPage() {
   if (!summary) return <Empty title="Əvvəlcə fayl yükləyin" body="Qənaət hesabı tapılmış artıq sərfiyyata əsaslanır." />;
   const set = (p: Partial<Opts>) => setO((x) => ({ ...x, ...p }));
   const tariff = summary.building.tariff;
+  const nextYear = episodes.filter((e) => e.decision?.status !== "rejected").reduce((s, e) => s + exposureKwh(e), 0);
   const payback = r && r.recurring_net_azn > 0 ? (r.integration_azn / r.recurring_net_azn) * 12 : null;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Qənaəti sübut edin."
-        sub="Hansı tapıntı təsdiqlənib, düzəldilib və sayğacla ölçülüb; düzəldilməsə gələn il nə qədər itki gözlənilir; bu yanaşma portfelə tətbiq olunsa nə qazanılır."
+        sub={
+          nextYear > 0
+            ? `Heç nə düzəldilməsə, gələn il bu binada təxminən ${approx(nextYear * tariff)} AZN-lik itki təkrarlanacaq. Aşağıda: nə təsdiqlənib, nə düzəldilib, nə sayğacla ölçülüb.`
+            : "Hansı tapıntı təsdiqlənib, düzəldilib və sayğacla ölçülüb; düzəldilməsə gələn il nə qədər itki gözlənilir."
+        }
       />
 
       <SavingsLedger />

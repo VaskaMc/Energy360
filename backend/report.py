@@ -1088,7 +1088,7 @@ def plain_evidence(e: dict) -> list[str]:
         )
     z = e.get("signal_z")
     if z is not None and e.get("confidence"):
-        out.append(f"Siqnalın gücü z{NBSP}={NBSP}{num(z, 0)}: etibarlılıq {t(e['confidence'])}.")
+        out.append(f"Etibarlılıq: {t(e['confidence'])} (siqnalın gücü {num(z, 0)}).")
     return out
 
 
@@ -1172,7 +1172,12 @@ def who(e) -> str:
 
 
 def steps(e) -> list[str]:
-    """Work-order steps: the cause class's action (split as the episode detail route does)."""
+    """Work-order steps in plain words (backend/plain.py), the same ones the app shows; the engine's own action
+    text is the fallback for a class without a template."""
+    from .plain import DO
+
+    if e.get("cause_class") in DO:
+        return list(DO[e["cause_class"]])
     return [az_cap(s.strip().rstrip(".")) + "." for s in (e.get("action") or "").split(";") if s.strip()] or ["Səbəbi yerində yoxlayın."]
 
 
@@ -1337,7 +1342,9 @@ def _summary(R, S):
     st += [Anchor("summary", "Xülasə")]
     n = len(R.live)
     if n:
-        st.append(Paragraph(f"{num(n)} tapıntı: {kwh(R.excess)} artıq sərf", S["h1"]))
+        from .plain import approx
+
+        st.append(Paragraph(f"Bu bina təxminən {num(approx(R.excess * R.tariff))}{NBSP}AZN-lik elektrik enerjisini boşa sərf edib", S["h1"]))
     else:
         st.append(Paragraph("Artıq sərf dövrü tapılmayıb", S["h1"]))
     st.append(Spacer(1, 10))
@@ -1362,11 +1369,29 @@ def _summary(R, S):
         lo, base, hi = R.scen
         st.append(Spacer(1, 8))
         st.append(Paragraph(
-            f"Qənaət ssenarisi (bölmə 04): ildə <font color='#1f7a55'><b>{num(lo['azn'])}–{azn(hi['azn'])}</b></font>, "
+            f"Qənaət ssenarisi (Qənaət bölməsi): ildə <font color='#1f7a55'><b>{num(lo['azn'])}–{azn(hi['azn'])}</b></font>, "
             f"əsas ssenari {azn(base['azn'])}.", S["body"]))
     if not n:
         return st
-    st += [Spacer(1, 22), Eyebrow("Tapıntılar bir baxışda", INK3, space_after=7)]
+    from .plain import plain
+
+    rows = []
+    for i, e in list(enumerate(R.live, 1))[:3]:
+        pl = plain(e)
+        rows.append([
+            Paragraph(f"<font name='Spartan-Light' size='13' color='#c8442f'>{i}</font>", S["cell"]),
+            Paragraph(f"<font name='Spartan-Medium' color='#08141a'>{t(pl['what'])}.</font><br/>{t(pl['steps'][0])}<br/>"
+                      f"<font color='#5d6c71'>{t(pl['fact'])}. İcraçı: {t(pl['who'])}</font>", S["step"]),
+            Paragraph(f"<font color='#c8442f'>≈ {azn(approx(e['excess_kwh'] * R.tariff))}</font>", S["cell_r"]),
+        ])
+    ft = Table(rows, colWidths=[26, CW - 26 - 92, 92])
+    ft.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                            ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                            ("LINEABOVE", (0, 0), (-1, 0), 0.6, LINE_STRONG), ("LINEBELOW", (0, 0), (-1, -2), 0.4, LINE)]))
+    st += [Spacer(1, 12), KeepTogether([Paragraph("<font name='Spartan-Medium' color='#08141a'>Əvvəlcə bunları edin</font>", S["body"]), Spacer(1, 6), ft,
+                                        Spacer(1, 5), Paragraph("Ən baha üç itki və hər birinin ilk addımı. Səbəblər sayğac məlumatından çıxarılan "
+                                                                "ehtimaldır: hər birini yerində yoxlayın.", S["tiny"])])]
+    st += [Spacer(1, 12), Eyebrow("Tapıntılar bir baxışda", INK3, space_after=6)]
     mx = max(e["excess_kwh"] for e in R.live)
     head = [Paragraph(x, S[s]) for x, s in (("№", "cell_h"), ("Səbəb, dövr", "cell_h"), ("", "cell_h"), ("kVt·saat", "cell_hr"),
                                              ("AZN", "cell_hr"), ("Prioritet", "cell_h"), ("Qərar", "cell_h"))]
@@ -1392,7 +1417,7 @@ def _summary(R, S):
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
         ("RIGHTPADDING", (4, 0), (4, -1), 10),
-        ("TOPPADDING", (0, 0), (-1, -1), 5.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
+        ("TOPPADDING", (0, 0), (-1, -1), 4.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5),
         ("LINEBELOW", (0, 0), (-1, 0), 0.6, LINE_STRONG),
         ("LINEBELOW", (0, 1), (-1, -2), 0.4, LINE),
         ("LINEABOVE", (0, -1), (-1, -1), 0.6, LINE_STRONG),
@@ -1402,21 +1427,6 @@ def _summary(R, S):
     st.append(Paragraph(
         "Prioritet: düzəldilməsə gələn il gözlənilən itki (bu ilki artıq sərf × təkrarlanma ehtimalı) bütün tapıntıların artıq sərfinin "
         "≥ 10 %-i olduqda yüksək, ≥ 3 %-i olduqda orta. Səbəbin adına toxunsanız, tapıntının səhifəsi açılır.", S["tiny"]))
-    first = [(i, e) for i, e in enumerate(R.live, 1) if priority(R, e)[0] == "Yüksək"][:4]
-    if first:
-        rows = []
-        for i, e in first:
-            rows.append([
-                Paragraph(f"<font name='Spartan-Light' size='13' color='#c8442f'>{i}</font>", S["cell"]),
-                Paragraph(f"{t(az_text(steps(e)[0]))}<br/><font color='#5d6c71'>{t(who(e))} · {t(cause_title(e))}</font>", S["step"]),
-                Paragraph(f"<font color='#1f7a55'>≈ {azn(R.exposure[e['ep_id']] * R.tariff)}/il</font>", S["cell_r"]),
-            ])
-        ft = Table(rows, colWidths=[26, CW - 26 - 92, 92])
-        ft.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                                ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-                                ("LINEABOVE", (0, 0), (-1, 0), 0.6, LINE_STRONG), ("LINEBELOW", (0, 0), (-1, -2), 0.4, LINE)]))
-        st += [Spacer(1, 22), KeepTogether([Eyebrow("Birinci növbədə", INK3, space_after=7), ft, Spacer(1, 5), Paragraph(
-            "Yüksək prioritetli iş tapşırıqları, ilk addım. Məbləğ: düzəldilsə gələn il qarşısı alınan itki (təxmini).", S["tiny"])])]
     return st
 
 
@@ -1577,6 +1587,12 @@ def _work_order_box(R, e, S, note=""):
     return tbl
 
 
+def _plain(e):
+    from .plain import plain
+
+    return plain(e)
+
+
 def _finding(R, S, i, e):
     st = [PageBreak(), Anchor(f"ep{e['ep_id']}", f"{i} · {cause_title(e)}", level=1)]
     head_right = [
@@ -1584,7 +1600,7 @@ def _finding(R, S, i, e):
         Spacer(1, 3),
         Paragraph(t(cause_title(e)), S["title"]),
         Spacer(1, 4),
-        Paragraph(t(e.get("equipment_hint") or ""), S["small"]),
+        Paragraph(t(_plain(e)["what"]) + ".", S["small"]),
     ]
     head = Table([[Paragraph(f"<font color='#c8442f'>{i}</font>", ParagraphStyle("big", fontName="Spartan-Light", fontSize=38, leading=38)), head_right]],
                  colWidths=[58, CW - 58])
@@ -1597,7 +1613,7 @@ def _finding(R, S, i, e):
     if ew and ew.get("lead_days") is not None and not chronic:
         last = ("Erkən siqnal", f"{ordinal(math.floor(ew['lead_days']) + 1)} gün", f"canlı rejimdə, {num(span)} günlük dövrün", INFO)
     elif e.get("signal_z") is not None:
-        last = ("Siqnalın gücü", f"z{NBSP}{num(e['signal_z'])}", f"etibarlılıq {e.get('confidence') or '–'}", INK)
+        last = ("Etibarlılıq", az_cap(e.get("confidence") or "–"), f"siqnalın gücü {num(e['signal_z'])}", INK)
     else:
         last = ("Günün hissəsi", e["part_of_day"], "", INK)
     st.append(_kpis([
@@ -1855,7 +1871,7 @@ def _work_order_story(R, S, e, chart_h):
     stl, sc = STATUS[status_of(e)]
     save = R.exposure.get(e["ep_id"], 0.0)
     st = [Spacer(1, 20), Eyebrow(f"{R.name} · {period(e['start_date'], e['end_date'])} · {e['part_of_day']}", INK4, 6.8, 6),
-          Paragraph(t(cause_title(e)), S["title"]), Spacer(1, 3), Paragraph(t(az_text(e.get("cause") or "")), S["small"]), Spacer(1, 10)]
+          Paragraph(t(cause_title(e)), S["title"]), Spacer(1, 3), Paragraph(t(_plain(e)["what"]) + ".", S["small"]), Spacer(1, 10)]
     spec = [
         ("Artıq sərf", kwh(e["excess_kwh"]), MERCAN),
         ("Dəyəri", azn(e["excess_kwh"] * R.tariff), INK),
