@@ -53,7 +53,8 @@ MSG = {
     "browser": ("Brauzer açılır. Açılmasa, bu ünvanı brauzerə yazın: {url}",
                 "Opening the browser. If it does not open, type this address in your browser: {url}"),
     "stop_console": ("Dayandırmaq üçün bu pəncərəni bağlayın və ya Ctrl+C basın.", "To stop, close this window or press Ctrl+C."),
-    "already": ("Energy360 artıq işləyir: {url} (brauzerdə açılır).", "Energy360 is already running: {url} (opening it)."),
+    "already": ("Energy360 artıq işləyir: {url}", "Energy360 is already running: {url}"),
+    "already_open": ("Energy360 artıq işləyir: {url} (brauzerdə açılır).", "Energy360 is already running: {url} (opening it)."),
     "port_moved": ("{port} portu başqa proqram tərəfindən tutulub, {new} portu istifadə olunur.",
                    "Port {port} is used by another program, using port {new}."),
     "no_port": ("{a}–{b} portlarının hamısı məşğuldur. Başqa proqramları bağlayın və ya ENERGY360_PORT ilə başqa port seçin.",
@@ -442,7 +443,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.headless and is_energy360(args.port):
         url = f"http://127.0.0.1:{args.port}/"
-        say(t("already", url=url))
+        say(t("already_open" if browser else "already", url=url))
         if browser:
             open_browser(url)
         return 0

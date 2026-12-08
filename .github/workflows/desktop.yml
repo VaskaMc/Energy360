@@ -76,6 +76,14 @@ jobs:
           python desktop/smoke.py --url http://127.0.0.1:8781 --second-run --wait 900
           --episodes $env:EXPECT_EPISODES --excess $env:EXPECT_EXCESS --log "$env:RUNNER_TEMP\launcher-console.log"
           --launch (Join-Path $env:ODD 'Energy360\Energy360-Windows.bat')
+      - name: Launcher - without Python it prints the download hint (exit 9)
+        run: |
+          $env:PATH = 'C:\Windows\System32'
+          $env:ENERGY360_NO_PAUSE = '1'
+          $out = C:\Windows\System32\cmd.exe /d /c (Join-Path $env:ODD 'Energy360\Energy360-Windows.bat') | Out-String
+          $code = $LASTEXITCODE
+          Write-Output $out
+          if ($code -ne 9 -or $out -notmatch 'python\.org/downloads') { throw "expected exit 9 and the python.org hint, got $code" }
 
       - name: App - PyInstaller build and zip
         env:
@@ -95,13 +103,19 @@ jobs:
           python -m zipfile -e dist\Energy360-Windows-x64.zip $app
           python desktop/smoke.py --url http://127.0.0.1:8790 --occupy --quit --wait 300 `
             --episodes $env:EXPECT_EPISODES --excess $env:EXPECT_EXCESS --log "$env:RUNNER_TEMP\app-stdout.log" `
-            --launch (Join-Path $app 'Energy360\Energy360.exe')
+            --screenshot "$env:RUNNER_TEMP\energy360-window.png" --launch (Join-Path $app 'Energy360\Energy360.exe')
       - uses: actions/upload-artifact@v4
         with:
           name: Energy360-Windows-x64
           path: dist/Energy360-Windows-x64.zip
           if-no-files-found: error
           compression-level: 0
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Energy360-Windows-window-screenshot
+          path: ${{ runner.temp }}/energy360-window.png
+          if-no-files-found: warn
           retention-days: 5
 
       - name: README path - checks

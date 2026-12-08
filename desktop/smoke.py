@@ -10,6 +10,7 @@
   --second-run     after the checks, start the same command again: it must notice the running copy and exit 0
   --quit           stop it the way a user does (Windows: close its window; elsewhere SIGTERM) and require that it ends
   --wait S         seconds to wait for the first answer (first start installs packages: default 900)
+  --screenshot F   Windows: PNG of the app window after the checks
 
 Standard library only; exit code 0 when every check passed.
 """
@@ -132,8 +133,8 @@ def group_alive(pgid):
         return False
 
 
-def close_windows_of(pid):
-    """Post WM_CLOSE to the visible top-level windows of pid and its children (Windows only). Returns how many."""
+def windows_of(pid):
+    """Visible top-level windows (handles) of pid and its child processes. Windows only."""
     import ctypes
     from ctypes import wintypes
 
@@ -159,9 +160,36 @@ def close_windows_of(pid):
         return True
 
     user32.EnumWindows(each, 0)
+    return found
+
+
+def close_windows_of(pid):
+    """Post WM_CLOSE to the app's windows, as clicking the window's X does. Returns how many."""
+    import ctypes
+
+    found = windows_of(pid)
     for hwnd in found:
-        user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
+        ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
     return len(found)
+
+
+def screenshot_of(pid, path):
+    """PNG of the app's window (Windows only): what a user sees after the start."""
+    import ctypes
+    from ctypes import wintypes
+
+    for hwnd in windows_of(pid):
+        r = wintypes.RECT()
+        ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(r))
+        w, h = r.right - r.left, r.bottom - r.top
+        if w < 50 or h < 50:
+            continue
+        ps = (f"Add-Type -AssemblyName System.Drawing; $b = New-Object System.Drawing.Bitmap {w}, {h}; "
+              f"$g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen({r.left}, {r.top}, 0, 0, $b.Size); "
+              f"$b.Save('{path}', [System.Drawing.Imaging.ImageFormat]::Png)")
+        subprocess.run(["powershell", "-NoProfile", "-Command", ps], timeout=60)
+        return Path(path).exists()
+    return False
 
 
 def occupy(port):
@@ -202,6 +230,7 @@ def main():
     ap.add_argument("--second-run", action="store_true")
     ap.add_argument("--quit", action="store_true")
     ap.add_argument("--log", default="")
+    ap.add_argument("--screenshot", default="", help="Windows: save a PNG of the app window after the checks")
     ap.add_argument("--launch", nargs=argparse.REMAINDER, default=[])
     a = ap.parse_args()
     base = a.url.rstrip("/")
@@ -247,6 +276,9 @@ def main():
             print(out[-1500:], flush=True)
             check(r.returncode == 0 and is_energy360(found),
                   f"second start noticed the running copy and exited {r.returncode} in {time.time() - t1:.0f} s")
+        if a.screenshot and proc and WIN:
+            time.sleep(1)
+            print(f"  screenshot {a.screenshot}: {screenshot_of(proc.pid, str(Path(a.screenshot).resolve()))}", flush=True)
         if a.quit and proc:
             t1 = time.time()
             if WIN:
