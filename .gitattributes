@@ -1,0 +1,6 @@
+# launchers: Windows batch files need CRLF, shell scripts LF, whatever the cloning machine uses
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.command text eol=lf
+desktop/windows/*.txt text eol=crlf

@@ -26,3 +26,7 @@ ml/data_server/
 
 # the organizers' 2025 file, shipped for the "try with sample" button
 !backend/samples/*.xlsx
+
+# standalone desktop app builds (desktop/build.py)
+/build/
+/dist/

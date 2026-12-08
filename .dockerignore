@@ -37,3 +37,8 @@ demo-data
 brand
 !brand/logo/svg
 deploy
+
+# standalone desktop app builds and their sources (desktop/build.py; not part of the image)
+build
+dist
+desktop
