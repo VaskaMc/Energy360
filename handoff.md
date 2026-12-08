@@ -141,7 +141,15 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
 - **Phase 2 (done, same evening):** PDF summary opens with the loss sentence and "Əvvəlcə bunları edin"; finding pages and
   work orders use the plain sentence and steps (the engine's action text, which still said "Sentinel", is no longer printed);
   Proqnoz and Qənaət open with a result sentence; deck slide 1 tells the same story (table moved to the speaker notes).
-- **Phase 3 (open, needs people):** 5-second test of the main page with 2–3 people who have not seen it; rehearsal.
+- **Phase 3 (done where no people are needed):** assistant answers in the same plain words (largest finding = its
+  sentence, steps, owner, ≈ AZN; whole numbers; month names; plain savings assumptions); finding panel adds next
+  year's cost; each card on Proqnoz and Qənaət opens with a result sentence; `ml/check_plain_bench.py` builds the
+  sentences for all 2 948 findings on held-out data (1 791 synthetic, 1 157 real, all 16 classes): 0 failures;
+  jargon scan of the main page, the finding panel outside "Ətraflı", Proqnoz, Qənaət, Köməkçi, the PDF summary and
+  the 8 work orders: none (the BDG2 credit on Portfel is required by its licence); timed rehearsal on a fresh
+  install: sample click → first action on screen in 5.4 s.
+- **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
+  sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).
 
 ## 2026-12-08 (afternoon) · Installers, mobile, PWA, tariff

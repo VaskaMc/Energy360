@@ -65,9 +65,11 @@ export default function ForecastPage() {
         <div className="mb-1 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-[24px] font-light sm:text-[26px]">Erkən xəbərdarlıq</h2>
-            <p className="mt-1 max-w-[680px] text-[13.5px] text-ink-3">
-              İl saat-saat yenidən oynadılır və model hər gün yalnız keçmişi görür, sanki Energy360 yanvardan bu binada işləyirdi. Hər tapıntı üçün siqnalın
-              neçənci gün çıxacağı və reaksiya verilsəydi nə qədər qənaət olunacağı göstərilir.
+            <p className="mt-2 max-w-[720px] text-[16px] leading-relaxed text-ink-2">
+              {ewItems.length > 0
+                ? `${ewItems.length} itkidən ${ewAlerted.length} dənəsi üçün siqnal vaxtında çıxardı.`
+                : "Siqnal hesablanır."}{" "}
+              <span className="text-ink-3">Model hər gün yalnız keçmiş günləri görür, sanki Energy360 yanvardan bu binada işləyirdi.</span>
             </p>
           </div>
           {ewAlerted.length > 0 && (
@@ -177,7 +179,10 @@ export default function ForecastPage() {
       {tr && tr.items.length > 0 && (
         <Card className="p-5 sm:p-7">
           <h2 className="text-[24px] font-light sm:text-[26px]">Açıq problem hara gedir</h2>
-          <p className="mt-1 text-[13.5px] text-ink-3">Tədricən artan itkilər üçün trend davam etsə nə olacaq (düzəldilməsə)</p>
+          <p className="mt-2 max-w-[720px] text-[16px] leading-relaxed text-ink-2">
+            {tr.items.length} problem gündən-günə böyüyür: düzəldilməsə, növbəti 30 gündə təxminən{" "}
+            <span className="num text-waste">{approx(tr.items.reduce((s, t) => s + t.next_30d_azn, 0))} AZN</span> əlavə itəcək.
+          </p>
           <div className="mt-5 grid gap-6 md:grid-cols-2">
             {tr.items.map((t) => {
               const e = byId.get(t.ep_id);
@@ -214,6 +219,11 @@ export default function ForecastPage() {
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-[24px] font-light sm:text-[26px]">Gələn {days} gün</h2>
+            {fc && (
+              <p className="mt-2 max-w-[720px] text-[16px] leading-relaxed text-ink-2">
+                Bina təxminən {approx(fc.total.expected_azn)} AZN-lik elektrik işlədəcək; problemlər düzəldilməsə, üstəlik {approx(fc.total.unfixed_extra_azn)} AZN.
+              </p>
+            )}
             <p className="mt-1 text-[13.5px] text-ink-3">
               {fc ? `${day(fc.from, true)} – ${day(fc.to, true)} · hava: ${fc.weather_source === "open-meteo" ? "Open-Meteo proqnozu" : "bu günlərin tipik havası"}` : "Gözlənilən gündəlik sərfiyyat və ehtimal aralığı"}
             </p>
@@ -265,9 +275,12 @@ export default function ForecastPage() {
                 ]}
               />
             </div>
-            <p className="mt-3 text-[12.5px] text-ink-3">
-              Dəqiqlik {fc.backtest.window.train} üzərində öyrədilib, {fc.backtest.window.test} ({fc.backtest.window.test_days} gün) üzərində yoxlanılıb: model həmin ayları görməyib. ASHRAE Guideline 14 həddi saatlıq CV(RMSE) üçün 30 %-dir.
-            </p>
+            <details className="mt-3 text-[12.5px] text-ink-3">
+              <summary className="cursor-pointer py-2">Dəqiqlik necə yoxlanılıb</summary>
+              <p className="mt-1">
+                Model {fc.backtest.window.train} üzərində öyrədilib, {fc.backtest.window.test} ({fc.backtest.window.test_days} gün) üzərində yoxlanılıb: həmin ayları görməyib. ASHRAE Guideline 14 həddi saatlıq CV(RMSE) üçün 30 %-dir.
+              </p>
+            </details>
           </>
         ) : (
           !missing && <Skeleton className="h-[260px] w-full" />

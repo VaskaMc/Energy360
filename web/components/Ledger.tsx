@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { CountUp } from "./Motion";
 import { causeTitle, statusOf } from "@/lib/causes";
-import { azn, kwh, num, pct } from "@/lib/format";
+import { approx, azn, kwh, num, pct } from "@/lib/format";
 import { exposureKwh, recurrence, RECURRENCE_LABEL } from "@/lib/recurrence";
 import { useApp } from "@/lib/store";
 import type { Intervention } from "@/lib/types";
@@ -52,7 +52,12 @@ export function SavingsLedger() {
     <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
       <Card className="p-5 sm:p-7">
         <h2 className="text-[24px] font-light sm:text-[26px]">Qənaət yolu</h2>
-        <p className="mt-1 text-[13.5px] text-ink-3">Tapılan itkinin nə qədəri təsdiqlənib, düzəldilib və sayğacla ölçülüb. Yalnız real qərar və ölçü qeydlərindən.</p>
+        <p className="mt-2 text-[16px] leading-relaxed text-ink-2">
+          {data.stages[1].kwh > 0
+            ? `Tapılan ${approx(data.stages[0].kwh * data.tariff)} AZN-dən ${approx(data.stages[1].kwh * data.tariff)} AZN-lik itki təsdiqlənib, ${approx(data.stages[2].kwh * data.tariff)} AZN-lik düzəldilib.`
+            : `Tapılan ${approx(data.stages[0].kwh * data.tariff)} AZN-lik itkinin heç biri hələ təsdiqlənməyib: mühəndis hər tapıntını açıb qərar verməlidir.`}
+        </p>
+        <p className="mt-1 text-[13.5px] text-ink-3">Yalnız real qərar və ölçü qeydlərindən.</p>
         <div className="mt-6 space-y-4">
           {data.stages.map((s, i) => (
             <div key={s.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:grid-cols-[120px_minmax(0,1fr)_150px]">
@@ -80,7 +85,7 @@ export function SavingsLedger() {
 
       <Card className="p-5 sm:p-7">
         <h2 className="text-[24px] font-light sm:text-[26px]">Düzəldilməsə gələn il</h2>
-        <p className="mt-1 text-[13.5px] text-ink-3">Səbəb aradan qaldırılmasa təkrarlanma riski (planlaşdırma təxmini)</p>
+        <p className="mt-2 text-[16px] leading-relaxed text-ink-2">Səbəb düzəldilməsə, itki gələn il təkrarlanacaq: qrafik və köhnəlmə öz-özünə keçmir, mövsümi problemlər qayıdır.</p>
         <p className="numeral mt-4 text-[40px] text-waste sm:text-[48px]">≈ <CountUp value={totalNext * data.tariff} suffix=" AZN" /></p>
         <p className="mt-1.5 text-[13px] text-ink-3">
           {kwh(totalNext)} · bu ilki itkinin {pct(totalNext / Math.max(data.stages[0].kwh, 1), 0)}-i

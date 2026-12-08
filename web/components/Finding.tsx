@@ -6,6 +6,7 @@ import { download, get, post } from "@/lib/api";
 import { causeTitle, rankedCauses, statusOf } from "@/lib/causes";
 import { alarmDay, approx, azn, day, daysBetween, ewReason, kwh, num, period } from "@/lib/format";
 import { findingDaily, hoursBetween, isChronic, shiftDate } from "@/lib/series";
+import { exposureKwh, recurrence } from "@/lib/recurrence";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Episode, EpisodeDetail, Hour } from "@/lib/types";
 import { DetailChart, Legend, Spark, CHART } from "./charts";
@@ -356,6 +357,16 @@ export function FindingDrawer({
                   {" "}
                   Vaxtında xəbər tutulsaydı, bunun təxminən {approx(ew.avoidable_azn)} AZN-nin qarşısı alınardı.
                 </>
+              )}
+            </p>
+            <p className="mt-2 text-[16px] leading-relaxed text-ink-2">
+              {exposureKwh(e) > 0 ? (
+                <>
+                  Heç nə düzəldilməsə, gələn il təxminən <span className="num text-mercan">{approx(exposureKwh(e) * tariff)} AZN</span> yenə itəcək
+                  {recurrence(e) === "medium" ? " (mövsümi problemdir, təkrarlanma ehtimalı orta)" : ""}.
+                </>
+              ) : (
+                <>Birdəfəlik hadisəyə oxşayır: gələn il təkrarlanması gözlənilmir.</>
               )}
             </p>
           </section>

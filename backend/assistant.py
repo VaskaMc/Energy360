@@ -4,6 +4,8 @@ import json
 import re
 import httpx
 
+from .plain import approx, plain
+
 MODEL = "qwen3:4b"
 MONTHS = "yanvar fevral mart aprel may iyun iyul avqust sentyabr oktyabr noyabr dekabr".split()
 TOPICS = ["cooling", "heating", "ventilation", "lighting", "offday", "all"]
@@ -139,7 +141,8 @@ def route(question):
 
 
 def fmt(n):
-    return f"{n:,.2f}".replace(",", " ").replace(".", ",")
+    """Whole numbers with space thousands: answers are sentences, the exact values are in the table and the export."""
+    return f"{round(n):,}".replace(",", " ")
 
 
 def answer(a, question, context=None, scenario=None):
@@ -182,11 +185,16 @@ def answer(a, question, context=None, scenario=None):
     year = a["series"][0]["timestamp"][:4]
     prefix = f"{year}-{month:02d}" if month else year
 
+    tariff = float((a.get("building") or {}).get("tariff") or 0.125)
+    mname = MONTHS[month - 1] if month else ""
+    when = f"{('İ' + mname[1:]) if mname.startswith('i') else mname.capitalize()} ayında" if month else f"{year}-ci ildə"
+    money = lambda kwh: f"təxminən {fmt(approx(kwh * tariff))} AZN"  # noqa: E731
+
     def result(text, ids=(), steps=False):
         return dict(
             text=text,
             episode_ids=list(ids),
-            steps=STEPS[topic] if steps else [],
+            steps=(steps if isinstance(steps, list) else STEPS[topic]) if steps else [],
             source=source,
             context=dict(intent=intent, topic=topic, month=month),
         )
@@ -210,10 +218,11 @@ def answer(a, question, context=None, scenario=None):
             if (e.get("decision") or {}).get("status") != "rejected"
         )
         return result(
-            f"Tapılan artıq sərfiyyat ildə {fmt(found)} kWh-dır (ayda orta {fmt(found / 12)} kWh). "
-            f"Orta ssenaridə bunun aradan qaldırıla bilən hissəsi ildə {fmt(scenario['annual_kwh_per_building'])} kWh "
-            f"(ayda orta {fmt(scenario['annual_kwh_per_building'] / 12)} kWh), {fmt(scenario['gross_azn'])} AZN-dir. "
-            "3 saat gecikmə, 50% müdaxilə, 50% xroniki pay və 10% geri artım qəbul edilir. Faktiki qənaət ölçülməyib."
+            f"Bina ildə {money(found)} itirir ({fmt(found)} kVt·saat, ayda orta {fmt(found / 12)}). "
+            f"Əsas ssenaridə bunun təxminən {fmt(approx(scenario['gross_azn']))} AZN-i qaytarıla bilər: ildə "
+            f"{fmt(scenario['annual_kwh_per_building'])} kVt·saat, ayda orta {fmt(scenario['annual_kwh_per_building'] / 12)}. "
+            "Fərziyyə: siqnala 3 saatda reaksiya verilir, qısa itkilərin yarısı tutulur, qeyri-iş günü artığı yarıya enir, "
+            "düzəlişdən sonra 10 % geri artım olur. Bu ssenaridir: faktiki qənaət düzəlişdən sonra sayğacla ölçülür."
         )
     if intent == "consumption":
         if topic != "all":
@@ -223,7 +232,7 @@ def answer(a, question, context=None, scenario=None):
         total = sum(
             h["actual"] for h in a["series"] if h["timestamp"].startswith(prefix)
         )
-        return result(f"{prefix} üzrə binanın sayğac sərfiyyatı {fmt(total)} kWh-dır.")
+        return result(f"{when} binanın sayğac sərfiyyatı {fmt(total)} kVt·saatdır.")
     rows = []
     omitted = []
     for e in a["episodes"]:
@@ -269,22 +278,21 @@ def answer(a, question, context=None, scenario=None):
     ids = [i for _, i in rows]
     if intent == "largest" and rows:
         e = next(x for x in a["episodes"] if x["ep_id"] == rows[0][1])
-        dm = lambda s: f"{str(s)[8:10]}.{str(s)[5:7]}"  # noqa: E731
-        span = dm(e["start_date"]) if e["start_date"] == e["end_date"] else f"{dm(e['start_date'])}–{dm(e['end_date'])}"
+        p = plain(e)
         text = (
-            f"{prefix} üzrə ən böyük artıq sərfiyyat: {span}, {e['part_of_day']}, {fmt(rows[0][0])} kWh."
-            f" Ehtimal olunan səbəb: {e['cause']}."
+            f"{when} ən böyük itki — {p['what'][0].lower() + p['what'][1:]}. {p['fact']}."
+            f" İtki: {money(rows[0][0])} ({fmt(rows[0][0])} kVt·saat). İcraçı: {p['who']}."
         )
         if topic != "all":
-            text += " Bu həcm bütün binanın siqnalıdır. Qurğunun payı və səbəb ayrıca ölçülməlidir."
-        return result(text, ids, True)
+            text += " Bu, bütün binanın sayğacıdır: qurğunun payı ayrıca ölçülməlidir."
+        return result(text, ids, p["steps"])
     text = (
-        f"{prefix} üzrə {len(rows)} tapıntıda hesablanan artıq sərfiyyat {fmt(sum(v for v, _ in rows))} kWh-dır."
+        f"{when} {len(rows)} tapıntıda artıq sərfiyyat {fmt(sum(v for v, _ in rows))} kVt·saatdır, {money(sum(v for v, _ in rows))}."
         if rows
         else "Uyğun, rədd edilməmiş və bu dövrə aid edilə bilən tapıntı yoxdur."
     )
     if topic != "all":
-        text += " Bu həcm bütün binanın siqnalıdır. Qurğunun payı və səbəb ayrıca ölçülməlidir."
+        text += " Bu, bütün binanın sayğacıdır: qurğunun payı ayrıca ölçülməlidir."
     if omitted:
         text += (
             " Aylara bölünməyən sətirlər cəmə daxil edilmədi: "

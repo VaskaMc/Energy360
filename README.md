@@ -76,6 +76,8 @@ Hər fayl üçün `<ad>_findings.xlsx` (veb tətbiqin ixracı ilə eyni rəsmi 7
 | `python -m backend.check hourly.xlsx equipment.xlsx` | API axını: yükləmə, tapıntılar, simulyator, izah |
 | `python -m backend.check_robust hourly.xlsx equipment.xlsx` | 24 dəyişdirilmiş fayl (başlıq yeri, Wh, vergüllü ədədlər, boşluqlar, sıçrayış ili, temperatur/doluluq yoxdur) eyni tapıntıları verir |
 | `python -m backend.check_batch hourly.xlsx equipment.xlsx` | toplu təhlil veb ixracı ilə eynidir |
+| `python -m backend.check_plain hourly.xlsx equipment.xlsx` | sadə dildə cümlələr: bütün səbəb × günün hissəsi birləşmələri tam və jarqonsuzdur |
+| `python -m ml.check_plain_bench` | modelin görmədiyi 300 sintetik il və 65 real binanın bütün tapıntıları üçün cümlələr |
 | `python -m ml.dryrun --n 10 --url http://127.0.0.1:8765` | final məşqi: görünməmiş illər təşkilatçı formatında API-dən keçir, jüri qaydaları ilə qiymətləndirilir |
 
 Dəqiqlik (sintetik və 322 real bina üzərində əkilmiş itki testi): [ml/README.md](ml/README.md).
