@@ -274,7 +274,10 @@ ENERGY360_DETECTOR=v2 .venv/bin/python -m backend.check hourly.xlsx equipment.xl
 ## Open questions
 
 - Official code-freeze time and submission platform
-- Tariff for government buildings (0.125 AZN/kWh assumed everywhere)
+- ~~Tariff for government buildings~~ Resolved 8 Dec: 0.125 AZN/kWh is the official rate. Tariff Council decision No. 19 of
+  29 Dec 2024, line 3.2.2 "Qeyri-əhali — Digər" (everything except industry and agriculture), 12.5 qəpik/kWh incl. VAT
+  (regulator.gov.az tariff page; decision PDF on tariff.gov.az). Since 1 Jan 2026 three-phase non-household connections
+  also pay 3 AZN/month fixed; it does not depend on consumption, so savings are unchanged.
 
 ## 2026-12-06 · Engineering integration on top of 84c0077
 

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { causeTitle } from "@/lib/causes";
 import { compact, kwh, num, pct, pctPoints } from "@/lib/format";
 import { CountUp, Reveal } from "@/components/Motion";
-import { Button, Card, Meter, Notice, Skeleton, cx } from "@/components/ui";
+import { Button, Card, Meter, Notice, Skeleton, StatStrip, cx } from "@/components/ui";
 import { COUNTRY, PARTS, SCALE_URL, USE, shortName, type Scale, type ScaleBuilding } from "./data";
 
 /** Second half of the portfolio page: the same engine on 322 real BDG2 buildings (static JSON from ml/portfolio.py). */
@@ -24,7 +24,7 @@ export function ScaleTest() {
   }, []);
 
   return (
-    <section className="mt-24 border-t border-line pt-14" aria-labelledby="scale-title">
+    <section className="mt-20 border-t border-line pt-12 md:mt-24 md:pt-14" aria-labelledby="scale-title">
       <p className="text-[15px] text-ink-3">Miqyas sınağı: bir bina deyil, bütöv portfel</p>
       <h2 id="scale-title" className="display mt-3 text-[36px] md:text-[46px]">
         {d ? `${num(d.summary.buildings)} real bina, eyni mühərrik.` : "Real binalar, eyni mühərrik."}
@@ -59,31 +59,17 @@ function ScaleBody({ d }: { d: Scale }) {
   ];
   return (
     <>
-      <div className="mt-10 grid grid-cols-2 border-y border-line md:grid-cols-4">
-        {stats.map((x, i) => (
-          <div key={i} className={cx("flex items-center gap-3.5 py-7 pr-4", i > 0 && "md:border-l md:border-line md:pl-6")}>
-            <span className="numeral whitespace-nowrap text-[40px] text-ink md:text-[50px]">{x.node}</span>
-            <span className="text-[28px] font-extralight text-mercan" aria-hidden>
-              /
-            </span>
-            <span className="eyebrow text-[10.5px] text-ink-3">
-              {x.label[0]}
-              <br />
-              {x.label[1]}
-            </span>
-          </div>
-        ))}
-      </div>
+      <StatStrip className="mt-10" size="md" items={stats} />
       <p className="mt-3 text-[13px] text-ink-4">
         Hər bina üçün tam yol: kölgə bina modeli sıfırdan öyrədilir, artıq sərfiyyat axtarılır, günün hissəsi və səbəb təyin olunur. {num(s.procs)} bina eyni anda,
         bir noutbukda ({s.machine.split(",")[0]}). {s.failed ? `${num(s.failed)} bina oxunmadı.` : "Heç bir bina xəta vermədi."}
       </p>
 
       <Reveal className="mt-10">
-        <Card className="p-7">
+        <Card className="p-5 sm:p-7">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h3 className="text-[26px] font-light">Binalar artıq sərfiyyata görə</h3>
+              <h3 className="text-[24px] font-light sm:text-[26px]">Binalar artıq sərfiyyata görə</h3>
               <p className="mt-1 text-[13.5px] text-ink-3">Mühərrikin tapdığı artıq, binanın illik sərfiyyatının faizi ilə. Hər saat bir dəfə sayılır.</p>
             </div>
             <div className="text-right">
@@ -101,10 +87,10 @@ function ScaleBody({ d }: { d: Scale }) {
         </Card>
       </Reveal>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <Reveal>
-          <Card className="p-7">
-            <h3 className="text-[26px] font-light">Ehtimal olunan səbəblər</h3>
+          <Card className="p-5 sm:p-7">
+            <h3 className="text-[24px] font-light sm:text-[26px]">Ehtimal olunan səbəblər</h3>
             <p className="mt-1 text-[13.5px] text-ink-3">Tapılan artıq kVt·saatın payı. Sağda: neçə binada rast gəlinir.</p>
             <Shares
               rows={s.causes.map((c) => ({ key: c.code, label: causeTitle(c.code), kwh: c.kwh, n: c.n, buildings: c.buildings }))}
@@ -115,8 +101,8 @@ function ScaleBody({ d }: { d: Scale }) {
           </Card>
         </Reveal>
         <Reveal delay={120}>
-          <Card className="p-7">
-            <h3 className="text-[26px] font-light">Günün hissəsi</h3>
+          <Card className="p-5 sm:p-7">
+            <h3 className="text-[24px] font-light sm:text-[26px]">Günün hissəsi</h3>
             <p className="mt-1 text-[13.5px] text-ink-3">Artıq sərfiyyat günün hansı hissəsindədir. Hər binanın öz yerli saatı ilə.</p>
             <Shares
               rows={PARTS.map((p) => s.parts.find((x) => x.part === p)).filter((x) => x != null).map((x) => ({ key: x.part, label: x.part, kwh: x.kwh, n: x.n, buildings: x.buildings }))}
@@ -258,7 +244,7 @@ function Shares({
         ))}
       </ul>
       {limit && list.length > limit && (
-        <button className="eyebrow mt-3 text-ink-3 hover:text-ink" onClick={() => setAll((v) => !v)} aria-expanded={all}>
+        <button className="eyebrow hit mt-3 text-ink-3 hover:text-ink" onClick={() => setAll((v) => !v)} aria-expanded={all}>
           {all ? "Qısalt" : `Hamısı (${list.length})`}
         </button>
       )}
@@ -277,10 +263,10 @@ function Validation({ d }: { d: Scale }) {
   ];
   return (
     <section id="yoxlama" className="mt-6 scroll-mt-28">
-      <Card className="p-7">
+      <Card className="p-5 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h3 className="text-[26px] font-light">Yoxlanmış dəqiqlik</h3>
+            <h3 className="text-[24px] font-light sm:text-[26px]">Yoxlanmış dəqiqlik</h3>
             <p className="mt-1 max-w-[760px] text-[13.5px] text-ink-3">
               Ölçüsü məlum itki {num(v.buildings)} real binanın sayğacına əlavə edilib ({num(v.anomalies)} anomaliya, {num(v.years)} bina-il); bu binalar öyrətmədə istifadə
               olunmayıb. Mühərrik onları sıfırdan axtarır.
@@ -369,14 +355,14 @@ function BuildingTable({ rows }: { rows: ScaleBuilding[] }) {
     <section className="mt-16" aria-labelledby="bdg2-table">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-5">
         <div>
-          <h3 id="bdg2-table" className="text-[30px] font-light">
+          <h3 id="bdg2-table" className="text-[28px] font-light sm:text-[30px]">
             Bütün binalar
           </h3>
           <p className="mt-1 text-[13.5px] text-ink-3">Axtarın: binanın adı, sayt, ölkə, təyinat və ya səbəb. Sütun başlığına klikləyin: sıralanır.</p>
         </div>
         <input
           type="search"
-          className="field max-w-[340px]"
+          className="field w-full sm:max-w-[340px]"
           placeholder="məs. Fox, Ofis, İrlandiya, gecə"
           aria-label="Binalarda axtar"
           value={q}
@@ -386,13 +372,13 @@ function BuildingTable({ rows }: { rows: ScaleBuilding[] }) {
           }}
         />
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto overscroll-x-contain">
         <table className="w-full min-w-[920px] text-left">
           <thead>
             <tr className="border-b border-line-strong text-ink-4">
               {COLS.map((c) => (
-                <th key={c.key} className={cx("py-3 pr-4 font-normal last:pr-0", c.right && "text-right")} aria-sort={sort.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-                  <button className={cx("eyebrow text-[10.5px] hover:text-ink", sort.key === c.key && "text-ink")} onClick={() => toggle(c.key)}>
+                <th key={c.key} className={cx("py-3 pr-4 font-normal last:pr-0", c.right && "text-right", c.key === "name" && "sticky-col")} aria-sort={sort.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+                  <button className={cx("eyebrow hit text-[10.5px] hover:text-ink", sort.key === c.key && "text-ink")} onClick={() => toggle(c.key)}>
                     {c.label}
                     <span className="ml-1 inline-block w-2" aria-hidden>
                       {sort.key === c.key ? (sort.dir === 1 ? "↑" : "↓") : ""}
@@ -405,7 +391,7 @@ function BuildingTable({ rows }: { rows: ScaleBuilding[] }) {
           <tbody>
             {shown.map((b) => (
               <tr key={b.id} className="border-b border-line align-middle text-[14.5px]">
-                <td className="py-3.5 pr-4">
+                <td className="sticky-col py-3.5 pr-4">
                   <span className="text-ink" title={b.id}>
                     {shortName(b.id)}
                   </span>

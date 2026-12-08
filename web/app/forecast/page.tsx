@@ -58,17 +58,17 @@ export default function ForecastPage() {
 
       {missing && <Notice tone="info">Proqnoz xidməti bu serverdə hələ aktiv deyil.</Notice>}
 
-      <Card className="p-7">
+      <Card className="p-5 sm:p-7">
         <div className="mb-1 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-[26px] font-light">Erkən xəbərdarlıq</h2>
+            <h2 className="text-[24px] font-light sm:text-[26px]">Erkən xəbərdarlıq</h2>
             <p className="mt-1 max-w-[680px] text-[13.5px] text-ink-3">
               İl saat-saat yenidən oynadılır və model hər gün yalnız keçmişi görür, sanki Energy360 yanvardan bu binada işləyirdi. Hər tapıntı üçün siqnalın
               neçənci gün çıxacağı və reaksiya verilsəydi nə qədər qənaət olunacağı göstərilir.
             </p>
           </div>
           {ewAlerted.length > 0 && (
-            <div className="text-right">
+            <div className="sm:text-right">
               <p className="text-[12.5px] text-ink-3">Vaxtında reaksiya ilə qənaət</p>
               <p className="numeral text-[40px] text-ok"><CountUp value={ewSaved} suffix=" AZN" /></p>
               <p className="mt-1 text-[12.5px] text-ink-3">
@@ -79,7 +79,30 @@ export default function ForecastPage() {
           )}
         </div>
         {ew ? (
-          <div className="mt-5 overflow-x-auto">
+          <div className="mt-5">
+            {/* Phones: one block per finding */}
+            <ol className="border-t border-line md:hidden">
+              {ewItems.map((i) => {
+                const e = byId.get(i.ep_id);
+                return (
+                  <li key={i.ep_id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 border-b border-line py-3.5 text-[14px] last:border-0">
+                    <span className="flex min-w-0 items-start gap-2">
+                      <span className="mt-px inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-waste-weak text-[11px] font-semibold text-waste">{rank.get(i.ep_id)}</span>
+                      <span className="text-ink">{e ? causeTitle(e.cause_class) : `#${i.ep_id}`}</span>
+                    </span>
+                    <span className="num text-right">
+                      {i.lead_days != null ? <span className="font-medium">{azn(i.avoidable_azn)}</span> : <span className="text-ink-4">–</span>}
+                    </span>
+                    <span className="col-span-2 pl-7 text-[13px] text-ink-3">
+                      {period(i.start, i.end)} · {num(i.duration_days)} gün ·{" "}
+                      {i.lead_days != null ? <span className="text-accent">siqnal {alarmDay(i.lead_days)}</span> : ewReason(i.status)}
+                      {i.lead_days != null && <span className="num"> · {kwh(i.avoidable_kwh)}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] text-left text-[13.5px]">
               <thead className="text-[12.5px] text-ink-3">
                 <tr className="border-b border-line">
@@ -120,6 +143,7 @@ export default function ForecastPage() {
                 })}
               </tbody>
             </table>
+            </div>
             {vs && (
               <div className="mt-5 border-t border-line pt-4 text-[13.5px] text-ink-2">
                 <p>
@@ -138,7 +162,7 @@ export default function ForecastPage() {
               </div>
             )}
             <details className="mt-3 text-[12.5px] text-ink-3">
-              <summary className="cursor-pointer">Necə hesablanır</summary>
+              <summary className="cursor-pointer py-3">Necə hesablanır</summary>
               <p className="mt-2">{ew.method}</p>
             </details>
           </div>
@@ -148,14 +172,14 @@ export default function ForecastPage() {
       </Card>
 
       {tr && tr.items.length > 0 && (
-        <Card className="p-7">
-          <h2 className="text-[26px] font-light">Açıq problem hara gedir</h2>
+        <Card className="p-5 sm:p-7">
+          <h2 className="text-[24px] font-light sm:text-[26px]">Açıq problem hara gedir</h2>
           <p className="mt-1 text-[13.5px] text-ink-3">Tədricən artan itkilər üçün trend davam etsə nə olacaq (düzəldilməsə)</p>
           <div className="mt-5 grid gap-6 md:grid-cols-2">
             {tr.items.map((t) => {
               const e = byId.get(t.ep_id);
               return (
-                <div key={t.ep_id} className=" border border-line p-5">
+                <div key={t.ep_id} className="border border-line p-4 sm:p-5">
                   <p className="font-medium">
                     {rank.get(t.ep_id)}. {e ? causeTitle(e.cause_class) : `#${t.ep_id}`}
                   </p>
@@ -183,10 +207,10 @@ export default function ForecastPage() {
         </Card>
       )}
 
-      <Card className="p-7">
+      <Card className="p-5 sm:p-7">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-[26px] font-light">Gələn {days} gün</h2>
+            <h2 className="text-[24px] font-light sm:text-[26px]">Gələn {days} gün</h2>
             <p className="mt-1 text-[13.5px] text-ink-3">
               {fc ? `${day(fc.from, true)} – ${day(fc.to, true)} · hava: ${fc.weather_source === "open-meteo" ? "Open-Meteo proqnozu" : "bu günlərin tipik havası"}` : "Gözlənilən gündəlik sərfiyyat və ehtimal aralığı"}
             </p>
@@ -205,17 +229,17 @@ export default function ForecastPage() {
             <div className="mb-5 grid gap-6 sm:grid-cols-3">
               <div>
                 <p className="text-[12.5px] text-ink-3">Gözlənilən sərfiyyat</p>
-                <p className="numeral text-[34px]">{kwh(fc.total.expected_kwh)}</p>
+                <p className="numeral text-[30px] sm:text-[34px]">{kwh(fc.total.expected_kwh)}</p>
                 <p className="num text-[13px] text-ink-3">{azn(fc.total.expected_azn)}</p>
               </div>
               <div>
                 <p className="text-[12.5px] text-ink-3">Problemlər düzəldilməsə əlavə</p>
-                <p className="numeral text-[34px] text-waste">+{kwh(fc.total.unfixed_extra_kwh)}</p>
+                <p className="numeral text-[30px] sm:text-[34px] text-waste">+{kwh(fc.total.unfixed_extra_kwh)}</p>
                 <p className="num text-[13px] text-ink-3">{azn(fc.total.unfixed_extra_azn)}</p>
               </div>
               <div>
                 <p className="text-[12.5px] text-ink-3">Modelin keçmiş dəqiqliyi</p>
-                <p className="numeral text-[34px]">±{pctPoints(fc.backtest.mape_daily, 1)}</p>
+                <p className="numeral text-[30px] sm:text-[34px]">±{pctPoints(fc.backtest.mape_daily, 1)}</p>
                 <p className="text-[13px] text-ink-3">
                   gündəlik xəta · saatlıq CV(RMSE) {pctPoints(fc.backtest.cv_rmse_hourly, 1)}
                 </p>

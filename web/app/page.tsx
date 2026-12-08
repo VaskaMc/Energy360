@@ -10,7 +10,7 @@ import type { EarlyWarning, Episode, Hour } from "@/lib/types";
 import { Facade, FACADE_WEEKS } from "@/components/Facade";
 import { CountUp, Reveal } from "@/components/Motion";
 import { FindingDrawer } from "@/components/Finding";
-import { Button, Empty, Meter, Notice, Segmented, Skeleton, StatusText, cx } from "@/components/ui";
+import { Button, Empty, Meter, Notice, Segmented, Skeleton, StatStrip, StatusText, cx } from "@/components/ui";
 
 type Filter = "all" | StatusKey;
 
@@ -91,7 +91,7 @@ export default function FindingsPage() {
   const alarmed = (ew?.items ?? []).filter((i) => i.lead_days != null).length;
   const medianLead = leads.length ? [...leads].sort((a, b) => a.lead_days! - b.lead_days!)[Math.floor(leads.length / 2)].lead_days! : null;
 
-  const stats: { node: React.ReactNode; label: string[]; waste?: boolean }[] = [
+  const stats: { node: React.ReactNode; label: [string, string]; waste?: boolean }[] = [
     { node: <CountUp value={summary.excess_kwh} />, label: ["kVt·saat", "artıq"], waste: true },
     { node: <CountUp value={summary.excess_kwh * tariff} />, label: ["AZN", "itki"] },
     { node: <CountUp value={share * 100} digits={1} suffix=" %" />, label: ["illik", "sərfiyyatın"] },
@@ -115,14 +115,14 @@ export default function FindingsPage() {
         <p className="motion-fade text-[15px] text-ink-3" style={{ animationDelay: "300ms" }}>
           {summary.building.name}, {year}-ci il, {num(summary.series.length)} saatlıq sayğac məlumatı
         </p>
-        <h1 className="display motion-rise mt-3 text-[52px] md:text-[76px]" style={{ animationDelay: "120ms" }}>
+        <h1 className="display motion-rise mt-3 text-[46px] sm:text-[52px] md:text-[76px]" style={{ animationDelay: "120ms" }}>
           Görünməyən itkini tapın.
         </h1>
-        <p className="motion-rise mt-5 max-w-[920px] text-[20px] font-light leading-[1.5] text-ink-2 md:text-[23px]" style={{ animationDelay: "320ms" }}>
+        <p className="motion-rise mt-5 max-w-[920px] text-[18px] font-light leading-[1.5] text-ink-2 sm:text-[20px] md:text-[23px]" style={{ animationDelay: "320ms" }}>
           {year}-ci ildə bina gözləniləndən <span className="text-mercan">{num(summary.excess_kwh)} kVt·saat</span> artıq sərf edib. Ən böyük üç tapıntı itkinin{" "}
           {pct(top3 / summary.excess_kwh, 0)}-ni izah edir:{" "}
           {top3Groups.map((g, i, arr) => (
-            <span key={g.cls} className="whitespace-nowrap">
+            <span key={g.cls} className="sm:whitespace-nowrap">
               {g.eps.length === 1 ? (
                 <button className={LINK} onClick={() => setOpen(g.eps[0].ep_id)}>
                   {causeTitle(g.cls).toLowerCase()}
@@ -146,34 +146,20 @@ export default function FindingsPage() {
             </span>
           ))}
         </p>
-        <div className="motion-rise mt-9 flex flex-wrap items-center gap-8" style={{ animationDelay: "480ms" }}>
+        <div className="motion-rise mt-9 flex flex-wrap items-center gap-x-8 gap-y-5" style={{ animationDelay: "480ms" }}>
           <Button onClick={() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
             Tapıntıları aç
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>
               <path d="M2 7h10M8 3l4 4-4 4" />
             </svg>
           </Button>
-          <button className="eyebrow border-b border-line-strong pb-1.5 text-ink hover:border-mercan" onClick={() => facadeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+          <button className="eyebrow hit border-b border-line-strong pb-1.5 text-ink hover:border-mercan" onClick={() => facadeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
             Canlı təkrar
           </button>
         </div>
       </section>
 
-      <section aria-label="Əsas rəqəmlər" className="mt-16 grid grid-cols-2 border-y border-line md:grid-cols-4">
-        {stats.map((s, i) => (
-          <div key={i} className={cx("motion-rise flex items-center gap-3.5 py-7 pr-4", i > 0 && "md:border-l md:border-line md:pl-6")} style={{ animationDelay: `${560 + i * 110}ms` }}>
-            <span className={cx("numeral whitespace-nowrap text-[44px] md:text-[54px]", s.waste ? "text-mercan" : "text-ink")}>{s.node}</span>
-            <span className="text-[30px] font-extralight text-mercan" aria-hidden>
-              /
-            </span>
-            <span className="eyebrow text-[10.5px] text-ink-3">
-              {s.label[0]}
-              <br />
-              {s.label[1]}
-            </span>
-          </div>
-        ))}
-      </section>
+      <StatStrip label="Əsas rəqəmlər" className="mt-12 md:mt-16" items={stats} delay={[560, 110]} />
 
       <div ref={facadeRef}>
         <Reveal>
@@ -184,7 +170,7 @@ export default function FindingsPage() {
       <section ref={tableRef} className="mt-20 scroll-mt-28">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-5">
           <div className="flex flex-wrap items-center gap-8">
-            <h2 className="text-[30px] font-light">Tapıntılar</h2>
+            <h2 className="text-[28px] font-light sm:text-[30px]">Tapıntılar</h2>
             <Segmented
               value={view}
               onChange={setView}
@@ -204,7 +190,7 @@ export default function FindingsPage() {
                 <option value="rejected">Rədd edilib ({counts.rejected})</option>
               </select>
             ) : (
-              <label className="mr-2 flex items-center gap-2 text-[14px] text-ink-3">
+              <label className="mr-2 flex min-h-11 items-center gap-2 text-[14px] text-ink-3">
                 <input type="checkbox" checked={withRejected} onChange={(e) => setWithRejected(e.target.checked)} /> Rədd edilənlər də
               </label>
             )}
@@ -297,9 +283,9 @@ function FacadeSection({
       <div className="mb-5 flex flex-wrap items-end justify-between gap-5">
         <div>
           <h2 className="eyebrow text-ink-3">Binanın ili · hər pəncərə bir saat</h2>
-          <p className="mt-2 text-[15px] text-ink-4">Sütunlar həftələr, sətirlər günün saatları. Mərcan rəngli pəncərəyə klikləyin: tapıntı açılır.</p>
+          <p className="mt-2 text-[15px] text-ink-4">Sütunlar həftələr, sətirlər günün saatları. Mərcan rəngli pəncərəyə <span className="pointer-coarse:hidden">klikləyin</span><span className="hidden pointer-coarse:inline">toxunun</span>: tapıntı açılır.</p>
         </div>
-        <div className="flex items-center gap-6 text-[13px] text-ink-3">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-ink-3">
           <span className="flex items-center gap-2">
             <span className="h-[7px] w-3" style={{ background: "rgba(var(--lit), .45)" }} aria-hidden />
             normal saat
@@ -312,7 +298,7 @@ function FacadeSection({
       </div>
       <Facade series={series} episodes={episodes} rank={rank} onPick={onPick} revealWeek={replaying ? week : FACADE_WEEKS} />
 
-      <div className="mt-6 flex flex-wrap items-center gap-6 border-y border-line py-4">
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4 border-y border-line py-4">
         <button onClick={play} className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong text-ink hover:border-ink" aria-label={playing ? "Dayandır" : "Canlı təkrarı oynat"}>
           {playing ? (
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden>
@@ -325,7 +311,7 @@ function FacadeSection({
             </svg>
           )}
         </button>
-        <div className="min-w-[200px]">
+        <div className="min-w-0 flex-1 sm:min-w-[200px] sm:flex-none">
           <p className="eyebrow flex items-center gap-2 text-ink-4">
             {playing && <span className="motion-pulse h-[7px] w-[7px] rounded-full bg-mercan" aria-hidden />}
             Canlı təkrar{replaying ? ` · həftə ${Math.min(week + 1, FACADE_WEEKS)}` : ""}
@@ -342,7 +328,7 @@ function FacadeSection({
         />
         {replaying && (
           <button
-            className="eyebrow text-ink-4 hover:text-ink"
+            className="eyebrow hit text-ink-4 hover:text-ink"
             onClick={() => {
               setPlaying(false);
               setWeek(FACADE_WEEKS);
@@ -354,7 +340,7 @@ function FacadeSection({
         <div className="ml-auto text-right">
           <p className="eyebrow text-ink-4">Siqnallar · vaxtında reaksiya ilə qənaət</p>
           <p className="mt-1 text-[18px] font-light">
-            <span className="num">{fired.length}</span> <span className="text-ink-4">/</span> <span className="num text-ok">{azn(saved)}</span>
+            <span className="num">{fired.filter((f) => f.causal).length}</span> <span className="text-ink-4">/</span> <span className="num text-ok">{azn(saved)}</span>
           </p>
         </div>
       </div>
@@ -365,8 +351,11 @@ function FacadeSection({
             .reverse()
             .slice(0, 4)
             .map((a) => (
-              <li key={a.e.ep_id} className="motion-flash grid grid-cols-[150px_1fr_auto] items-baseline gap-6 px-2 py-3.5 text-[15px]">
-                <span className={cx("eyebrow", a.causal ? "text-mercan" : "text-ink-4")}>{day(a.at)} · {a.causal ? "siqnal" : "tapıntı"}</span>
+              <li
+                key={a.e.ep_id}
+                className="motion-flash grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1 px-2 py-3.5 text-[15px] md:grid-cols-[150px_minmax(0,1fr)_auto]"
+              >
+                <span className={cx("eyebrow col-span-2 md:col-span-1", a.causal ? "text-mercan" : "text-ink-4")}>{day(a.at)} · {a.causal ? "siqnal" : "tapıntı"}</span>
                 <button className="text-left hover:underline" onClick={() => onPick(a.e.ep_id)}>
                   {rank.get(a.e.ep_id)}. {causeTitle(a.e.cause_class)} <span className="text-ink-4">· {a.e.part_of_day}</span>
                 </button>
@@ -396,7 +385,44 @@ function FindingsTable({
 }) {
   if (!rows.length) return <p className="border-y border-line py-10 text-center text-ink-3">Bu statusda tapıntı yoxdur.</p>;
   return (
-    <div className="overflow-x-auto">
+    <>
+      {/* Phones and tablets: one row per finding, the AZN always in view. */}
+      <ol className="border-t border-line-strong lg:hidden">
+        {rows.map((e, idx) => {
+          const w = ewMap.get(e.ep_id);
+          const lead = w?.lead_days != null && !isChronic(e) ? alarmDay(w.lead_days) : null;
+          return (
+            <li key={e.ep_id} className="motion-rise" style={{ animationDelay: `${idx * 50}ms` }}>
+              <button
+                data-finding-row
+                onClick={() => onOpen(e.ep_id)}
+                className="grid w-full grid-cols-[30px_minmax(0,1fr)_auto] items-start gap-x-3 border-b border-line py-4 text-left transition-colors hover:bg-sunken active:bg-sunken sm:grid-cols-[44px_minmax(0,1fr)_auto] sm:gap-x-5"
+              >
+                <span className="num pt-[3px] text-ink-4">{rank.get(e.ep_id)}</span>
+                <span className="min-w-0">
+                  <span className="block text-[17px] leading-snug text-ink">{causeTitle(e.cause_class)}</span>
+                  <span className="mt-1 block text-[13.5px] text-ink-3">
+                    {period(e.start_date, e.end_date)} · {e.part_of_day}
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <StatusText status={statusOf(e)} />
+                    {lead && <span className="text-[13.5px] text-ink-3">siqnal {lead}</span>}
+                  </span>
+                </span>
+                <span className="text-right">
+                  <span className="num block text-[17px] text-mercan">{num(e.excess_kwh * tariff)}</span>
+                  <span className="eyebrow block text-[10px] text-ink-4">AZN</span>
+                  <span className="num mt-1 block text-[12.5px] text-ink-4">{num(e.excess_kwh)} kVt·s</span>
+                </span>
+                <span className="col-span-2 col-start-2 mt-3 block">
+                  <Meter value={e.excess_kwh / max} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    <div className="hidden overflow-x-auto lg:block">
       <table className="w-full min-w-[960px] text-left">
         <thead>
           <tr className="border-b border-line-strong text-ink-4">
@@ -420,7 +446,7 @@ function FindingsTable({
                 style={{ animationDelay: `${idx * 60}ms` }}
                 onClick={() => onOpen(e.ep_id)}
               >
-                <td className="num py-5 text-ink-4">{String(rank.get(e.ep_id)).padStart(2, "0")}</td>
+                <td className="num py-5 text-ink-4">{rank.get(e.ep_id)}</td>
                 <td className="py-5 pr-4 text-[17px]">{causeTitle(e.cause_class)}</td>
                 <td className="py-5 pr-4 text-ink-2">{period(e.start_date, e.end_date)}</td>
                 <td className="py-5 pr-4 text-ink-3">{e.part_of_day}</td>
@@ -441,6 +467,7 @@ function FindingsTable({
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -448,11 +475,12 @@ function ReportTable({ rows, onOpen }: { rows: Episode[]; onOpen: (id: number) =
   // The official deliverable: ≤ 25 rows, the organisers' columns, chronological.
   const ordered = [...rows].sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 25);
   return (
-    <div className="overflow-x-auto">
+    <>
+    <div className="overflow-x-auto overscroll-x-contain">
       <table className="w-full min-w-[980px] text-left text-[15px]">
         <thead>
           <tr className="border-b border-line-strong text-ink-4">
-            <th className="eyebrow py-3 text-[10.5px] font-normal">№</th>
+            <th className="eyebrow sticky-col py-3 pr-3 text-[10.5px] font-normal">№</th>
             <th className="eyebrow py-3 text-[10.5px] font-normal">Başlanğıc tarixi</th>
             <th className="eyebrow py-3 text-[10.5px] font-normal">Son tarix</th>
             <th className="eyebrow py-3 text-[10.5px] font-normal">Günün hissəsi</th>
@@ -464,7 +492,7 @@ function ReportTable({ rows, onOpen }: { rows: Episode[]; onOpen: (id: number) =
         <tbody>
           {ordered.map((e, i) => (
             <tr key={e.ep_id} className="cursor-pointer border-b border-line align-top hover:bg-sunken" onClick={() => onOpen(e.ep_id)}>
-              <td className="num py-4 text-ink-4">{i + 1}</td>
+              <td className="num sticky-col py-4 pr-3 text-ink-4">{i + 1}</td>
               <td className="num whitespace-nowrap py-4 pr-4">{e.start_date}</td>
               <td className="num whitespace-nowrap py-4 pr-4">{e.end_date}</td>
               <td className="whitespace-nowrap py-4 pr-4 text-ink-2">{e.part_of_day}</td>
@@ -475,10 +503,11 @@ function ReportTable({ rows, onOpen }: { rows: Episode[]; onOpen: (id: number) =
           ))}
         </tbody>
       </table>
+    </div>
       <p className="mt-4 text-[13px] text-ink-4">
         {ordered.length} sətir · {period(ordered[0]?.start_date ?? "", ordered.at(-1)?.end_date ?? "")} · Excel faylında tam səbəb mətni və sübut yazılır
       </p>
-    </div>
+    </>
   );
 }
 

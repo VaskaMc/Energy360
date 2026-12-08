@@ -58,6 +58,9 @@ FONTS = Path(__file__).resolve().parent / "fonts"
 LOGO = ROOT / "brand/logo/svg/energy360-logo-small-light.svg"  # Simple cut: print 25-120 mm (brand/README.md)
 BAKU = timezone(timedelta(hours=4))
 DEFAULT_TARIFF = 0.125  # same fallback as backend.forecast.tariff, used only when the analysis has no building
+# 0.125 AZN/kWh is the official rate for non-household "other" consumers (not industry/agriculture), VAT included:
+# Tariff Council decision No. 19 of 29 Dec 2024, line 3.2.2 (12.5 qəpik/kWh). An administrative building is in that line.
+TARIFF_SOURCE = " (Tarif Şurasının 29.12.2024 tarixli 19 nömrəli qərarı, qeyri-əhali, «digər» qrupu, ƏDV ilə)"
 
 # ---------------------------------------------------------------- palette: "Xəzər" light theme (web/app/globals.css)
 
@@ -1326,7 +1329,7 @@ def _building_line(b: dict) -> str:
 
 def _summary(R, S):
     st = []
-    st += [Anchor("summary", "Xülasə"), Eyebrow("01 · Xülasə")]
+    st += [Anchor("summary", "Xülasə")]
     n = len(R.live)
     if n:
         st.append(Paragraph(f"{num(n)} tapıntı: {kwh(R.excess)} artıq sərf", S["h1"]))
@@ -1367,7 +1370,7 @@ def _summary(R, S):
         pr, pc = priority(R, e)
         stl, sc = STATUS[status_of(e)]
         data.append([
-            Paragraph(f"<font name='Spartan-Light' size='13' color='#c8442f'>{i:02d}</font>", S["cell"]),
+            Paragraph(f"<font name='Spartan-Light' size='13' color='#c8442f'>{i}</font>", S["cell"]),
             Paragraph(f"<a href='#ep{e['ep_id']}' color='#08141a'><font name='Spartan-Medium' color='#08141a'>{t(cause_title(e))}</font></a><br/>"
                       f"<font color='#5d6c71'>{t(period(e['start_date'], e['end_date']))} · {t(e['part_of_day'])}</font>", S["cell"]),
             Meter(e["excess_kwh"] / mx, MERCAN, 74),
@@ -1399,7 +1402,7 @@ def _summary(R, S):
         rows = []
         for i, e in first:
             rows.append([
-                Paragraph(f"<font name='Spartan-Light' size='13' color='#c8442f'>{i:02d}</font>", S["cell"]),
+                Paragraph(f"<font name='Spartan-Light' size='13' color='#c8442f'>{i}</font>", S["cell"]),
                 Paragraph(f"{t(az_text(steps(e)[0]))}<br/><font color='#5d6c71'>{t(who(e))} · {t(cause_title(e))}</font>", S["step"]),
                 Paragraph(f"<font color='#1f7a55'>≈ {azn(R.exposure[e['ep_id']] * R.tariff)}/il</font>", S["cell_r"]),
             ])
@@ -1424,7 +1427,7 @@ def _hexstr(c: Color) -> str:
 
 
 def _official_table(R, S):
-    st = [PageBreak(), Anchor("table", "Tapıntılar cədvəli"), Eyebrow("02 · Rəsmi cədvəl"), Paragraph("Tapıntılar cədvəli", S["h1"]), Spacer(1, 8)]
+    st = [PageBreak(), Anchor("table", "Tapıntılar cədvəli"), Paragraph("Tapıntılar cədvəli", S["h1"]), Spacer(1, 8)]
     st.append(Paragraph(
         "Rəsmi 7 sütunlu format: XLSX/CSV ixracı ilə eyni sətirlər və eyni ardıcıllıq. Rədd edilmiş tapıntılar daxil deyil. "
         "Mətnlər analizdə saxlandığı kimidir; yalnız onluq nöqtə vergüllə yazılıb.", S["small"]))
@@ -1536,7 +1539,7 @@ def _work_order_box(R, e, S, note=""):
     save = R.exposure.get(e["ep_id"], 0.0)
     left = [Eyebrow("İş tapşırığı · nə yoxlanılmalı", INK3, space_after=7)]
     for i, s in enumerate(steps(e), 1):
-        row = Table([[Paragraph(f"<font color='#5d6c71'>{i:02d}</font>", S["step"]), Paragraph(t(az_text(s)), S["step"])]], colWidths=[18, None])
+        row = Table([[Paragraph(f"<font color='#5d6c71'>{i}</font>", S["step"]), Paragraph(t(az_text(s)), S["step"])]], colWidths=[18, None])
         row.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                                  ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
         left.append(row)
@@ -1570,18 +1573,19 @@ def _work_order_box(R, e, S, note=""):
 
 
 def _finding(R, S, i, e):
-    st = [PageBreak(), Anchor(f"ep{e['ep_id']}", f"{i:02d} · {cause_title(e)}", level=1)]
+    st = [PageBreak(), Anchor(f"ep{e['ep_id']}", f"{i} · {cause_title(e)}", level=1)]
     head_right = [
-        Eyebrow(f"{period(e['start_date'], e['end_date'])} · {e['part_of_day']}", INK4, 6.8, 6),
+        Paragraph(t(f"{period(e['start_date'], e['end_date'])}, {e['part_of_day']}"), S["small"]),
+        Spacer(1, 3),
         Paragraph(t(cause_title(e)), S["title"]),
         Spacer(1, 4),
         Paragraph(t(e.get("equipment_hint") or ""), S["small"]),
     ]
-    head = Table([[Paragraph(f"<font color='#c8442f'>{i:02d}</font>", ParagraphStyle("big", fontName="Spartan-Light", fontSize=38, leading=38)), head_right]],
+    head = Table([[Paragraph(f"<font color='#c8442f'>{i}</font>", ParagraphStyle("big", fontName="Spartan-Light", fontSize=38, leading=38)), head_right]],
                  colWidths=[58, CW - 58])
     head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                               ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-    st += [Eyebrow(f"03 · Tapıntı {i} / {len(R.live)}"), head, Spacer(1, 11)]
+    st += [head, Spacer(1, 11)]
     span = (_d(e["end_date"]) - _d(e["start_date"])).days + 1
     chronic = e.get("kind") == "nonwork_uplift"
     ew = R.ew.get(e["ep_id"])
@@ -1620,7 +1624,7 @@ def _finding(R, S, i, e):
 
 
 def _savings(R, S):
-    st = [PageBreak(), Anchor("savings", "Qənaət"), Eyebrow("04 · Qənaət"), Paragraph("Qənaət", S["h1"]), Spacer(1, 8)]
+    st = [PageBreak(), Anchor("savings", "Qənaət"), Paragraph("Qənaət", S["h1"]), Spacer(1, 8)]
     st.append(Paragraph(
         "Üç fərqli rəqəm: tapılandan ölçülənə qədər yol (real qərar və müdaxilə qeydləri), düzəldilməsə gələn il gözlənilən itki və "
         "ssenari modelinin illik qənaət potensialı.", S["lead"]))
@@ -1718,7 +1722,7 @@ def _savings(R, S):
 
 def _method(R, S):
     v = VALIDATION
-    st = [PageBreak(), Anchor("method", "Metod və hədlər"), Eyebrow("05 · Metod və hədlər"), Paragraph("Metod və hədlər", S["h1"]), Spacer(1, 12)]
+    st = [PageBreak(), Anchor("method", "Metod və hədlər"), Paragraph("Metod və hədlər", S["h1"]), Spacer(1, 12)]
     st.append(Eyebrow("Model nədir", INK3, space_after=7))
     for line in [
         "<b>Gözlənilən sərf.</b> Hər saat üçün binanın normal sərfi rejimdən (iş saatı, qeyri-iş saatı, qeyri-iş günü), saatdan, xarici temperaturdan "
@@ -1770,7 +1774,8 @@ def _method(R, S):
                                           ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("VALIGN", (0, 0), (-1, -1), "TOP")])))
     st += [Spacer(1, 12), KeepTogether([Eyebrow("Bu hesabat və məlumat", INK3, space_after=7), Paragraph(
         f"Bütün rəqəmlər saxlanmış analizdəndir{(' (' + t(R.aid) + ')') if R.aid else ''}. "
-        f"Sayğac: {num(R.hours)} saat, onlardan {num(R.filled)} saat boşluq doldurulub. Tarif {num(R.tariff, 3)} AZN/kVt·saat. "
+        f"Sayğac: {num(R.hours)} saat, onlardan {num(R.filled)} saat boşluq doldurulub. Tarif {num(R.tariff, 3)} AZN/kVt·saat"
+        f"{TARIFF_SOURCE if abs(R.tariff - 0.125) < 1e-9 else ''}. "
         "Prioritet və təxmini qənaət: bu ilki artıq sərf × təkrarlanma ehtimalı (qrafik/ayar və köhnəlmə 100 %, mövsümi 60 %, birdəfəlik 0 %); "
         "prioritet bu məbləğ bütün artıq sərfin ≥ 10 %-i olduqda yüksək, ≥ 3 %-i olduqda orta. İcraçı səbəb sinfinə görə təyin olunur; "
         "hər iş tapşırığını mühəndis təsdiqləyir.", S["small"])])]
@@ -1815,7 +1820,7 @@ def work_order_pdf(a: dict, ep_id: int, early_warning: dict | None = None, build
         raise KeyError(f"episode {ep_id} not in analysis")
     # a rejected finding is out of the report, but its work order can still be printed (status shows it)
     R.exposure.setdefault(e["ep_id"], float(e["excess_kwh"]) * RECUR[recurrence(e)][0])
-    number = f"{R.aid8.upper()}-{e['ep_id']:02d}" if R.aid else f"{e['ep_id']:02d}"
+    number = f"{R.aid8.upper()}-{e['ep_id']}" if R.aid else f"{e['ep_id']}"
     def on_page(c: Canvas, d):
         c.saveState()
         draw_logo(c, M_L, PAGE_H - 44, 14)
@@ -1880,10 +1885,10 @@ def _work_order_story(R, S, e, chart_h):
     st += [Spacer(1, 12), Eyebrow("Yoxlama siyahısı", INK3, space_after=6)]
     rows = []
     for i, s in enumerate(steps(e), 1):
-        rows.append([Box(), Paragraph(f"<font color='#5d6c71'>{i:02d}</font>  {t(az_text(s))}", S["step"]), ""])
+        rows.append([Box(), Paragraph(f"<font color='#5d6c71'>{i}</font>  {t(az_text(s))}", S["step"]), ""])
     for i, c in enumerate(JOURNAL_CHECKS, len(rows) + 1):
-        rows.append([Box(), Paragraph(f"<font color='#5d6c71'>{i:02d}</font>  {t(c)}", S["step"]), WriteLine("nəticə")])
-    rows.append([Box(), Paragraph(f"<font color='#5d6c71'>{len(rows) + 1:02d}</font>  Qorunan yüklər (server otağı, növbətçi zonalar) və komfort yoxlanılıb", S["step"]), ""])
+        rows.append([Box(), Paragraph(f"<font color='#5d6c71'>{i}</font>  {t(c)}", S["step"]), WriteLine("nəticə")])
+    rows.append([Box(), Paragraph(f"<font color='#5d6c71'>{len(rows) + 1}</font>  Qorunan yüklər (server otağı, növbətçi zonalar) və komfort yoxlanılıb", S["step"]), ""])
     ck = Table(rows, colWidths=[16, CW * 0.52, CW * 0.48 - 16])
     spans = [("SPAN", (1, k), (2, k)) for k, r in enumerate(rows) if r[2] == ""]
     ck.setStyle(TableStyle(spans + [("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
@@ -1937,7 +1942,7 @@ def _make_router():
 
     @r.get(BASE + "/episodes/{ep_id}/work-order.pdf")
     def work_order_route(a: Analysis, e: Annotated[dict, Depends(episode)]):
-        return pdf(work_order_pdf(a, e["ep_id"], early(a)), f"Energy360-is-tapsirigi-{a['analysis_id'][:8]}-{e['ep_id']:02d}.pdf")
+        return pdf(work_order_pdf(a, e["ep_id"], early(a)), f"Energy360-is-tapsirigi-{a['analysis_id'][:8]}-{e['ep_id']}.pdf")
 
     return r
 

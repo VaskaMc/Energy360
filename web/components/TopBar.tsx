@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { NETWORK_ERROR } from "@/lib/api";
 import { ROLE_HINT, ROLE_LABEL, useApp } from "@/lib/store";
 import { dateTime, num } from "@/lib/format";
 import { cx } from "./ui";
@@ -18,90 +19,278 @@ const NAV = [
   { href: "/assistant/", label: "Köməkçi" },
 ];
 
+const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href.slice(0, -1)));
+
+// Browser chrome (Android status bar, installed app) follows the app's theme, not the OS's.
+const THEME_COLOR = { dark: "#08141a", light: "#e6eeee" } as const;
+type Theme = keyof typeof THEME_COLOR;
+
+function subscribeTheme(cb: () => void) {
+  const mo = new MutationObserver(cb);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => mo.disconnect();
+}
+const readTheme = (): Theme => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+
 function useTheme() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  useEffect(() => {
-    setTheme((document.documentElement.dataset.theme as "dark" | "light") ?? "dark");
-  }, []);
-  const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "dark" as Theme);
+  const set = (next: Theme) => {
     document.documentElement.dataset.theme = next;
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = THEME_COLOR[next]));
     try {
       localStorage.setItem("e360.theme", next);
     } catch {}
-    setTheme(next);
   };
-  return { theme, toggle };
+  return { theme, set, toggle: () => set(theme === "dark" ? "light" : "dark") };
+}
+
+function subscribeOnline(cb: () => void) {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function SunMoon({ theme }: { theme: Theme }) {
+  return theme === "dark" ? (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden>
+      <circle cx="9" cy="9" r="3.2" />
+      <path d="M9 1.5v2M9 14.5v2M1.5 9h2M14.5 9h2M3.7 3.7l1.4 1.4M12.9 12.9l1.4 1.4M3.7 14.3l1.4-1.4M12.9 5.1l1.4-1.4" />
+    </svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden>
+      <path d="M14.8 11.2A6.2 6.2 0 016.8 3.2a6.2 6.2 0 108 8z" />
+    </svg>
+  );
+}
+
+function UploadIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M8 11V2.5M4.5 6L8 2.5 11.5 6M2.5 13.5h11" />
+    </svg>
+  );
 }
 
 export function TopBar() {
   const path = usePathname();
   const { buildings, buildingId, setBuilding, setUploadOpen, uploadOpen, me } = useApp();
   const canUpload = me && (me.role === "engineer" || me.role === "analyst");
-  const { theme, toggle } = useTheme();
+  const { theme, set: setTheme, toggle } = useTheme();
+  const [menu, setMenu] = useState(false);
+  const [menuPath, setMenuPath] = useState(path);
+  const headerRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+
+  // Any navigation (a link, back, forward) closes the menu.
+  if (menuPath !== path) {
+    setMenuPath(path);
+    setMenu(false);
+  }
+
+  // The header's height (safe area + bar + offline line) places the menu sheet right under it.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--header-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Open menu: the page behind is locked and inert, focus moves in and stays in, Escape closes it.
+  useEffect(() => {
+    if (!menu) return;
+    const html = document.documentElement;
+    const main = document.getElementById("main");
+    html.classList.add("scroll-lock");
+    main?.setAttribute("inert", "");
+    (panelRef.current?.querySelector<HTMLElement>("a[aria-current]") ?? panelRef.current?.querySelector<HTMLElement>("a"))?.focus();
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onWide = () => wide.matches && setMenu(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenu(false);
+        menuBtn.current?.focus();
+        return;
+      }
+      if (e.key !== "Tab" || !panelRef.current || !menuBtn.current) return;
+      const items = [menuBtn.current, ...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : i === -1 || i === items.length - 1 ? 0 : i + 1;
+      e.preventDefault();
+      items[next]?.focus();
+    };
+    wide.addEventListener("change", onWide);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      html.classList.remove("scroll-lock");
+      main?.removeAttribute("inert");
+      wide.removeEventListener("change", onWide);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
+
+  const buildingSelect = (className: string) =>
+    buildings.length > 1 && (
+      <select className={cx("select", className)} aria-label="Bina" value={buildingId ?? ""} onChange={(e) => setBuilding(e.target.value)}>
+        {buildings.map((b) => (
+          <option key={b.building_id} value={b.building_id}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    );
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
-      <div className="mx-auto flex h-[72px] max-w-[1440px] items-center gap-10 px-6 md:px-16">
-        <Link href="/" className="shrink-0 text-ink" aria-label="Energy360 · ana səhifə">
-          <Logo height={22} className="block" />
-        </Link>
-        <nav className="mx-auto hidden items-center gap-8 lg:flex" aria-label="Bölmələr">
-          {NAV.map((n) => {
-            const active = n.href === "/" ? path === "/" : path.startsWith(n.href.slice(0, -1));
-            return (
-              <Link key={n.href} href={n.href} className={cx("eyebrow transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink")} aria-current={active ? "page" : undefined}>
-                {n.label}
-                <span key={active ? path : "off"} className={cx("mx-auto mt-1 block h-px", active ? "motion-draw-x w-full bg-mercan" : "w-0")} aria-hidden />
-              </Link>
-            );
-          })}
+    <>
+      <header ref={headerRef} className={cx("sticky top-0 z-30 border-b border-line backdrop-blur", menu ? "bg-bg" : "bg-bg/90")}>
+        <div className="status-strip h-[env(safe-area-inset-top)]" aria-hidden />
+        <div className="px-page mx-auto flex h-16 max-w-[1440px] items-center gap-10 lg:h-[72px]">
+          <Link href="/" className="flex h-11 shrink-0 items-center text-ink" aria-label="Energy360 · ana səhifə">
+            <Logo height={22} className="block" />
+          </Link>
+          <nav className="mx-auto hidden items-center gap-8 lg:flex" aria-label="Bölmələr">
+            {NAV.map((n) => {
+              const active = isActive(n.href, path);
+              return (
+                <Link key={n.href} href={n.href} className={cx("eyebrow transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink")} aria-current={active ? "page" : undefined}>
+                  {n.label}
+                  <span key={active ? path : "off"} className={cx("mx-auto mt-1 block h-px", active ? "motion-draw-x w-full bg-mercan" : "w-0")} aria-hidden />
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="ml-auto flex items-center gap-2 md:gap-3 lg:ml-0">
+            {buildingSelect("hidden max-w-[180px] md:block")}
+            {canUpload && (
+              <button
+                onClick={() => setUploadOpen(true)}
+                className="eyebrow hidden h-11 items-center gap-2.5 whitespace-nowrap border border-line-strong px-4 text-ink transition-colors hover:border-fill hover:bg-fill hover:text-fill-text md:inline-flex lg:h-10"
+              >
+                <UploadIcon />
+                Fayl yüklə
+              </button>
+            )}
+            <button
+              onClick={toggle}
+              className="hidden h-11 w-11 items-center justify-center text-ink-3 hover:text-ink md:flex lg:h-10 lg:w-10"
+              aria-label={theme === "dark" ? "İşıqlı mövzu" : "Qaranlıq mövzu"}
+            >
+              <SunMoon theme={theme} />
+            </button>
+            <AccountMenu />
+            <button
+              ref={menuBtn}
+              onClick={() => setMenu((v) => !v)}
+              className="-mr-2.5 flex h-11 w-11 items-center justify-center text-ink lg:hidden"
+              aria-expanded={menu}
+              aria-controls="mobile-nav"
+              aria-label={menu ? "Menyunu bağla" : "Menyu"}
+            >
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden>
+                {menu ? <path d="M5.5 5.5l11 11M16.5 5.5l-11 11" /> : <path d="M3 8h16M3 14h16" />}
+              </svg>
+            </button>
+          </div>
+        </div>
+        <ConnectionNotice />
+        <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
+      </header>
+
+      {/* Phones and tablets: the sections as a sheet under the header. Tools that do not fit the bar live here too. */}
+      <div
+        id="mobile-nav"
+        ref={panelRef}
+        hidden={!menu}
+        className="fixed inset-x-0 bottom-0 z-20 overflow-y-auto overscroll-contain bg-bg lg:hidden"
+        style={{ top: "var(--header-h, 64px)" }}
+      >
+        <div className="motion-fade">
+        <nav aria-label="Bölmələr" className="px-page pt-4">
+          <ul>
+            {NAV.map((n) => {
+              const active = isActive(n.href, path);
+              return (
+                <li key={n.href} className="border-b border-line">
+                  <Link
+                    href={n.href}
+                    onClick={() => setMenu(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={cx("flex min-h-[64px] items-center justify-between gap-4 text-[28px] font-light tracking-[-0.01em]", active ? "text-ink" : "text-ink-3 hover:text-ink")}
+                  >
+                    {n.label}
+                    {active && <span className="h-[7px] w-[7px] rounded-full bg-mercan" aria-hidden />}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
-        <div className="ml-auto flex items-center gap-3 lg:ml-0">
+        <div className="px-page space-y-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10 md:hidden">
           {buildings.length > 1 && (
-            <select className="select max-w-[180px]" aria-label="Bina" value={buildingId ?? ""} onChange={(e) => setBuilding(e.target.value)}>
-              {buildings.map((b) => (
-                <option key={b.building_id} value={b.building_id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+            <div>
+              <p className="eyebrow mb-2 text-ink-4">Bina</p>
+              {buildingSelect("w-full")}
+            </div>
           )}
           {canUpload && (
             <button
-              onClick={() => setUploadOpen(true)}
-              className="eyebrow inline-flex h-10 items-center gap-2.5 border border-line-strong px-4 text-ink transition-colors hover:border-fill hover:bg-fill hover:text-fill-text"
+              onClick={() => {
+                setMenu(false);
+                setUploadOpen(true);
+              }}
+              className="eyebrow inline-flex h-12 w-full items-center justify-center gap-2.5 border border-line-strong text-ink transition-colors hover:border-fill hover:bg-fill hover:text-fill-text"
             >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M8 11V2.5M4.5 6L8 2.5 11.5 6M2.5 13.5h11" />
-              </svg>
+              <UploadIcon />
               Fayl yüklə
             </button>
           )}
-          <button onClick={toggle} className="flex h-10 w-10 items-center justify-center text-ink-3 hover:text-ink" aria-label={theme === "dark" ? "İşıqlı mövzu" : "Qaranlıq mövzu"}>
-            {theme === "dark" ? (
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden>
-                <circle cx="9" cy="9" r="3.2" />
-                <path d="M9 1.5v2M9 14.5v2M1.5 9h2M14.5 9h2M3.7 3.7l1.4 1.4M12.9 12.9l1.4 1.4M3.7 14.3l1.4-1.4M12.9 5.1l1.4-1.4" />
-              </svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden>
-                <path d="M14.8 11.2A6.2 6.2 0 016.8 3.2a6.2 6.2 0 108 8z" />
-              </svg>
-            )}
-          </button>
-          <AccountMenu />
+          <div className="flex items-center justify-between gap-4 border-y border-line py-1">
+            <span className="eyebrow text-ink-4">Mövzu</span>
+            <div className="flex">
+              {(["dark", "light"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTheme(t)}
+                  aria-pressed={theme === t}
+                  className={cx("eyebrow flex h-12 items-center gap-2 px-3", theme === t ? "text-ink" : "text-ink-4 hover:text-ink-2")}
+                >
+                  <SunMoon theme={t === "dark" ? "light" : "dark"} />
+                  {t === "dark" ? "Qaranlıq" : "İşıqlı"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
         </div>
       </div>
-      <nav className="flex gap-6 overflow-x-auto border-t border-line px-6 py-3 lg:hidden" aria-label="Bölmələr">
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className="eyebrow whitespace-nowrap text-ink-3 hover:text-ink">
-            {n.label}
-          </Link>
-        ))}
-      </nav>
-      <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
-    </header>
+    </>
+  );
+}
+
+/** One quiet line under the bar when the device is offline or the server stopped answering. */
+function ConnectionNotice() {
+  const { error } = useApp();
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  const unreachable = error === NETWORK_ERROR;
+  if (online && !unreachable) return null;
+  return (
+    <div className="border-t border-line" role="status">
+      <div className="px-page mx-auto flex min-h-11 max-w-[1440px] items-center justify-between gap-4 py-1.5 text-[13.5px] text-ink-3">
+        <span className="flex items-center gap-2.5">
+          <span className="h-[7px] w-[7px] shrink-0 rounded-full border border-ink-3" aria-hidden />
+          {online ? "Server cavab vermir: məlumat yenilənmir." : "Bağlantı yoxdur: yeni məlumat gəlmir."}
+        </span>
+        <button className="eyebrow hit shrink-0 text-ink hover:text-ink-2" onClick={() => location.reload()}>
+          Yenilə
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -110,16 +299,16 @@ function AccountMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const close = (e: MouseEvent) => {
+    const close = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", close);
+    document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", esc);
     return () => {
-      document.removeEventListener("mousedown", close);
+      document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", esc);
     };
   }, []);
@@ -131,10 +320,10 @@ function AccountMenu() {
     .slice(0, 2)
     .toUpperCase();
   return (
-    <div className="relative" ref={ref}>
+    <div className="lg:relative" ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex h-10 w-10 items-center justify-center rounded-full border border-line-strong text-[12px] tracking-[0.1em] text-ink hover:border-ink"
+        className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong text-[12px] tracking-[0.1em] text-ink hover:border-ink lg:h-10 lg:w-10"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Rol: ${ROLE_LABEL[me.role]}`}
@@ -142,7 +331,10 @@ function AccountMenu() {
         {initials}
       </button>
       {open && (
-        <div className="absolute right-0 top-[52px] w-[360px] border border-line-strong bg-panel shadow-[var(--shadow-pop)]" role="menu">
+        <div
+          className="absolute inset-x-4 top-[calc(100%+4px)] max-h-[calc(100dvh-var(--header-h,64px)-16px)] overflow-y-auto border border-line-strong bg-panel shadow-[var(--shadow-pop)] sm:left-auto sm:w-[360px] lg:right-0 lg:top-[52px]"
+          role="menu"
+        >
           <p className="eyebrow px-5 pb-2 pt-5 text-ink-4">Rol · nümayiş üçün</p>
           {me.demo_profiles.map((p) => (
             <button

@@ -7,7 +7,7 @@ import { causeTitle } from "@/lib/causes";
 import { azn, dateTime, kwh, num, pct, pctPoints, period } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import { CountUp } from "@/components/Motion";
-import { Button, Meter, Notice, PageHeader, Skeleton, cx } from "@/components/ui";
+import { Button, Meter, Notice, PageHeader, Skeleton, StatStrip, cx } from "@/components/ui";
 import { PARTS, type Portfolio, type PortfolioAnalysed, type PortfolioEmpty } from "./data";
 import { ScaleTest } from "./Scale";
 
@@ -85,7 +85,7 @@ export default function PortfolioPage() {
         <section aria-labelledby="mine-title">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 id="mine-title" className="text-[30px] font-light">
+              <h2 id="mine-title" className="text-[28px] font-light sm:text-[30px]">
                 Sizin binalar
               </h2>
               <p className="mt-1 text-[13.5px] text-ink-3">
@@ -94,26 +94,17 @@ export default function PortfolioPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 border-y border-line md:grid-cols-4" aria-label="Portfel rəqəmləri">
-            {[
+          <StatStrip
+            label="Portfel rəqəmləri"
+            size="md"
+            delay={[200, 90]}
+            items={[
               { node: <CountUp value={t.open_azn_year} />, label: ["AZN / il", "açıq itki"], waste: true },
               { node: <CountUp value={t.excess_kwh} />, label: ["kVt·saat", "artıq"] },
               { node: <CountUp value={t.open_findings} />, label: ["tapıntı", `${num(t.findings)}-dən açıq`] },
               { node: t.excess_pct != null ? <CountUp value={t.excess_pct} digits={1} suffix=" %" /> : "–", label: ["sərfiyyatın", "artıq payı"] },
-            ].map((s, i) => (
-              <div key={i} className={cx("motion-rise flex items-center gap-3.5 py-7 pr-4", i > 0 && "md:border-l md:border-line md:pl-6")} style={{ animationDelay: `${200 + i * 90}ms` }}>
-                <span className={cx("numeral text-[40px] md:text-[50px]", s.waste ? "text-mercan" : "text-ink")}>{s.node}</span>
-                <span className="text-[28px] font-extralight text-mercan" aria-hidden>
-                  /
-                </span>
-                <span className="eyebrow text-[10.5px] text-ink-3">
-                  {s.label[0]}
-                  <br />
-                  {s.label[1]}
-                </span>
-              </div>
-            ))}
-          </div>
+            ]}
+          />
 
           <div className={cx(GRID, "mt-8 hidden border-b border-line-strong pb-3 text-ink-4 md:grid")} aria-hidden>
             <span className="eyebrow text-[10.5px]">№</span>
@@ -133,7 +124,7 @@ export default function PortfolioPage() {
                   className={cx(GRID, "row-hover w-full items-center border-b border-line py-5 text-left transition-colors hover:bg-sunken")}
                   aria-label={`${x.name}: tapıntıları aç`}
                 >
-                  <span className="num self-start pt-0.5 text-ink-4 md:self-center md:pt-0">{String(x.rank).padStart(2, "0")}</span>
+                  <span className="num self-start pt-0.5 text-ink-4 md:self-center md:pt-0">{x.rank}</span>
                   <span className="min-w-0">
                     <span className="block truncate text-[17px] text-ink">{x.name}</span>
                     <span className="block truncate text-[12.5px] text-ink-4">

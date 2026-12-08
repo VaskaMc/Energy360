@@ -50,17 +50,17 @@ export function SavingsLedger() {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
-      <Card className="p-7">
-        <h2 className="text-[26px] font-light">Qənaət yolu</h2>
+      <Card className="p-5 sm:p-7">
+        <h2 className="text-[24px] font-light sm:text-[26px]">Qənaət yolu</h2>
         <p className="mt-1 text-[13.5px] text-ink-3">Tapılan itkinin nə qədəri təsdiqlənib, düzəldilib və sayğacla ölçülüb. Yalnız real qərar və ölçü qeydlərindən.</p>
         <div className="mt-6 space-y-4">
           {data.stages.map((s, i) => (
-            <div key={s.key} className="grid grid-cols-[120px_1fr_150px] items-center gap-4">
+            <div key={s.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:grid-cols-[120px_minmax(0,1fr)_150px]">
               <div>
                 <p className="text-[14px] font-medium">{s.label}</p>
                 <p className="text-[12.5px] text-ink-3">{s.hint}</p>
               </div>
-              <div className="h-7 bg-sunken">
+              <div className="order-last col-span-2 h-7 bg-sunken sm:order-none sm:col-span-1">
                 <div
                   className={cx("h-7 transition-[width] duration-500", i === 0 ? "bg-waste/80" : i === 3 ? "bg-ok" : "bg-accent/70")}
                   style={{ width: `${Math.max((s.kwh / max) * 100, s.kwh > 0 ? 1.5 : 0)}%` }}
@@ -78,10 +78,10 @@ export function SavingsLedger() {
         </p>
       </Card>
 
-      <Card className="p-7">
-        <h2 className="text-[26px] font-light">Düzəldilməsə gələn il</h2>
+      <Card className="p-5 sm:p-7">
+        <h2 className="text-[24px] font-light sm:text-[26px]">Düzəldilməsə gələn il</h2>
         <p className="mt-1 text-[13.5px] text-ink-3">Səbəb aradan qaldırılmasa təkrarlanma riski (planlaşdırma təxmini)</p>
-        <p className="numeral mt-4 text-[48px] text-waste">≈ <CountUp value={totalNext * data.tariff} suffix=" AZN" /></p>
+        <p className="numeral mt-4 text-[40px] text-waste sm:text-[48px]">≈ <CountUp value={totalNext * data.tariff} suffix=" AZN" /></p>
         <p className="mt-1.5 text-[13px] text-ink-3">
           {kwh(totalNext)} · bu ilki itkinin {pct(totalNext / Math.max(data.stages[0].kwh, 1), 0)}-i
         </p>

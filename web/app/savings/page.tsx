@@ -47,7 +47,7 @@ function Slider({ label, value, min, max, step, onChange, fmt }: { label: string
         <span className="text-ink-2">{label}</span>
         <span className="num font-medium">{fmt(value)}</span>
       </div>
-      <input type="range" className="w-full" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" className="h-8 w-full" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
     </div>
   );
 }
@@ -89,13 +89,13 @@ export default function SavingsPage() {
       <SavingsLedger />
 
       <div className="pt-2">
-        <h2 className="text-[26px] font-light">Portfel və biznes modeli</h2>
+        <h2 className="text-[24px] font-light sm:text-[26px]">Portfel və biznes modeli</h2>
         <p className="mt-1 text-[13.5px] text-ink-3">Bu binada tapılanlar 20 oxşar binaya tətbiq olunsa: ssenari, ölçülmüş qənaət deyil</p>
       </div>
 
       {err && <Notice tone="error">{err === "equipment_required" ? "Simulyator üçün avadanlıq faylı lazımdır." : err}</Notice>}
 
-      <Card className="p-7">
+      <Card className="p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Segmented
             value={o.commercial_mode}
@@ -105,7 +105,7 @@ export default function SavingsPage() {
               { value: "esco", label: "ESCO (qənaətdən pay)" },
             ]}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {Object.entries(PRESETS).map(([k, p]) => (
               <Button
                 key={k}
@@ -127,7 +127,7 @@ export default function SavingsPage() {
           <div className="mt-7 grid gap-8 md:grid-cols-[1.3fr_1fr]">
             <div>
               <p className="text-[13px] font-medium text-ink-3">Sifarişçinin illik xalis faydası (2-ci ildən)</p>
-              <p className="numeral mt-3 text-[64px] text-ok"><CountUp value={r.recurring_net_azn} suffix=" AZN" /></p>
+              <p className="numeral mt-3 text-[44px] text-ok sm:text-[64px]"><CountUp value={r.recurring_net_azn} suffix=" AZN" /></p>
               <p className="mt-3 text-[14.5px] text-ink-2">
                 {num(o.building_count)} bina üzrə ildə <span className="num font-medium text-ink">{kwh(r.annual_kwh_per_building * o.building_count)}</span>{" "}
                 qənaət ({azn(r.gross_azn)}). Birinci il inteqrasiya xərci ilə xalis fayda <span className="num font-medium text-ink">{azn(r.first_year_net_azn)}</span>
@@ -142,19 +142,19 @@ export default function SavingsPage() {
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-[13.5px]">
               <div>
                 <dt className="text-ink-3">1 bina, illik qənaət</dt>
-                <dd className="numeral mt-2 text-[26px]">{kwh(r.annual_kwh_per_building)}</dd>
+                <dd className="numeral mt-2 text-[22px] sm:text-[26px]">{kwh(r.annual_kwh_per_building)}</dd>
               </div>
               <div>
                 <dt className="text-ink-3">1 bina, pulla</dt>
-                <dd className="numeral mt-2 text-[26px]">{azn(r.annual_kwh_per_building * tariff)}</dd>
+                <dd className="numeral mt-2 text-[22px] sm:text-[26px]">{azn(r.annual_kwh_per_building * tariff)}</dd>
               </div>
               <div>
                 <dt className="text-ink-3">{o.commercial_mode === "esco" ? "Energy360 payı" : "Energy360 lisenziyası"}</dt>
-                <dd className="numeral mt-2 text-[26px]">{azn(r.fee_azn)} / il</dd>
+                <dd className="numeral mt-2 text-[22px] sm:text-[26px]">{azn(r.fee_azn)} / il</dd>
               </div>
               <div>
                 <dt className="text-ink-3">Birdəfəlik inteqrasiya</dt>
-                <dd className="numeral mt-2 text-[26px]">{azn(r.integration_azn)}</dd>
+                <dd className="numeral mt-2 text-[22px] sm:text-[26px]">{azn(r.integration_azn)}</dd>
               </div>
               <div className="col-span-2">
                 <dt className="text-ink-3">Qənaətin bölgüsü</dt>
@@ -169,13 +169,17 @@ export default function SavingsPage() {
                   </p>
                 </dd>
               </div>
+              <p className="col-span-2 text-[12.5px] text-ink-3">
+                Tarif {num(tariff, 3)} AZN/kVt·saat
+                {Math.abs(tariff - 0.125) < 1e-9 && ": Tarif Şurasının 29.12.2024 tarixli 19 nömrəli qərarı, qeyri-əhali «digər» qrupu, ƏDV ilə"}.
+              </p>
             </dl>
           </div>
         )}
       </Card>
 
-      <Card className="p-7">
-        <button className="flex w-full items-center justify-between text-left" onClick={() => setAdv((v) => !v)} aria-expanded={adv}>
+      <Card className="p-5 sm:p-7">
+        <button className="flex min-h-11 w-full items-center justify-between gap-4 text-left" onClick={() => setAdv((v) => !v)} aria-expanded={adv}>
           <span>
             <span className="block text-[19px] font-light">Fərziyyələr</span>
             <span className="block text-[13px] text-ink-3">Reaksiya, tutulma, portfel və müqavilə şərtləri</span>

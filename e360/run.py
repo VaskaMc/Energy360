@@ -63,6 +63,7 @@ def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: l
     out = _net_chronic(out, p["net_chronic_min"])
     if p["part_cal"]:
         out = parts.calibrate(df, base, out, p["part_min_p"])
+    out = _resolve_overlaps(df, out, p)
     floor = max(p["floor_abs"], p["floor_rel"] * float(np.nansum(y)))
     out = sorted((f for f in out if f.kwh >= floor), key=lambda f: -f.kwh)
     for f in out:
@@ -89,3 +90,53 @@ def _net_chronic(out: list[detect.Finding], min_kwh: float = 300.0) -> list[dete
             f.excess_by_hour, f.kwh = adj, float(adj.sum())
         kept.append(f)
     return kept
+
+
+def _resolve_overlaps(df: pd.DataFrame, out: list[detect.Finding], p: dict) -> list[detect.Finding]:
+    """Rows that share hours. On real buildings the detector can write two all-day rows over the same weeks, an
+    all-day row over a working-hours or night run, or an all-day row on top of the year-long non-working-day uplift.
+    The jury adds up rows that match one waste period, so shared hours are counted twice and extra rows score as false.
+    Each step is a switch in detect.DEFAULTS, kept only if the bench says it helps (ml/README.md)."""
+    if p.get("allday_net_chronic"):  # count only what an all-day row adds above the chronic uplift, as _net_chronic does
+        per_hour = {}
+        for c in out:
+            if c.kind == "nonwork_uplift":
+                for i, v in zip(c.hours, c.excess_by_hour):
+                    per_hour[int(i)] = float(v)
+        if per_hour:
+            for f in out:
+                if f.kind == "allday":
+                    adj = np.array([v - per_hour.get(int(i), 0.0) for i, v in zip(f.hours, f.excess_by_hour)])
+                    f.excess_by_hour, f.kwh = adj, float(adj.sum())
+    if p.get("overlap_trim"):  # same part, overlapping dates: the larger row keeps them, the smaller loses those days
+        dates = df["date"].to_numpy()
+        rows = sorted((f for f in out if f.kind in parts.KINDS), key=lambda f: -f.kwh)
+        kept: list[detect.Finding] = []
+        for f in rows:
+            for g in kept:
+                if g.part != f.part or f.start > g.end or f.end < g.start:
+                    continue
+                if g.start <= f.start and f.end <= g.end:
+                    f = None
+                    break
+                if f.start < g.start:
+                    f.end = g.start - pd.Timedelta(days=1)
+                else:
+                    f.start = g.end + pd.Timedelta(days=1)
+                hrs = np.asarray(f.hours, int)
+                ex = np.asarray(f.excess_by_hour, float)
+                d = dates[hrs]
+                m = (d >= np.datetime64(f.start)) & (d <= np.datetime64(f.end))
+                f.hours, f.excess_by_hour, f.kwh = hrs[m], ex[m], float(ex[m].sum())
+                f.detail["trimmed"] = True
+                if not m.any() or f.kwh <= 0:
+                    f = None
+                    break
+            if f is not None:
+                kept.append(f)
+        out = kept + [f for f in out if f.kind not in parts.KINDS]
+    if p.get("overlap_drop_contained"):  # a part-of-day run wholly inside an all-day row is the same waste, told twice
+        allday = [f for f in out if f.kind == "allday"]
+        out = [f for f in out if not (f.kind == "run" and f.part != detect.NONWORK
+                                      and any(g.start <= f.start and f.end <= g.end for g in allday))]
+    return out

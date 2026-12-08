@@ -44,6 +44,10 @@ DEFAULTS: dict[str, float] = {
     "net_chronic_min": 300.0,  # a non-working-day run left after netting the chronic uplift
     "part_cal": 1.0,  # relabel runs by where their excess sits (e360/parts.py), when the model is present
     "part_min_p": 0.6,  # ... only when the part model is at least this sure
+    # rows that share hours (real buildings): see e360/run.py _resolve_overlaps; benched in ml/README.md
+    "overlap_trim": 0.0,
+    "overlap_drop_contained": 0.0,
+    "allday_net_chronic": 0.0,
 }
 
 

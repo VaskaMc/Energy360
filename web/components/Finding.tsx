@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { download, get, post } from "@/lib/api";
 import { causeTitle, rankedCauses, statusOf } from "@/lib/causes";
 import { alarmDay, azn, day, daysBetween, ewReason, kwh, num, period } from "@/lib/format";
@@ -222,7 +223,7 @@ function DecisionPanel({ d, onSaved }: { d: EpisodeDetail; onSaved: () => void }
       )}
       {d.decision_history.length > 1 && (
         <details className="mt-3 text-[13px] text-ink-3">
-          <summary className="cursor-pointer">Qərar tarixçəsi ({d.decision_history.length})</summary>
+          <summary className="cursor-pointer py-3">Qərar tarixçəsi ({d.decision_history.length})</summary>
           <ul className="mt-2 space-y-1">
             {d.decision_history.map((h) => (
               <li key={h.version}>
@@ -266,6 +267,20 @@ export function FindingDrawer({
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
 
+  // While open: the page behind does not scroll, focus starts in the sheet and returns to where it was.
+  const open = Boolean(e && summary);
+  const sheet = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const back = document.activeElement as HTMLElement | null;
+    document.documentElement.classList.add("scroll-lock");
+    sheet.current?.focus({ preventScroll: true });
+    return () => {
+      document.documentElement.classList.remove("scroll-lock");
+      back?.focus?.({ preventScroll: true });
+    };
+  }, [open]);
+
   const hours = useMemo(() => {
     if (!e || !summary) return [];
     if (isChronic(e)) {
@@ -288,43 +303,50 @@ export function FindingDrawer({
   };
   const steps = (detail?.explanation?.steps_az ?? e.action.split(";")).map((s) => s.trim()).filter(Boolean);
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={`Tapıntı ${rank}`}>
+  // Rendered into <body>: above the sticky header, outside the page's fade layer.
+  return createPortal(
+    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={`Tapıntı ${rank}: ${causeTitle(e.cause_class)}`}>
       <div className="motion-fade absolute inset-0 bg-[var(--scrim)]" onClick={onClose} />
-      <aside className="motion-slide-in relative flex h-full w-[min(780px,100vw)] flex-col border-l border-line-strong bg-panel shadow-[var(--shadow-pop)]">
-        <header className="flex items-start gap-5 border-b border-line px-8 py-6">
-          <span className="numeral mt-1 text-[40px] text-mercan">{String(rank).padStart(2, "0")}</span>
+      <aside
+        ref={sheet}
+        tabIndex={-1}
+        className="motion-slide-in relative flex h-full w-[min(780px,100vw)] flex-col bg-panel shadow-[var(--shadow-pop)] outline-none sm:border-l sm:border-line-strong"
+      >
+        <header className="pt-safe border-b border-line">
+          <div className="flex items-start gap-3 py-4 pl-5 pr-2 sm:gap-5 sm:py-6 sm:pl-8 sm:pr-6">
+          <span className="numeral mt-1 text-[32px] text-mercan sm:text-[40px]">{rank}</span>
           <div className="min-w-0 flex-1">
             <p className="eyebrow text-ink-4">
               {period(e.start_date, e.end_date)} · {e.part_of_day}
             </p>
-            <h2 className="display mt-2 text-[32px]">{causeTitle(e.cause_class)}</h2>
+            <h2 className="display mt-2 text-[26px] sm:text-[32px]">{causeTitle(e.cause_class)}</h2>
             <p className="mt-2 text-[14px] text-ink-3">{e.equipment_hint}</p>
             <button
-              className="mt-3 text-[13.5px] text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan"
+              className="hit mt-3 text-left text-[13.5px] text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan"
               onClick={() => download(`/api/analyses/${analysisId}/episodes/${e.ep_id}/work-order.pdf`, `Energy360-is-tapsirigi-${e.ep_id}.pdf`)}
             >
               İş tapşırığını çap et (PDF)
             </button>
           </div>
           <CloseButton onClick={onClose} />
+          </div>
         </header>
 
-        <div className="flex-1 space-y-10 overflow-y-auto px-8 py-8">
-          <div className="grid grid-cols-3 border-y border-line">
-            <div className="py-5 pr-4">
+        <div className="flex-1 space-y-10 overflow-y-auto overscroll-contain px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6 sm:px-8 sm:py-8">
+          <div className="grid grid-cols-2 border-y border-line sm:grid-cols-3">
+            <div className="py-4 pr-3 sm:py-5 sm:pr-4">
               <p className="eyebrow text-ink-4">Artıq sərfiyyat</p>
-              <p className="numeral mt-3 text-[34px] text-mercan">{num(e.excess_kwh)}</p>
+              <p className="numeral mt-3 text-[28px] text-mercan sm:text-[34px]">{num(e.excess_kwh)}</p>
               <p className="eyebrow mt-2 text-ink-4">kVt·saat</p>
             </div>
-            <div className="border-l border-line py-5 pl-5 pr-4">
+            <div className="border-l border-line py-4 pl-4 pr-3 sm:py-5 sm:pl-5 sm:pr-4">
               <p className="eyebrow text-ink-4">Dəyəri</p>
-              <p className="numeral mt-3 text-[34px]">{num(e.excess_kwh * tariff)}</p>
+              <p className="numeral mt-3 text-[28px] sm:text-[34px]">{num(e.excess_kwh * tariff)}</p>
               <p className="eyebrow mt-2 text-ink-4">AZN</p>
             </div>
-            <div className="border-l border-line py-5 pl-5">
+            <div className="col-span-2 border-t border-line py-4 sm:col-span-1 sm:border-l sm:border-t-0 sm:py-5 sm:pl-5">
               <p className="eyebrow text-ink-4">{ew?.lead_days != null && !chronic ? "Erkən siqnal" : "Müddət"}</p>
-              <p className="numeral mt-3 text-[34px]">
+              <p className="numeral mt-3 text-[28px] sm:text-[34px]">
                 {ew?.lead_days != null && !chronic ? alarmDay(ew.lead_days) : `${num(daysBetween(e.start_date, e.end_date))} gün`}
               </p>
             </div>
@@ -342,7 +364,7 @@ export function FindingDrawer({
           )}
 
           <section>
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
               <h3 className="eyebrow text-ink-3">{chronic ? "Son 4 həftə · saatlıq" : "Dövr · saatlıq"}</h3>
               <Legend
                 items={[
@@ -366,7 +388,7 @@ export function FindingDrawer({
               <ol className="space-y-3 text-[15px] text-ink-2">
                 {steps.map((s, i) => (
                   <li key={i} className="flex gap-2.5">
-                    <span className="num w-6 shrink-0 text-ink-4">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="num w-6 shrink-0 text-ink-4">{i + 1}</span>
                     <span>{s}</span>
                   </li>
                 ))}
@@ -379,7 +401,7 @@ export function FindingDrawer({
             <PeerStrip e={e} />
             <p className="mt-4 text-[15px] text-ink-2">{e.evidence}</p>
             <details className="mt-3 text-[14px] text-ink-3">
-              <summary className="cursor-pointer">Müqayisə olunan {e.peer_count} normal saat</summary>
+              <summary className="cursor-pointer py-3">Müqayisə olunan {e.peer_count} normal saat</summary>
               <div className="mt-3 max-h-56 overflow-y-auto border border-line">
                 <table className="w-full text-left text-[12.5px]">
                   <thead className="sticky top-0 bg-panel text-ink-4">
@@ -417,6 +439,7 @@ export function FindingDrawer({
           )}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -110,6 +110,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -119,6 +120,75 @@ body {
   font-size: 16px;
   line-height: 1.5;
   font-weight: 400;
+  /* safety net: nothing may widen the page sideways (clip, unlike hidden, keeps position: sticky working) */
+  overflow-x: clip;
+}
+
+/* ---- Phones and the installed app -----------------------------------------------------------------
+   viewport-fit=cover: the page runs under the notch and the home indicator, so edges keep clear of them. */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.px-page {
+  padding-left: max(1.5rem, env(safe-area-inset-left));
+  padding-right: max(1.5rem, env(safe-area-inset-right));
+}
+@media (min-width: 768px) {
+  .px-page {
+    padding-left: max(4rem, env(safe-area-inset-left));
+    padding-right: max(4rem, env(safe-area-inset-right));
+  }
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Installed on iOS with a light theme: the status bar text is white (black-translucent), so the strip under it stays night. */
+@media (display-mode: standalone) {
+  [data-theme="light"] .status-strip {
+    background: #08141a;
+  }
+}
+
+/* A small control keeps its look but gets a 44 × 44 px touch area. */
+.hit {
+  position: relative;
+}
+.hit::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+/* Lock the page behind a sheet or the menu. */
+html.scroll-lock,
+html.scroll-lock body {
+  overflow: hidden;
+}
+
+/* Horizontal-scroll tables on small screens: the first column stays put. */
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+.card-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+@media (min-width: 1024px) {
+  .sticky-col,
+  .card-sticky-col {
+    position: static;
+    background: transparent;
+  }
 }
 
 .num {
@@ -200,6 +270,18 @@ body {
 textarea.field {
   height: auto;
   padding: 10px 14px;
+}
+
+/* Touch screens: 44 px controls, and 16 px text so iOS Safari does not zoom in on focus. */
+@media (pointer: coarse) {
+  .select,
+  .field {
+    height: 44px;
+    font-size: 16px;
+  }
+  textarea.field {
+    height: auto;
+  }
 }
 
 input[type="range"] {

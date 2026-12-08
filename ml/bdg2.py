@@ -281,6 +281,7 @@ def main(argv=None):
     ap.add_argument("--params", help="JSON file with detect.DEFAULTS overrides")
     ap.add_argument("--no-model", action="store_true", help="rule causes only")
     ap.add_argument("--tag", default="v1")
+    ap.add_argument("--test-only", action="store_true", help="run only the held-out test buildings (index %% 5 == 0)")
     a = ap.parse_args(argv)
     if a.cmd == "fetch":
         return fetch()
@@ -290,6 +291,8 @@ def main(argv=None):
     if a.cmd == "select":
         return bs
     params = json.loads(open(a.params).read()) if a.params else None
+    if a.test_only:
+        bs = [b for b in bs if b["test"]]
     t0 = time.time()
     with Pool(a.procs) as pool:
         got = pool.map(building, [(b, a.k, params, not a.no_model) for b in bs], chunksize=1)

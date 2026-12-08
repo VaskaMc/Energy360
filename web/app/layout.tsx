@@ -4,6 +4,7 @@ import "./globals.css";
 import { AppProvider } from "@/lib/store";
 import { TopBar } from "@/components/TopBar";
 import { PageFade } from "@/components/Motion";
+import { ServiceWorker } from "@/components/ServiceWorker";
 
 // League Spartan: geometric (Futura family) with every Azerbaijani letter (ə Ə ğ ş ı), checked glyph by glyph.
 // next/font downloads it at build time and serves it from our own files, so the app still works offline.
@@ -39,18 +40,24 @@ export const metadata: Metadata = {
     title: "Energy360 · Görünməyən itkini tapın",
     description: DESCRIPTION,
   },
+  // Installed to the home screen: full screen, the page runs under the status bar (safe-area padding in TopBar).
+  // Next emits mobile-web-app-capable; older iOS only reads the apple- prefixed name.
   appleWebApp: { title: TITLE, statusBarStyle: "black-translucent" },
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
+// The app's theme is its own (dark unless the user picked light), not the OS's, so there is one theme-color tag;
+// the script below and the theme toggle keep it in step with data-theme.
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#08141a" },
-    { media: "(prefers-color-scheme: light)", color: "#e6eeee" },
-  ],
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: "#08141a",
 };
 
 // Theme before first paint: dark by default, light if the user chose it.
-const themeScript = `try{var t=localStorage.getItem("e360.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem("e360.theme");if(t){document.documentElement.dataset.theme=t;if(t==="light")document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content="#e6eeee"})}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -61,10 +68,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen">
         <AppProvider>
           <TopBar />
-          <main className="mx-auto w-full max-w-[1312px] px-6 pb-28 pt-12 md:px-16">
+          <main id="main" className="px-page mx-auto w-full max-w-[1312px] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-10 md:pt-12">
             <PageFade>{children}</PageFade>
           </main>
         </AppProvider>
+        <ServiceWorker />
       </body>
     </html>
   );

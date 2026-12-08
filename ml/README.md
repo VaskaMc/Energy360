@@ -569,3 +569,28 @@ History − cold on the 28 buildings: alerted +2.5 to +12.9 pt, avoidable −0.0
 - **Tuning used 80 train years and a small grid**, run with 2 processes on a shared laptop.
 - **The leaky replay's false-alarm rate here is against planted truth.** Against its own findings it was ≤ 2 per
   year by construction.
+
+## Overlapping rows: tested, not shipped (8 Dec 2026)
+
+On real buildings the engine sometimes writes rows that share hours: two "bütün gün" rows over the same weeks, an all-day
+row over a working-hours or night run, or an all-day row on top of the year-long non-working-day uplift (seen in 301 of
+322 BDG2 buildings). Three fixes were added to `e360/run.py::_resolve_overlaps`, each a switch in `detect.DEFAULTS`
+(all **off**): `overlap_trim` (the smaller same-part row loses the shared days), `overlap_drop_contained` (drop a
+part-of-day run that lies inside an all-day row), `allday_net_chronic` (an all-day row counts only what is above the
+chronic non-working-day uplift).
+
+Held-out results (`python -m ml.bdg2 run --test-only`, `python -m ml.bench --test-only`, 2 processes, cached baselines):
+
+| setting | BDG2 recall | BDG2 kWh ±30 % | BDG2 false rows / yr | BDG2 objective | synthetic objective |
+|---|---|---|---|---|---|
+| current (all off) | **0.550** | **0.304** | 2.44 | 1.495 | 2.594 |
+| trim | 0.542 | 0.305 | 2.48 | 1.461 | 2.594 |
+| trim + drop contained | 0.488 | 0.286 | 1.68 | 1.473 | 2.603 |
+| trim + net chronic | 0.541 | 0.304 | 2.50 | 1.452 | 2.593 |
+| all three | 0.487 | 0.285 | 1.70 | 1.465 | 2.603 |
+| drop contained only | 0.499 | 0.285 | 1.70 | **1.501** | 2.603 |
+
+The overlap is mostly a hedge: when the engine is unsure whether waste is all-day or confined to a part of the day it
+writes both, and one of them matches. Removing it cuts false rows by a third but loses 5–6 points of recall. Whether the
+jury charges for wrong rows is not known, so recall wins and all switches stay off. The building total in the app counts
+each hour once regardless (`backend/analysis.py`, `overlap_kwh`).

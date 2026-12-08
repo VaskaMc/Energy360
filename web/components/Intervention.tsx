@@ -132,7 +132,7 @@ export function InterventionSection({ detail, onSaved }: { detail: EpisodeDetail
       )}
       {canWrite && open && (
         <form onSubmit={submit} className="mt-2 space-y-3 border border-line p-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label>Avadanlıq</Label>
               <select name="equipment" className="select w-full" defaultValue={last?.equipment ?? guessEquipment(detail)}>
@@ -151,7 +151,7 @@ export function InterventionSection({ detail, onSaved }: { detail: EpisodeDetail
               </select>
             </div>
             {(["notice", "diagnosis", "completion"] as const).map((k, i) => (
-              <div key={k} className={k === "completion" ? "col-span-2" : ""}>
+              <div key={k} className={k === "completion" ? "sm:col-span-2" : ""}>
                 <Label>{["Bildiriş", "Diaqnostika", "Düzəliş (bitməyibsə boş saxlayın)"][i]}</Label>
                 <input
                   type="datetime-local"
@@ -175,7 +175,7 @@ export function InterventionSection({ detail, onSaved }: { detail: EpisodeDetail
             <Label>Görülən iş və sübut</Label>
             <textarea name="action" required minLength={4} maxLength={600} rows={2} className="field" defaultValue={last?.action ?? ""} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label>Ölçmə müddəti</Label>
               <select name="days" className="select w-full" defaultValue={String(last?.days ?? 7)}>
@@ -195,7 +195,7 @@ export function InterventionSection({ detail, onSaved }: { detail: EpisodeDetail
               </select>
             </div>
           </div>
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex min-h-11 items-center gap-2 text-[13.5px]">
             <input type="checkbox" name="protected" required defaultChecked={last?.protected} /> Qorunan yüklər və komfort yoxlanılıb
           </label>
           <p className="text-[12.5px] text-ink-3">

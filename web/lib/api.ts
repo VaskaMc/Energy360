@@ -17,6 +17,19 @@ export class ApiError extends Error {
   }
 }
 
+/** The request never reached the server (offline, server down): one Azerbaijani message instead of the browser's
+ *  "Failed to fetch" / "Load failed". TopBar shows its connection line when the store holds this message. */
+export const NETWORK_ERROR = "bağlantı yoxdur və ya server cavab vermir";
+
+async function send(url: string, init: RequestInit) {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") throw e;
+    throw new ApiError(0, "network", NETWORK_ERROR);
+  }
+}
+
 async function handle<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T;
   let code = "error";
@@ -36,13 +49,13 @@ async function handle<T>(res: Response): Promise<T> {
 }
 
 export async function get<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(API_BASE + path, { ...init, headers: { "X-User-Id": currentUser, ...(init?.headers ?? {}) } });
+  const res = await send(API_BASE + path, { ...init, headers: { "X-User-Id": currentUser, ...(init?.headers ?? {}) } });
   return handle<T>(res);
 }
 
 export async function post<T>(path: string, body?: unknown): Promise<T> {
   const isForm = body instanceof FormData;
-  const res = await fetch(API_BASE + path, {
+  const res = await send(API_BASE + path, {
     method: "POST",
     headers: { "X-User-Id": currentUser, ...(isForm ? {} : { "Content-Type": "application/json" }) },
     body: isForm ? body : JSON.stringify(body ?? {}),
@@ -55,7 +68,7 @@ export function fileUrl(path: string) {
 }
 
 export async function download(path: string, filename: string) {
-  const res = await fetch(API_BASE + path, { headers: { "X-User-Id": currentUser } });
+  const res = await send(API_BASE + path, { headers: { "X-User-Id": currentUser } });
   if (!res.ok) return handle(res);
   const blob = await res.blob();
   const a = document.createElement("a");

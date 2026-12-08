@@ -43,6 +43,23 @@ function path(xs: number[], ys: number[]) {
   return d;
 }
 
+/** How many x labels fit: about one per `gap` px, never more than `most`. */
+function tickStep(count: number, innerWidth: number, gap = 64, most = 8) {
+  const fit = Math.max(2, Math.min(most, Math.floor(innerWidth / gap)));
+  return Math.max(1, Math.ceil(count / fit));
+}
+
+/** Pointer handlers shared by the charts: hover with a mouse; on touch a tap shows the values and a sideways drag scrubs
+ *  (vertical swipes still scroll the page). */
+function pointerTips(onMove: (ev: React.PointerEvent) => void, clear: () => void) {
+  return {
+    onPointerMove: onMove,
+    onPointerDown: onMove,
+    onPointerLeave: (ev: React.PointerEvent) => ev.pointerType === "mouse" && clear(),
+    style: { touchAction: "pan-y" } as React.CSSProperties,
+  };
+}
+
 const MONTH_SHORT = ["Yan", "Fev", "Mar", "Apr", "May", "İyn", "İyl", "Avq", "Sen", "Okt", "Noy", "Dek"];
 
 interface Tip {
@@ -146,7 +163,7 @@ export function YearChart({
   return (
     <div ref={ref} className="relative w-full" style={{ height }}>
       {width > 0 && (
-        <svg width={width} height={height} onMouseMove={onMove} onMouseLeave={() => setTip(null)} role="img" aria-label="İllik sərfiyyat qrafiki">
+        <svg width={width} height={height} {...pointerTips(onMove, () => setTip(null))} role="img" aria-label="İllik sərfiyyat qrafiki">
           {ticks.map((t) => (
             <g key={t}>
               <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} stroke={C.grid} />
@@ -155,7 +172,7 @@ export function YearChart({
               </text>
             </g>
           ))}
-          {monthStarts.map(({ d, i }) => (
+          {monthStarts.filter((_, k) => iw / 12 >= 30 || k % 2 === 0).map(({ d, i }) => (
             <text key={d.date} x={x(i) + 2} y={height - 8} fontSize="11" fill={C.axis}>
               {MONTH_SHORT[Number(d.date.slice(5, 7)) - 1]}
             </text>
@@ -215,7 +232,7 @@ export function DetailChart({ hours, episode, height = 240 }: { hours: Hour[]; e
     fill.push(`M${x(i)} ${y(h.baseline)}L${x(i)} ${y(h.actual)}`);
   }
   const dayTicks = hours.map((h, i) => ({ h, i })).filter(({ h }) => h.timestamp.slice(11, 13) === "00");
-  const step = Math.max(1, Math.ceil(dayTicks.length / 8));
+  const step = tickStep(dayTicks.length, iw, 60);
 
   const onMove = (ev: React.MouseEvent) => {
     const r = (ev.currentTarget as SVGElement).getBoundingClientRect();
@@ -237,7 +254,7 @@ export function DetailChart({ hours, episode, height = 240 }: { hours: Hour[]; e
   return (
     <div ref={ref} className="relative w-full" style={{ height }}>
       {width > 0 && (
-        <svg width={width} height={height} onMouseMove={onMove} onMouseLeave={() => setTip(null)} role="img" aria-label="Tapıntı dövrü, saatlıq">
+        <svg width={width} height={height} {...pointerTips(onMove, () => setTip(null))} role="img" aria-label="Tapıntı dövrü, saatlıq">
           {first >= 0 && <rect x={x(first)} y={pad.t} width={Math.max(x(last) - x(first), 2)} height={ih} fill="rgba(217,45,32,0.04)" />}
           {[0, 0.5, 1].map((t) => (
             <g key={t}>
@@ -305,7 +322,7 @@ export function LineChart({
   const max = niceMax(Math.max(...all, 1) * 1.05);
   const x = (i: number) => pad.l + (i / Math.max(labels.length - 1, 1)) * iw;
   const y = (v: number) => pad.t + ih - (v / max) * ih;
-  const step = Math.max(1, Math.ceil(labels.length / 8));
+  const step = tickStep(labels.length, iw);
 
   const onMove = (ev: React.MouseEvent) => {
     const r = (ev.currentTarget as SVGElement).getBoundingClientRect();
@@ -324,7 +341,7 @@ export function LineChart({
   return (
     <div ref={ref} className="relative w-full" style={{ height }}>
       {width > 0 && (
-        <svg width={width} height={height} onMouseMove={onMove} onMouseLeave={() => setTip(null)} role="img">
+        <svg width={width} height={height} {...pointerTips(onMove, () => setTip(null))} role="img">
           {[0, 0.25, 0.5, 0.75, 1].map((t) => (
             <g key={t}>
               <line x1={pad.l} x2={width - pad.r} y1={y(t * max)} y2={y(t * max)} stroke={C.grid} />

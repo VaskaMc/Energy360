@@ -163,6 +163,9 @@ export function Facade({
     }
   }, [data, width, gridW, gridH, cw, ch, gap, theme, revealWeek, intro]);
 
+  // Narrow screens: every other month label, so three-letter names never run into each other.
+  const monthEvery = (cw + gap) * 4.35 < 34 ? 2 : 1;
+
   const at = (ev: React.MouseEvent) => {
     const r = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
     const x = ev.clientX - r.left;
@@ -206,15 +209,17 @@ export function Facade({
             aria-label="Binanın ili: sütunlar həftələr, sətirlər saatlar; mərcan rəngli pəncərələr tapıntılardakı artıq sərfiyyatdır"
             className="absolute top-0 cursor-crosshair"
             style={{ left: axisW, width: gridW, height: gridH }}
-            onMouseMove={(e) => setHover(at(e))}
-            onMouseLeave={() => setHover(null)}
+            onPointerMove={(e) => e.pointerType === "mouse" && setHover(at(e))}
+            onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
             onClick={(e) => {
               const hit = at(e);
-              if (hit?.c.ep && onPick) onPick(hit.c.ep);
+              if (hit?.c.ep && hit.c.waste > 0.04 && onPick) onPick(hit.c.ep);
+              // touch has no hover: a tap on an ordinary window shows its numbers instead
+              else setHover(hit);
             }}
           />
           <div className="absolute bottom-0 text-[10px] text-ink-4" style={{ left: axisW, width: gridW, height: axisH - 6 }} aria-hidden>
-            {monthCols.map((m) => (
+            {monthCols.filter((_, i) => i % monthEvery === 0).map((m) => (
               <span key={m.label} className="eyebrow absolute top-0 text-[10px]" style={{ left: m.w * (cw + gap) }}>
                 {m.label}
               </span>
@@ -223,7 +228,7 @@ export function Facade({
           {hover && (
             <div
               className="pointer-events-none absolute z-10 w-[230px] border border-line-strong bg-panel px-4 py-3 text-[13px] shadow-[var(--shadow-pop)]"
-              style={{ left: Math.min(axisW + hover.x + 14, width - 240), top: Math.min(hover.y + 10, gridH - 120) }}
+              style={{ left: Math.max(0, Math.min(axisW + hover.x + 14, width - 240)), top: Math.min(hover.y + 10, gridH - 120) }}
             >
               <p className="eyebrow text-ink-4">
                 {hover.c.from.slice(8, 10)}.{hover.c.from.slice(5, 7)} – {hover.c.to.slice(8, 10)}.{hover.c.to.slice(5, 7)} · {String(hover.c.h).padStart(2, "0")}:00
