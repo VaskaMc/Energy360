@@ -1,0 +1,204 @@
+# Install and desktop-app tests, kept separate from deploy.yml (which only runs on main).
+#   windows: the README Python path (venv, pip, npm build) -> double-click launcher run from a folder with spaces and
+#            non-ASCII letters ("Rəşid Test") -> PyInstaller app built, unzipped there, smoke-tested -> README checks
+#   linux:   double-click launcher on a fresh checkout (venv, pip, npm build) -> README checks -> Docker image (amd64)
+#   release: on tags v*, attaches the Windows zip to the GitHub release (the macOS zip is built on a Mac and attached
+#            with: gh release upload <tag> dist/Energy360-macOS-arm64.zip -R VaskaMc/Energy360 --clobber)
+# Smoke test everywhere: desktop/smoke.py (home page, classic UI, organisers' sample -> 8 findings / 89 873.54 kWh,
+# PDF report). Free-plan minutes: no macOS runners (10x); Windows bills 2x; pip/npm/Docker layers are cached.
+# Put "[skip windows]" or "[skip linux]" in a ci/** commit message to run only the other job.
+name: desktop
+on:
+  push:
+    branches: ["ci/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/ci/') }}
+env:
+  SAMPLE_H: backend/samples/hourly-2025.xlsx
+  SAMPLE_E: backend/samples/equipment-2025.xlsx
+  EXPECT_EPISODES: "8"
+  EXPECT_EXCESS: "89873.54"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  windows:
+    if: github.ref_type == 'tag' || !contains(github.event.head_commit.message, '[skip windows]')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: README path - venv and packages
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+      - name: README path - web UI (web/out)
+        working-directory: web
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Launcher - copy the repo to a folder with spaces and non-ASCII letters
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $odd = Join-Path $env:RUNNER_TEMP 'Rəşid Test'
+          "ODD=$odd" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          git archive --format=zip -o "$env:RUNNER_TEMP\src.zip" HEAD
+          python -m zipfile -e "$env:RUNNER_TEMP\src.zip" (Join-Path $odd 'Energy360')
+          Copy-Item -Recurse web\out (Join-Path $odd 'Energy360\web\out')
+          Get-ChildItem (Join-Path $odd 'Energy360') | Select-Object -First 40 Name
+      - name: Launcher - first run (fresh .venv + packages), smoke, second start reuses the running copy
+        env:
+          ENERGY360_DATA_DIR: ${{ runner.temp }}\Rəşid Test\data-launcher
+        run: >-
+          python desktop/smoke.py --url http://127.0.0.1:8781 --second-run --wait 900
+          --episodes $env:EXPECT_EPISODES --excess $env:EXPECT_EXCESS --log "$env:RUNNER_TEMP\launcher-console.log"
+          --launch (Join-Path $env:ODD 'Energy360\Energy360-Windows.bat')
+      - name: Launcher - without Python it prints the download hint (exit 9)
+        run: |
+          $env:PATH = 'C:\Windows\System32'
+          $env:ENERGY360_NO_PAUSE = '1'
+          $out = C:\Windows\System32\cmd.exe /d /c (Join-Path $env:ODD 'Energy360\Energy360-Windows.bat') | Out-String
+          $code = $LASTEXITCODE
+          Write-Output $out
+          if ($code -ne 9 -or $out -notmatch 'python\.org/downloads') { throw "expected exit 9 and the python.org hint, got $code" }
+          exit 0  # the expected 9 would otherwise become the step's exit code
+
+      - name: App - PyInstaller build and zip
+        env:
+          E360_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3 pyinstaller-hooks-contrib==2026.11 pillow
+          .\.venv\Scripts\python.exe desktop/build.py
+          Get-ChildItem dist | Format-Table Name, Length
+      - name: App - unzip to the non-ASCII folder, smoke (busy port 8790, window, clean quit)
+        env:
+          ENERGY360_DATA_DIR: ${{ runner.temp }}\Rəşid Test\data-app
+          ENERGY360_REQUIRE_GUI: "1"
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $app = Join-Path $env:ODD 'app'
+          python -m zipfile -e dist\Energy360-Windows-x64.zip $app
+          python desktop/smoke.py --url http://127.0.0.1:8790 --occupy --quit --wait 300 `
+            --episodes $env:EXPECT_EPISODES --excess $env:EXPECT_EXCESS --log "$env:RUNNER_TEMP\app-stdout.log" `
+            --screenshot "$env:RUNNER_TEMP\energy360-window.png" --launch (Join-Path $app 'Energy360\Energy360.exe')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Energy360-Windows-x64
+          path: dist/Energy360-Windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Energy360-Windows-window-screenshot
+          path: ${{ runner.temp }}/energy360-window.png
+          if-no-files-found: warn
+          retention-days: 5
+
+      - name: README path - checks
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          .\.venv\Scripts\python.exe -m backend.check $env:SAMPLE_H $env:SAMPLE_E
+          .\.venv\Scripts\python.exe -m backend.check_batch $env:SAMPLE_H $env:SAMPLE_E
+      - name: Logs
+        if: always()
+        run: |
+          foreach ($f in "$env:RUNNER_TEMP\Rəşid Test\data-launcher\energy360.log", "$env:RUNNER_TEMP\Rəşid Test\data-app\energy360.log") {
+            if (Test-Path $f) { "==== $f"; Get-Content $f -Tail 60 }
+          }
+
+  linux:
+    if: github.ref_type == 'tag' || !contains(github.event.head_commit.message, '[skip linux]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Launcher - first run on a fresh checkout (.venv, packages, npm build), smoke, second start, SIGTERM
+        env:
+          ENERGY360_DATA_DIR: ${{ runner.temp }}/e360-launcher
+        run: >-
+          python desktop/smoke.py --url http://127.0.0.1:8781 --second-run --quit --wait 900
+          --episodes $EXPECT_EPISODES --excess $EXPECT_EXCESS --log "$RUNNER_TEMP/launcher-console.log"
+          --launch ./energy360-linux.sh
+      - name: README checks
+        run: |
+          .venv/bin/python -m backend.check "$SAMPLE_H" "$SAMPLE_E"
+          .venv/bin/python -m backend.check_batch "$SAMPLE_H" "$SAMPLE_E"
+
+      - uses: docker/setup-buildx-action@v3
+      - name: Docker build (amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: energy360:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Docker run, smoke, batch CLI
+        run: |
+          docker run -d --name e360 -p 127.0.0.1:8782:8000 energy360:ci
+          python desktop/smoke.py --url http://127.0.0.1:8782 --wait 120 --episodes $EXPECT_EPISODES --excess $EXPECT_EXCESS
+          mkdir -p in out && cp "$SAMPLE_H" in/ && chmod 777 out
+          docker run --rm -v "$PWD/in:/in:ro" -v "$PWD/out:/out" energy360:ci python -m backend.batch /in --out /out
+          ls -l out && test -s out/hourly-2025_findings.xlsx
+      - name: Logs
+        if: always()
+        run: |
+          tail -n 60 "$RUNNER_TEMP/e360-launcher/energy360.log" 2>/dev/null || true
+          docker logs e360 2>&1 | tail -n 60 || true
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Energy360-Windows-x64
+          path: dist
+      - name: Attach the Windows app to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+            --title "Energy360 $TAG" --notes "Hazır proqramlar: Energy360-Windows-x64.zip (Windows 10/11) və Energy360-macOS-arm64.zip (Apple silicon, macOS 14+). Python və Node.js lazım deyil; ZIP-in içindəki OXU-MENI.txt faylına baxın."
+          gh release upload "$TAG" dist/Energy360-Windows-x64.zip -R "$GITHUB_REPOSITORY" --clobber

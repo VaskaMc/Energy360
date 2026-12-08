@@ -1,0 +1,14 @@
+
+  Energy360 üçün Python 3.11–3.14 (64-bit) lazımdır, amma bu kompüterdə tapılmadı.
+
+  1. Brauzerdə açılan səhifədən Python 3.13 yükləyin (Windows installer, 64-bit):
+     https://www.python.org/downloads/windows/
+  2. Quraşdırmanın ilk ekranında "Add python.exe to PATH" qutusunu işarələyin, sonra "Install Now".
+  3. Energy360-Windows.bat faylını yenidən iki dəfə klikləyin.
+
+  Python quraşdırmaq istəmirsinizsə, hazır proqramı yükləyin (heç nə quraşdırmaq lazım deyil):
+     https://github.com/VaskaMc/Energy360/releases/latest  ->  Energy360-Windows-x64.zip
+
+  (English: Python 3.11-3.14 64-bit was not found. Install it from python.org with "Add python.exe to PATH",
+   or download the ready-made Energy360-Windows-x64.zip from the releases page.)
+
