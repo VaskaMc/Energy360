@@ -323,11 +323,12 @@ function AccountMenu() {
     <div className="lg:relative" ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong text-[12px] tracking-[0.1em] text-ink hover:border-ink lg:h-10 lg:w-10"
+        className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong pt-[4px] pl-[2px] text-[12px] leading-none tracking-[0.1em] text-ink hover:border-ink lg:h-10 lg:w-10"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Rol: ${ROLE_LABEL[me.role]}`}
       >
+        {/* League Spartan sits high in its line box, and tracking adds space after the last letter: padding re-centres it */}
         {initials}
       </button>
       {open && (
