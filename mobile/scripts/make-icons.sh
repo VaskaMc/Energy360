@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Android launcher icons and the offline page logo from the brand masters in ../brand.
+# Builds the Android launcher icons from the brand masters in ../brand.
 # Needs rsvg-convert (librsvg) and ImageMagick 7 (`magick`). Run from mobile/: npm run icons
 #
 #   adaptive foreground  brand/symbol/svg/energy360-buta-dark.svg on a transparent 108 dp canvas
@@ -39,5 +39,4 @@ for d in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
     -compose DstIn -composite -strip "PNG32:$out/ic_launcher_round.png"
 done
 
-cp "$BRAND/logo/svg/energy360-logo-small-dark.svg" www/logo.svg
-echo "icons written to $RES/mipmap-*/ and www/logo.svg"
+echo "icons written to $RES/mipmap-*/"

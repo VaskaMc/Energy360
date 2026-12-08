@@ -154,16 +154,16 @@ shot("3-offline-cached");
 
 adb("shell", "pm", "clear", PKG);
 start();
-const offlineUrl = await until("the offline page", async () => {
-  const url = await pageUrl();
-  return url === OFFLINE_PAGE || url.startsWith(SITE) ? url : null;
-}, 60_000).catch(() => "");
-check(offlineUrl === OFFLINE_PAGE, `first launch offline shows the bundled page (${offlineUrl || "nothing"})`);
+// While the failing load is in flight the page still reports the site's URL, so wait for the page itself.
+const offlineUrl = await until("the offline page", async () => ((await pageUrl()) === OFFLINE_PAGE ? OFFLINE_PAGE : null), 60_000)
+  .catch(async () => `not shown, page is ${await pageUrl().catch(() => "(none)")}`);
+check(offlineUrl === OFFLINE_PAGE, `first launch offline shows the bundled page (${offlineUrl})`);
 if (offlineUrl === OFFLINE_PAGE) {
   await sleep(1500);
-  const offline = await evaluate(`({ title: document.getElementById("title").textContent, online: navigator.onLine })`);
+  const offline = await evaluate(`({ title: document.getElementById("title").textContent, online: navigator.onLine, logo: !!document.querySelector("svg.logo") })`);
   console.log("offline page:", JSON.stringify(offline));
   check(offline.title === "İnternet bağlantısı yoxdur", `offline page says "${offline.title}" (navigator.onLine=${offline.online})`);
+  check(offline.logo, "offline page has its logo");
   shot("4-offline-page");
   adb("shell", "input", "keyevent", "KEYCODE_BACK");
   await sleep(2000);
@@ -172,9 +172,12 @@ if (offlineUrl === OFFLINE_PAGE) {
   await sleep(1500);
 }
 network(true);
-const recovered = await until("recovery", async () => (await pageUrl()).startsWith(SITE), 90_000).catch(() => false);
+const recovered = await until("the site after the network came back", async () => {
+  if (!(await pageUrl()).startsWith(SITE)) return false;
+  return evaluate("document.readyState === 'complete' && document.title === 'Energy360' && document.body.innerText.trim().length > 40");
+}, 120_000).catch(() => false);
 check(Boolean(recovered), "the app returned to the site by itself when the network came back");
-await sleep(5000);
+await sleep(4000);
 shot("5-recovered");
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
