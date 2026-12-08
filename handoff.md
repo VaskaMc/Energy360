@@ -148,6 +148,11 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   jargon scan of the main page, the finding panel outside "Ətraflı", Proqnoz, Qənaət, Köməkçi, the PDF summary and
   the 8 work orders: none (the BDG2 credit on Portfel is required by its licence); timed rehearsal on a fresh
   install: sample click → first action on screen in 5.4 s.
+- **Building name from the file (8 Dec, late):** the server starts with one building named "Bina"; the first upload
+  renames it from the workbook's "Obyektin adı" (text before a dash/parenthesis). A name someone typed is never
+  overwritten (`DEFAULT_NAMES` in `backend/main.py`). The upload form shows the building field only when there are
+  two or more buildings; "Başqa bina üçün yükləyin" adds one. The live database was emptied on 8 Dec so the site opens
+  on the upload page; backup on the server: `~/apps/energy360-data/energy360-backup-2026-12-08-before-empty.sqlite`.
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

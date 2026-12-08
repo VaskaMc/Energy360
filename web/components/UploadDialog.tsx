@@ -256,24 +256,39 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
             file={equipment}
             onFile={setEquipment}
           />
-          <div>
-            <Label htmlFor="up-building">Bina</Label>
-            <select id="up-building" className="select w-full" value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="current">{buildings.find((b) => b.building_id === buildingId)?.name ?? "Cari bina"}</option>
-              {buildings
-                .filter((b) => b.building_id !== buildingId)
-                .map((b) => (
-                  <option key={b.building_id} value={b.building_id}>
-                    {b.name}
-                  </option>
-                ))}
-              <option value="new">+ Yeni bina</option>
-            </select>
-            {target === "new" && (
-              <input className="field mt-2" placeholder="Binanın adı" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            )}
-          </div>
+          {buildings.length > 1 ? (
+            <div>
+              <Label htmlFor="up-building">Bina</Label>
+              <select id="up-building" className="select w-full" value={target} onChange={(e) => setTarget(e.target.value)}>
+                <option value="current">{buildings.find((b) => b.building_id === buildingId)?.name ?? "Cari bina"}</option>
+                {buildings
+                  .filter((b) => b.building_id !== buildingId)
+                  .map((b) => (
+                    <option key={b.building_id} value={b.building_id}>
+                      {b.name}
+                    </option>
+                  ))}
+                <option value="new">+ Yeni bina</option>
+              </select>
+              {target === "new" && (
+                <input className="field mt-2" placeholder="Binanın adı" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              )}
+            </div>
+          ) : target === "new" ? (
+            <div>
+              <Label htmlFor="up-newname">Yeni binanın adı</Label>
+              <input id="up-newname" className="field" placeholder="Boş qalsa, faylda yazılan ad götürülür" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            </div>
+          ) : null}
           {err && <Notice tone="error">{err}</Notice>}
+          {buildings.length > 0 && target !== "new" && (
+            <p className="text-[13px] text-ink-3">
+              Binanın adı faylda yazılan addan götürülür.{" "}
+              <button type="button" className="hit text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan" onClick={() => setTarget("new")}>
+                Başqa bina üçün yükləyin
+              </button>
+            </p>
+          )}
           <p className="text-[13px] text-ink-3">
             Təhlil bir neçə saniyə çəkir. Fayl strukturu fərqli olsa da (başlıq sətri yerini dəyişib, saatlar çatışmır) oxunur və düzəlişlər göstərilir.
           </p>

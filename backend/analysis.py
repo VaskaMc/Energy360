@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import zipfile
 from dataclasses import asdict
@@ -192,6 +193,14 @@ def read_equipment(equipment):
     return totals
 
 
+def _building_name(raw) -> str | None:
+    """'A binası — inzibati bina (Bakı)' → 'A binası': the name before a dash or parenthesis, at most 60 characters."""
+    if not raw or str(raw).strip().lower() in ("nan", "none"):
+        return None
+    name = re.split(r"\s+[—–-]\s+|\s*\(", str(raw).strip())[0].strip(" .,:;")
+    return name[:60] or None
+
+
 def analyze(hourly, equipment, config, progress=None):
     """Tolerant reader → V2 leak-free OOF baseline → e360 findings, in the same episode schema.
     `progress(stage, done, total)` is called as each stage starts (stages: read, baseline, findings, savings)."""
@@ -310,4 +319,5 @@ def analyze(hourly, equipment, config, progress=None):
         episodes=episodes,
         cache=cache,
         issues=issues,
+        workbook_name=_building_name(ds.meta.get("name")),
     )

@@ -158,6 +158,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   /** After an upload or sample run: select that building and analysis and load it. */
   const adopt = useCallback(
     async (bid: string, r: AnalysisMeta) => {
+      // the server may have named the building from the workbook ("Obyektin adı")
+      get<{ items: Building[] }>("/api/buildings")
+        .then((list) => setBuildings(list.items))
+        .catch(() => {});
       localStorage.setItem(LS.building, bid);
       localStorage.setItem(LS.analysis, r.analysis_id);
       if (bid !== buildingId) setBuildingId(bid);
@@ -245,7 +249,7 @@ export const ROLE_LABEL: Record<string, string> = {
 
 export const ROLE_HINT: Record<string, string> = {
   engineer: "Tapıntıları təsdiq və rədd edir, müdaxilə qeyd edir",
-  operator: "Yalnız A binası; yoxlama tələb edə bilər",
+  operator: "Yalnız birinci bina; yoxlama tələb edə bilər",
   analyst: "Fayl yükləyir, modelləri müqayisə edir",
   executive: "Yalnız baxış",
 };

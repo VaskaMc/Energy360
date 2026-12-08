@@ -41,6 +41,7 @@ DB.parent.mkdir(parents=True, exist_ok=True)
 MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof,mv1,cause-hgb1,part-hgb1)") + "+scenario_v4.1"
 BASE = "/api/analyses/{id}"
 roles = ["engineer", "operator", "analyst", "executive"]
+DEFAULT_NAMES = {"A binası", "Bina", "Yeni bina", "Nümunə bina"}  # names the app gave, which an uploaded workbook may replace
 
 
 @contextmanager
@@ -120,7 +121,7 @@ with db() as con:
     """)
     con.execute(
         "INSERT OR IGNORE INTO buildings VALUES (?,?)",
-        ("b_a", Building(name="A binası").model_dump_json()),
+        ("b_a", Building(name="Bina").model_dump_json()),
     )
 
 
@@ -265,6 +266,15 @@ def _run(u, building_id: str, h: Path, e: Path | None, sha: str, eq_sha: str | N
         )
     if step:
         step("save", 0, 1)
+    # A building still on its default name takes the name written in the workbook ("Obyektin adı").
+    # A name someone typed is never overwritten.
+    new_name = res.get("workbook_name")
+    if new_name and b.get("name") in DEFAULT_NAMES and new_name != b["name"]:
+        b = {**b, "name": new_name}
+        with db() as c:
+            row = c.execute("select config from buildings where id=?", (building_id,)).fetchone()
+            cfg = {**json.loads(row[0]), "name": new_name}
+            c.execute("update buildings set config=? where id=?", (json.dumps(cfg, ensure_ascii=False), building_id))
     meta.update(
         analysis_id=key,
         created_at=now(),
