@@ -58,7 +58,7 @@ export default function FindingsPage() {
               <Button variant="primary" onClick={() => setUploadOpen(true)}>
                 Fayl yüklə
               </Button>
-              <Button onClick={() => openUpload("sample")}>Nümunə ilə sına</Button>
+              <Button onClick={() => openUpload("sample")}>Demo məlumatını yüklə</Button>
             </div>
           ) : undefined
         }

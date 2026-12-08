@@ -2,7 +2,7 @@
 
 Binaların saatlıq elektrik sərfiyyatını təhlil edən lokal mühəndis paneli. Aktiv model: Detector V2-nin sızmasız OOF bazası + `e360` tapıntı mühərriki (dözümlü Excel oxuyucu, dövr seqmentasiyası, səbəb sinifləri); maliyyə simulyatoru Scenario V4-dür. `ENERGY360_DETECTOR=v2` əvvəlki Detector V2-yə qaytarır. Detector V3 və V4 ayrıca təcrübələrdir. Son vəziyyət və növbəti addımlar: [handoff.md](handoff.md).
 
-Canlı versiya: https://energy360.artoghrul.com (faylınız yoxdursa, "Nümunə ilə sına" düyməsi təşkilatçıların 2025 faylını təhlil edir).
+Canlı versiya: https://energy360.artoghrul.com (faylınız yoxdursa, "Demo məlumatını yüklə" düyməsi təşkilatçıların 2025 faylını təhlil edir).
 
 ## Windows, macOS və Linux: iki kliklə quraşdırma
 
@@ -56,7 +56,7 @@ cd web; npm ci; npm run build; cd ..                                # interfeys:
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
-Təmiz kompüterdə ilk işə salma 20–40 saniyə çəkə bilər (Python kitabxanaları ilk dəfə yüklənir); sonrakılar bir neçə saniyədir. [http://127.0.0.1:8765](http://127.0.0.1:8765) ünvanını açın. "Fayl yüklə" ilə saatlıq Excel faylını (və istəyə bağlı avadanlıq faylını) seçin və ya "Nümunə ilə sına" düyməsini basın. Təhlil bir neçə saniyə çəkir; mərhələlər ekranda görünür. Nəticə: tapıntılar cədvəli (Excel/CSV, ən çox 25 sətir), hər tapıntı üçün sübut və iş tapşırığı, audit hesabatı (PDF), proqnoz, qənaət və portfel.
+Təmiz kompüterdə ilk işə salma 20–40 saniyə çəkə bilər (Python kitabxanaları ilk dəfə yüklənir); sonrakılar bir neçə saniyədir. [http://127.0.0.1:8765](http://127.0.0.1:8765) ünvanını açın. "Fayl yüklə" ilə saatlıq Excel faylını (və istəyə bağlı avadanlıq faylını) seçin və ya "Demo məlumatını yüklə" düyməsini basın. Təhlil bir neçə saniyə çəkir; mərhələlər ekranda görünür. Nəticə: tapıntılar cədvəli (Excel/CSV, ən çox 25 sətir), hər tapıntı üçün sübut və iş tapşırığı, audit hesabatı (PDF), proqnoz, qənaət və portfel.
 
 ## Toplu təhlil (çox bina, oflayn)
 

@@ -221,7 +221,7 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
     [hourly, equipment, target, newName, buildingId, createBuilding, runSample, upload, onClose],
   );
 
-  // opened from "Nümunə ilə sına": start right away, once per opening
+  // opened from a demo button: start right away, once per opening
   useEffect(() => {
     if (!open) {
       started.current = false;
@@ -236,7 +236,7 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
   const busy = !!run;
 
   return (
-    <Dialog open={open} onClose={onClose} title={run?.sample ? "Nümunə təhlili" : "Sayğac faylını yüklə"}>
+    <Dialog open={open} onClose={onClose} title={run?.sample ? "Demo məlumatı: təşkilatçıların 2025 faylı" : "Sayğac faylını yüklə"}>
       {run ? (
         <AnalysisProgress progress={server?.p ?? null} months={server?.months ?? 0} finished={finished} sample={run.sample} elapsed={elapsed} />
       ) : (
@@ -307,7 +307,7 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
             className="group flex w-full items-center justify-between gap-4 border-t border-line pt-4 text-left text-[13px] text-ink-3 hover:text-ink"
           >
             <span>
-              <span className="eyebrow block text-ink">Faylınız yoxdur? Nümunə ilə sınayın</span>
+              <span className="eyebrow block text-ink">Faylınız yoxdur? Demo məlumatını yükləyin</span>
               <span className="mt-1 block">Təşkilatçıların 2025 faylı: 8 760 saat, avadanlıq bölgüsü ilə</span>
             </span>
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" className="shrink-0 transition-transform group-hover:translate-x-1" aria-hidden>

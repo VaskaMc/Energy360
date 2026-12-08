@@ -77,7 +77,7 @@ function UploadIcon() {
 
 export function TopBar() {
   const path = usePathname();
-  const { buildings, buildingId, setBuilding, setUploadOpen, uploadOpen, me } = useApp();
+  const { buildings, buildingId, setBuilding, setUploadOpen, uploadOpen, openUpload, me } = useApp();
   const canUpload = me && (me.role === "engineer" || me.role === "analyst");
   const { theme, set: setTheme, toggle } = useTheme();
   const [menu, setMenu] = useState(false);
@@ -168,6 +168,14 @@ export function TopBar() {
             {buildingSelect("hidden max-w-[180px] md:block")}
             {canUpload && (
               <button
+                onClick={() => openUpload("sample")}
+                className="eyebrow hidden h-11 items-center whitespace-nowrap px-3 text-ink-3 transition-colors hover:text-ink md:inline-flex lg:h-10"
+              >
+                Demo məlumatı
+              </button>
+            )}
+            {canUpload && (
+              <button
                 onClick={() => setUploadOpen(true)}
                 className="eyebrow hidden h-11 items-center gap-2.5 whitespace-nowrap border border-line-strong px-4 text-ink transition-colors hover:border-fill hover:bg-fill hover:text-fill-text md:inline-flex lg:h-10"
               >
@@ -247,6 +255,17 @@ export function TopBar() {
             >
               <UploadIcon />
               Fayl yüklə
+            </button>
+          )}
+          {canUpload && (
+            <button
+              onClick={() => {
+                setMenu(false);
+                openUpload("sample");
+              }}
+              className="eyebrow inline-flex h-12 w-full items-center justify-center border border-line text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+            >
+              Demo məlumatını yüklə
             </button>
           )}
           <div className="flex items-center justify-between gap-4 border-y border-line py-1">
