@@ -594,3 +594,22 @@ The overlap is mostly a hedge: when the engine is unsure whether waste is all-da
 writes both, and one of them matches. Removing it cuts false rows by a third but loses 5–6 points of recall. Whether the
 jury charges for wrong rows is not known, so recall wins and all switches stay off. The building total in the app counts
 each hour once regardless (`backend/analysis.py`, `overlap_kwh`).
+
+## Vasif's short-event detector (hybrid), benchmarked 9 Dec
+
+His `e360/edges.py`, `ramps.py`, `hybrid.py` with `edges.cbm` / `ramp.cbm` (unpushed, from his local folder), ported to
+the current engine in a separate copy and run on our held-out sets (current engine numbers match the tables above).
+
+| | Synthetic 300 years: recall / kWh±30 % / false rows per year / jury | BDG2 65 buildings: recall / kWh±30 % / false rows per year / jury | Organizers' file |
+|---|---|---|---|
+| current engine | 0.778 / 0.633 / 3.26 / **2.59** | 0.550 / 0.304 / 2.44 / **1.50** | 8 rows, 89 874 kWh |
+| hybrid as written | 0.675 / 0.243 / 11.8 / −0.47 | 0.662 / 0.275 / 1.95 / 1.91 | 25 rows, 48 733 kWh (drops 4 of our rows, splits the June chiller row into 12 one-day rows) |
+| our rows + his events that overlap none, p ≥ 0.6 | 0.790 / 0.640 / 7.98 / 1.46 | 0.592 / 0.332 / 2.63 / 1.62 | unchanged |
+| same, p ≥ 0.9, at most 1 added row | 0.783 / 0.636 / 3.95 / 2.44 | 0.579 / 0.330 / 2.44 / 1.62 | unchanged |
+
+Decision: not adopted for the final. As written it loses holiday and slow-creep waste (it decides "working" from the
+weekly profile, not the holiday calendar) and breaks long part-of-day rows (it keeps our findings only above 72
+counted hours). The safe variant leaves the graded file unchanged. Two of our held-out buildings are in his
+training data (Peacock_office_Effie, Wolf_office_Cary; removing them changes little), and `edges.regimes` fails on a
+series that is not whole days. Worth revisiting after the final as the strict variant. Scripts and full output were
+kept outside the repo.

@@ -166,7 +166,7 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   savings breakdown (`breakdown_kwh`); "Yalnız təsdiqlənənlər" Excel/CSV export; stricter table validation (empty
   cause, NaN, zero kWh); Windows static-export fix (`web/scripts/static-routes.mjs`). Model tag `xc1`. On building A
   all 7 checked findings agree; basic-scenario savings 47 048 → 47 031 kWh/year. His short-event detector
-  (`e360/edges.py`, `ramps.py`, `hybrid.py`) is being benchmarked on our held-out sets before any decision.
+  (`e360/edges.py`, `ramps.py`, `hybrid.py`) was benchmarked: not adopted for the final (results in `ml/README.md`).
 - **Diaqnost plan, "fix first" list (9 Dec):** twin days and comparison hours never come from inside another
   finding (13–20 Aug: normal days now 430 vs expected 425, was 471; 4–6 Nov no longer uses 17 Nov); "Açıq problem
   hara gedir" projects only problems still running on the last day of data (none in building A, so the card
