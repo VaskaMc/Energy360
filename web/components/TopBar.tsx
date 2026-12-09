@@ -110,7 +110,7 @@ export function TopBar() {
     html.classList.add("scroll-lock");
     main?.setAttribute("inert", "");
     (panelRef.current?.querySelector<HTMLElement>("a[aria-current]") ?? panelRef.current?.querySelector<HTMLElement>("a"))?.focus();
-    const wide = window.matchMedia("(min-width: 1024px)");
+    const wide = window.matchMedia("(min-width: 1280px)"); // the bar shows every section from xl
     const onWide = () => wide.matches && setMenu(false);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -150,11 +150,11 @@ export function TopBar() {
     <>
       <header ref={headerRef} className={cx("sticky top-0 z-30 border-b border-line backdrop-blur", menu ? "bg-bg" : "bg-bg/90")}>
         <div className="status-strip h-[env(safe-area-inset-top)]" aria-hidden />
-        <div className="px-page mx-auto flex h-16 max-w-[1440px] items-center gap-10 lg:h-[72px]">
+        <div className="px-page mx-auto flex h-16 max-w-[1440px] items-center gap-6 lg:h-[72px] xl:gap-10">
           <Link href="/" className="flex h-11 shrink-0 items-center text-ink" aria-label="Energy360 · ana səhifə">
             <Logo height={22} className="block" />
           </Link>
-          <nav className="mx-auto hidden items-center gap-8 lg:flex" aria-label="Bölmələr">
+          <nav className="mx-auto hidden items-center gap-6 xl:flex 2xl:gap-8" aria-label="Bölmələr">
             {NAV.map((n) => {
               const active = isActive(n.href, path);
               return (
@@ -165,12 +165,12 @@ export function TopBar() {
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-2 md:gap-3 lg:ml-0">
+          <div className="ml-auto flex items-center gap-2 md:gap-3 xl:ml-0">
             {buildingSelect("hidden max-w-[180px] md:block")}
             {canUpload && (
               <button
                 onClick={() => openUpload("sample")}
-                className="eyebrow hidden h-11 items-center whitespace-nowrap px-3 text-ink-3 transition-colors hover:text-ink md:inline-flex lg:h-10"
+                className="eyebrow hidden h-11 items-center whitespace-nowrap px-3 text-ink-3 transition-colors hover:text-ink md:inline-flex lg:h-10 xl:hidden wide:inline-flex"
               >
                 Demo məlumatı
               </button>
@@ -195,7 +195,7 @@ export function TopBar() {
             <button
               ref={menuBtn}
               onClick={() => setMenu((v) => !v)}
-              className="-mr-2.5 flex h-11 w-11 items-center justify-center text-ink lg:hidden"
+              className="-mr-2.5 flex h-11 w-11 items-center justify-center text-ink xl:hidden"
               aria-expanded={menu}
               aria-controls="mobile-nav"
               aria-label={menu ? "Menyunu bağla" : "Menyu"}
@@ -210,12 +210,12 @@ export function TopBar() {
         <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
       </header>
 
-      {/* Phones and tablets: the sections as a sheet under the header. Tools that do not fit the bar live here too. */}
+      {/* Phones, tablets and small laptops (below 1280 px): the sections as a sheet under the header. Tools that do not fit the bar live here too. */}
       <div
         id="mobile-nav"
         ref={panelRef}
         hidden={!menu}
-        className="fixed inset-x-0 bottom-0 z-20 overflow-y-auto overscroll-contain bg-bg lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 overflow-y-auto overscroll-contain bg-bg xl:hidden"
         style={{ top: "var(--header-h, 64px)" }}
       >
         <div className="motion-fade">

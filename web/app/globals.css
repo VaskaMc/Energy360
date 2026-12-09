@@ -71,6 +71,7 @@
 @theme inline {
   --font-sans: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --breakpoint-wide: 87.5rem; /* 1400 px: the header has room for "Demo məlumatı" again */
 
   --color-bg: var(--bg);
   --color-surface: var(--surface);
