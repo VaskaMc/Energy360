@@ -613,3 +613,22 @@ counted hours). The safe variant leaves the graded file unchanged. Two of our he
 training data (Peacock_office_Effie, Wolf_office_Cary; removing them changes little), and `edges.regimes` fails on a
 series that is not whole days. Worth revisiting after the final as the strict variant. Scripts and full output were
 kept outside the repo.
+
+## Short events: spikes, early starts, evening overruns (10 Dec 2026)
+
+`ml/short_events.py` adds two detectors on top of the engine and scores the table with and without their rows
+(300 held-out synthetic years, jury rules). Nothing in `analyze()` changes.
+
+- **Spikes:** each hour against the same hour on the ±10 nearest days of the same kind (median, MAD), only hours
+  no engine row explains, 1–3 isolated hours. Spike recall 0.18 → 0.35 at z ≥ 7, but +1.7 false rows per year.
+- **Early start / evening overrun:** working days' 05–07 and 18–22 hours against the engine's expectation, unit z
+  per day, runs of ≥ 5 working days. Early-start recall 0.55 → 0.70 at loose thresholds, again with more false rows.
+- **Why not adopted:** most extra rows are false. Many recur on the same date in many synthetic years (1 Jul,
+  1 Aug, 6 Jan, 12 May: joins left by the generator's working-hour shift, not real waste), but even without those,
+  precision is 0.17 (spikes, z ≥ 9) and 0.07 (shoulders); every threshold lowers the objective.
+- **On the organisers' dataset 1** both detectors add nothing at these thresholds.
+- **Use instead:** a short candidate list for people to check (≈ 0.2–0.3 per year on synthetic years, 0 on dataset 1).
+
+    python -m ml.short_events --n 300 --mode spike --z 9 --rel 0.35
+    python -m ml.short_events --n 300 --mode shoulder --set sh_unit=2,sh_run=8
+    python -m ml.short_events --org --set sh_unit=2,sh_run=8
