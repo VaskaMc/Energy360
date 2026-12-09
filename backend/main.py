@@ -205,8 +205,9 @@ def remove(id: str, u: User):
         if not r:
             fail(404, "analysis_missing")
         permit(u, r[0])
-        for t in ("decisions", "interventions"):
-            c.execute(f"delete from {t} where aid=?", (id,))
+        for t in ("decisions", "interventions", "review_edits", "review_extra", "review_dismissed"):
+            if c.execute("select 1 from sqlite_master where type='table' and name=?", (t,)).fetchone():
+                c.execute(f"delete from {t} where aid=?", (id,))
         c.execute("delete from analyses where id=?", (id,))
     return dict(deleted=id)
 
@@ -569,11 +570,22 @@ def ask(p: Question, a: Analysis):
 
 @app.get(BASE + "/export")
 def export(
-    a: Analysis, format: Literal["csv", "xlsx"] = "xlsx", include_rejected: bool = False, approved_only: bool = False
+    a: Analysis, format: Literal["csv", "xlsx"] = "xlsx", include_rejected: bool = False, approved_only: bool = False,
+    final: bool = False,
 ):
-    """The official table. approved_only: only findings an engineer approved (from Vasif's integrate/dec08-jury)."""
+    """The official table. approved_only: only findings an engineer approved (from Vasif's integrate/dec08-jury).
+    final: the reviewed table (backend/review.py): engine rows not rejected, with people's edits, plus added rows."""
     rows = []
-    for e in a["episodes"]:
+    if final:
+        from .review import MAX_ROWS, final_rows
+
+        fr = final_rows(a)
+        if len(fr) > MAX_ROWS:
+            fail(422, "too_many_rows", f"Cədvəldə {len(fr)} sətir var, ən çox {MAX_ROWS} olmalıdır")
+        for r in fr:
+            rows.append(d.er.TableRow(r["no"], date.fromisoformat(str(r["start_date"])), date.fromisoformat(str(r["end_date"])),
+                                      r["part_of_day"], float(r["excess_kwh"]), r["cause"], r["evidence"]))
+    for e in ([] if final else a["episodes"]):
         status = (e["decision"] or {}).get("status")
         if approved_only and status != "approved":
             continue
@@ -589,6 +601,8 @@ def export(
                     e["evidence"],
                 )
             )
+    if final and not rows:
+        fail(422, "no_rows", "Cədvəldə sətir yoxdur")
     if approved_only and not rows:
         fail(422, "no_approved_rows", "Təsdiqlənmiş tapıntı yoxdur")
     try:
@@ -617,12 +631,14 @@ from .arena import router as arena_router  # noqa: E402
 from .portfolio import router as portfolio_router  # noqa: E402
 from .report import router as report_router  # noqa: E402
 from .telegram import router as telegram_router, start_polling  # noqa: E402
+from .review import router as review_router  # noqa: E402
 
 app.include_router(forecast_router)
 app.include_router(arena_router)
 app.include_router(portfolio_router)
 app.include_router(report_router)
 app.include_router(telegram_router)
+app.include_router(review_router)
 app.router.on_startup.append(start_polling)  # Telegram bot: only when a token is configured
 
 

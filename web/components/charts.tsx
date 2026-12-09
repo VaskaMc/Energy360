@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Episode, Hour } from "@/lib/types";
 import { day, dateTime, num } from "@/lib/format";
-import { isChronic, type Day } from "@/lib/series";
+import { inPart, isChronic, type Day } from "@/lib/series";
 
 const C = {
   actual: "var(--ink)",
@@ -208,7 +208,18 @@ export function YearChart({
 }
 
 /** Hourly (or daily for long periods) zoom on one finding. */
-export function DetailChart({ hours, episode, height = 240 }: { hours: Hour[]; episode: Episode; height?: number }) {
+export function DetailChart({
+  hours,
+  episode,
+  height = 240,
+  part,
+}: {
+  hours: Hour[];
+  episode: Pick<Episode, "start_date" | "end_date">;
+  height?: number;
+  /** only these hours are filled as excess (the review page shows a row's own part of day) */
+  part?: string;
+}) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip | null>(null);
   const pad = { l: 48, r: 12, t: 12, b: 26 };
@@ -228,7 +239,7 @@ export function DetailChart({ hours, episode, height = 240 }: { hours: Hour[]; e
   const fill: string[] = [];
   for (let i = 0; i < hours.length; i++) {
     const h = hours[i];
-    if (!inside(h) || h.actual <= h.baseline) continue;
+    if (!inside(h) || h.actual <= h.baseline || (part && !inPart(part, h))) continue;
     fill.push(`M${x(i)} ${y(h.baseline)}L${x(i)} ${y(h.actual)}`);
   }
   const dayTicks = hours.map((h, i) => ({ h, i })).filter(({ h }) => h.timestamp.slice(11, 13) === "00");
