@@ -17,7 +17,7 @@ Everything below uses https://energy360.artoghrul.com (or the desktop app if the
 ## Before 12:00
 
 - [ ] Laptops charged; two laptops on the site, logged in as **Baş mühəndis** (role menu, bottom left).
-- [ ] The desktop app **v1.2** installed on one laptop as a backup (GitHub release v1.2: Windows zip, macOS dmg).
+- [ ] The desktop app **v1.2.1** installed on one laptop as a backup (GitHub release v1.2.1: Windows zip, macOS dmg).
 - [ ] A USB stick.
 - [ ] Optional, 20 minutes: one rehearsal on a practice file (see "Rehearsal" below).
 
@@ -82,7 +82,7 @@ Deliver the Excel (and CSV) the way the organisers said. Keep the USB copy.
 
 | Problem | What to do |
 |---|---|
-| No internet / site does not answer | Desktop app v1.2 on the laptop: same pages, including Yoxlama; it needs no internet. |
+| No internet / site does not answer | Desktop app v1.2.1 on the laptop: same pages, including Yoxlama; it needs no internet. |
 | The file does not load | The message names the problem (column, unit, rows). The app already reads shifted headers, Wh, comma decimals, missing hours, files without temperature or occupancy. If it still fails, save the sheet as a plain .xlsx with the same column names and try again. |
 | No equipment file | Upload the hourly file alone: findings work; only the per-equipment savings split is missing. |
 | More than 25 rows | Reject the smallest rows in Yoxlama until the box shows ≤ 25. |
