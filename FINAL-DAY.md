@@ -44,12 +44,13 @@ another person's changes. If a decision button says the row changed meanwhile, r
 **For every row (look at its chart: white = meter, dashed = expected, coral = excess in the row's part of day):**
 
 1. **Is it real?** Coral clearly above the dashed line, on most days of the period → keep. Flat or noisy → **Rədd et**.
-2. **Period.** If the row offers **Dövrü daralt** and the chart agrees (the excess sits in a shorter block), press it
-   and save. A row more than twice as long as the real problem scores nothing.
+2. **Period.** If the row offers **Dövrü daralt**, press it and save, unless the chart clearly shows the whole period
+   raised. A row more than twice as long as the real problem scores nothing. Tested on 300 practice years: applying
+   it everywhere it was offered found more problems (79.8 % vs 77.8 %) and gave fewer false rows.
 3. **Part of day.** Look at the hours the excess is in: only nights → gecə; 05–07 → səhər tezdən; 08–17 → iş saatları;
    18–22 → axşam; all 24 hours → bütün gün; only non-working days → qeyri-iş günü. Wrong part = no points.
-4. **kWh.** If the row says *"Datadan hesablanan artıq sərf … kVt·saat"*, press **Bu rəqəmi götür** (after any date or
-   part change, the form shows *Datadan: …* and **Götür**).
+4. **kWh.** Keep the engine's kWh, also after **Dövrü daralt** (tested: it is closer to the truth than a plain sum
+   over the new dates). Only for a row you add by hand, press **Götür** next to *Datadan: …* in the form.
 5. **Səbəb / Sübut.** Must not be empty. Short and concrete (the engine's text is usually fine).
 6. **Təsdiqlə** when done.
 

@@ -632,3 +632,20 @@ kept outside the repo.
     python -m ml.short_events --n 300 --mode spike --z 9 --rel 0.35
     python -m ml.short_events --n 300 --mode shoulder --set sh_unit=2,sh_run=8
     python -m ml.short_events --org --set sh_unit=2,sh_run=8
+
+## "Dövrü daralt" on the review page (10 Dec 2026)
+
+`python -m ml.tighten_bench --n 300`: the review page's suggestion (the block of days around the peak that stays above
+30 % of the peak day, offered when ≤ 70 % of the row's length) applied to every engine row it is offered for, on the
+300 held-out synthetic years (offered on 663 rows):
+
+| | found | kWh ±30 % | false rows / year | objective |
+|---|---|---|---|---|
+| engine table | 0.778 | 0.633 | 3.26 | 2.594 |
+| tighten, kWh recomputed over the new block | 0.798 | 0.614 | 3.18 | 2.649 |
+| **tighten, engine's kWh kept** (what the page does) | **0.798** | **0.642** | **3.18** | **2.692** |
+| no tighten, kWh recomputed (actual − expected over the part's hours) | 0.778 | 0.613 | 3.26 | 2.562 |
+
+So the page changes only the dates and keeps the engine's kWh; a plain sum over the part's hours is worse than the
+engine's own excess and is offered only for rows added by hand. Not made automatic in `analyze()` the day before the
+final (it would also change dataset 1's dates); FINAL-DAY.md tells reviewers to apply it when offered.

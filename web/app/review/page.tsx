@@ -87,7 +87,9 @@ function excessOf(series: Hour[], start: string, end: string, part: string) {
 }
 
 /** Where most of a long row's excess sits: the block of days around the peak that stays above 30 % of the peak day.
- *  Offered when it is clearly shorter: the jury does not count a row more than 2× as long as the real problem. */
+ *  Offered when it is clearly shorter: the jury does not count a row more than 2× as long as the real problem.
+ *  Only the dates change: on 300 held-out years (ml/tighten_bench.py) tightening with the engine's kWh found 79.8 %
+ *  of problems vs 77.8 %, with kWh ±30 % on 64.2 % vs 63.3 %; recomputing the kWh from the data made it worse. */
 function tighten(series: Hour[], r: Fields) {
   if (days(r.start_date, r.end_date) < 6) return null;
   const by = new Map<string, number>();
@@ -113,7 +115,7 @@ function tighten(series: Hour[], r: Fields) {
   const start = list[lo][0];
   const end = list[hi][0];
   if (days(start, end) > 0.7 * days(r.start_date, r.end_date)) return null;
-  return { start_date: start, end_date: end, excess_kwh: Math.round(excessOf(series, start, end, r.part_of_day)) };
+  return { start_date: start, end_date: end };
 }
 
 const err = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : String(e));
@@ -400,8 +402,6 @@ function RowCard({
   const [editing, setEditing] = useState<Fields | null>(null);
   const hours = useMemo(() => windowOf(series, r.start_date, r.end_date), [series, r.start_date, r.end_date]);
   const tight = useMemo(() => tighten(series, r), [series, r]);
-  const fromData = useMemo(() => excessOf(series, r.start_date, r.end_date, r.part_of_day), [series, r]);
-  const off = fromData > 0 && Math.abs(r.excess_kwh - fromData) > 0.3 * fromData;
   return (
     <li className="border border-line bg-surface">
       <div className="p-5 sm:p-6">
@@ -422,9 +422,7 @@ function RowCard({
         </div>
         {canEdit && !editing && tight && (
           <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-ink-2">
-            <span>
-              Artım əsasən {period(tight.start_date, tight.end_date)} arasındadır ({num(tight.excess_kwh)} kVt·saat). Jüri 2 dəfədən uzun dövrü saymır.
-            </span>
+            <span>Artım əsasən {period(tight.start_date, tight.end_date)} arasındadır. Jüri faktiki israfdan 2 dəfədən uzun dövrü saymır.</span>
             <button
               type="button"
               className="hit text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan"
@@ -434,21 +432,16 @@ function RowCard({
             </button>
           </p>
         )}
-        {canEdit && !editing && off && (
-          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-ink-2">
-            <span>Datadan hesablanan artıq sərf bu dövr və günün hissəsi üçün {num(fromData)} kVt·saatdır.</span>
-            <button
-              type="button"
-              className="hit text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan"
-              onClick={() => setEditing({ ...pick(r), excess_kwh: Math.round(fromData) })}
-            >
-              Bu rəqəmi götür
-            </button>
-          </p>
-        )}
         {editing ? (
           <div className="mt-5 border-t border-line pt-5">
-            <RowForm series={series} initial={editing} submit="Yadda saxla" onCancel={() => setEditing(null)} onSave={(f) => (onSave(f), setEditing(null))} />
+            <RowForm
+              series={series}
+              initial={editing}
+              engineKwh={r.origin === "engine" ? (original?.excess_kwh ?? r.excess_kwh) : undefined}
+              submit="Yadda saxla"
+              onCancel={() => setEditing(null)}
+              onSave={(f) => (onSave(f), setEditing(null))}
+            />
           </div>
         ) : (
           canEdit && (
@@ -496,12 +489,15 @@ const pick = (r: Fields): Fields => ({
 function RowForm({
   series,
   initial,
+  engineKwh,
   submit,
   onSave,
   onCancel,
 }: {
   series: Hour[];
   initial: Fields;
+  /** an engine row: its own kWh is the better estimate, so the data sum is shown only as a reference */
+  engineKwh?: number;
   submit: string;
   onSave: (f: Fields) => void;
   onCancel: () => void;
@@ -555,14 +551,21 @@ function RowForm({
             required
           />
         </label>
-        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-ink-3">
-          <span>
-            Datadan: <span className="num text-ink-2">{num(calc)}</span> kVt·saat ({period(f.start_date || first || "", f.end_date || last || "")}, {f.part_of_day})
-          </span>
-          <button type="button" className="hit text-ink underline decoration-line-strong underline-offset-4" onClick={() => set("excess_kwh", Math.round(calc))}>
-            Götür
-          </button>
-        </p>
+        {engineKwh !== undefined ? (
+          <p className="mt-2 max-w-[520px] text-[14px] text-ink-3">
+            Mühərrikin rəqəmi: <span className="num text-ink-2">{num(engineKwh)}</span> kVt·saat. Sınaqda bu rəqəm datadan sadə cəmdən
+            (<span className="num">{num(calc)}</span>) daha dəqiq çıxıb: tarixi daraltsanız belə, onu saxlayın.
+          </p>
+        ) : (
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-ink-3">
+            <span>
+              Datadan: <span className="num text-ink-2">{num(calc)}</span> kVt·saat ({period(f.start_date || first || "", f.end_date || last || "")}, {f.part_of_day})
+            </span>
+            <button type="button" className="hit text-ink underline decoration-line-strong underline-offset-4" onClick={() => set("excess_kwh", Math.round(calc))}>
+              Götür
+            </button>
+          </p>
+        )}
       </div>
       <label className="block" htmlFor={id("c")}>
         <span className="eyebrow mb-2 block text-ink-3">Ehtimal olunan səbəb</span>
