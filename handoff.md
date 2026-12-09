@@ -181,6 +181,16 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   (`/?f=<id>` now opens it) and the work order. "Sayğacı söndür" stops the feed; after 2 hours a "meter silent" alert.
   Backend: `GET /api/analyses/{id}/live` (forecast.live_feed: same replay and alarms as the early warning).
   Labelled as a simulation; the real-building path (clamp meter on the main supply, ≈ $100–330) is the future plan.
+- **Telegram bot (9 Dec):** `backend/telegram.py`. Off unless a token exists (env `TELEGRAM_BOT_TOKEN`, or the file
+  `telegram.token` next to the database; on the server `~/apps/energy360-data/telegram.token`, which deploys keep).
+  On Canlı: "Telegramı qoş" gives a one-time t.me link (30 min); Start in Telegram links that chat to the user and
+  role. Linked: new alerts during the replay go to the phone by themselves (checkbox), or per card with "Telegrama
+  göndər"; each message has the plain sentence, first step, owner, lost so far / cost of a week, the work-order PDF
+  and three buttons (Yerində təsdiqləndi / Yoxlama lazımdır / Problem yoxdur). A press records the same decision as
+  the web form (note "Telegram"); an operator's chat may only ask for a check. Silent meter is sent too. Long polling
+  in one thread (no webhook, no open port). Test: `python -m backend.check_telegram` (offline, fake Telegram).
+  Note: `check_predict` passes on the organizers' file (`Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx`); with
+  `demo-data/hourly.xlsx` its avoidable-kWh assertion fails, also before this change (not looked into yet).
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

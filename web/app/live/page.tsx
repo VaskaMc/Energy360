@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { download, get } from "@/lib/api";
+import { del, download, get, post } from "@/lib/api";
 import { approx, day, ordinal } from "@/lib/format";
 import { inPart, isChronic } from "@/lib/series";
 import { useApp } from "@/lib/store";
@@ -34,6 +34,15 @@ const SPEEDS = [
 
 const hourOf = (ts: string) => ts.slice(11, 16);
 
+/** GET /api/telegram (backend/telegram.py): off unless the server has a bot token. */
+interface TgStatus {
+  enabled: boolean;
+  bot?: string;
+  linked: boolean;
+}
+type Raised = { hour: number; ep: Episode | null; kind: string };
+const alertKey = (r: Raised) => `${r.hour}-${r.ep?.ep_id ?? "x"}`;
+
 export default function LivePage() {
   const { analysisId, summary, episodes, loading } = useApp();
   const [feed, setFeed] = useState<LiveFeed | null>(null);
@@ -44,6 +53,43 @@ export default function LivePage() {
   const [playing, setPlaying] = useState(false);
   const [silentAt, setSilentAt] = useState<number | null>(null);
   const raf = useRef(0);
+  const [tg, setTg] = useState<TgStatus | null>(null);
+  const [tgAuto, setTgAuto] = useState(true);
+  const [tgSent, setTgSent] = useState<Record<string, "sending" | "sent" | "error">>({});
+  const tgSeen = useRef(new Set<string>());
+
+  useEffect(() => {
+    get<TgStatus>("/api/telegram")
+      .then(setTg)
+      .catch(() => setTg(null));
+  }, []);
+  // after "Telegramı qoş" the user presses Start in Telegram: check until the chat is linked (2 minutes at most)
+  const waitLink = () => {
+    let n = 0;
+    const t = setInterval(() => {
+      get<TgStatus>("/api/telegram")
+        .then((s) => {
+          setTg(s);
+          if (s.linked || ++n > 60) clearInterval(t);
+        })
+        .catch(() => clearInterval(t));
+    }, 2000);
+  };
+  const linkTg = async () => {
+    const w = window.open("", "_blank");
+    try {
+      const { url } = await post<{ url: string }>("/api/telegram/link");
+      if (w) w.location.href = url;
+      else window.location.href = url;
+      waitLink();
+    } catch {
+      w?.close();
+    }
+  };
+  const unlinkTg = async () => {
+    await del("/api/telegram/link").catch(() => undefined);
+    setTg((s) => (s ? { ...s, linked: false } : s));
+  };
 
   useEffect(() => {
     if (!analysisId) return;
@@ -62,6 +108,8 @@ export default function LivePage() {
   useEffect(() => {
     setCursor(startIdx);
     setSilentAt(null);
+    tgSeen.current = new Set();
+    setTgSent({});
   }, [startIdx]);
 
   useEffect(() => {
@@ -96,7 +144,7 @@ export default function LivePage() {
   const byId = new Map(episodes.map((e) => [e.ep_id, e]));
 
   // alerts raised so far, one card per finding (later bursts of the same finding only keep it open)
-  const raised: { hour: number; ep: Episode | null; kind: string }[] = [];
+  const raised: Raised[] = [];
   const seen = new Set<number>();
   for (const ev of feed?.events ?? []) {
     if (ev.hour > received) break;
@@ -111,6 +159,31 @@ export default function LivePage() {
     raised.push({ hour: ev.hour, ep, kind: ev.kind });
   }
   const open = raised.length + (silent ? 1 : 0);
+
+  const sendTg = (r: Raised) => {
+    if (!r.ep || !feed) return;
+    const k = alertKey(r);
+    const n = cardNumbers(r, series, feed, now);
+    setTgSent((m) => ({ ...m, [k]: "sending" }));
+    post(`/api/analyses/${analysisId}/episodes/${r.ep.ep_id}/telegram`, { when: n.when, lost_azn: n.lost, week_azn: n.week })
+      .then(() => setTgSent((m) => ({ ...m, [k]: "sent" })))
+      .catch(() => setTgSent((m) => ({ ...m, [k]: "error" })));
+  };
+  // new alerts go to Telegram by themselves while the replay plays (each once per run)
+  const tgOn = !!tg?.linked && tgAuto;
+  if (tgOn && playing) {
+    for (const r of raised) {
+      const k = alertKey(r);
+      if (r.ep && !tgSeen.current.has(k)) {
+        tgSeen.current.add(k);
+        queueMicrotask(() => sendTg(r));
+      }
+    }
+    if (silent && silentAt !== null && !tgSeen.current.has(`silent-${silentAt}`)) {
+      tgSeen.current.add(`silent-${silentAt}`);
+      queueMicrotask(() => post(`/api/analyses/${analysisId}/telegram/silent`, { hours: SILENT_AFTER }).catch(() => undefined));
+    }
+  }
 
   return (
     <div>
@@ -168,6 +241,29 @@ export default function LivePage() {
         </div>
       </Card>
 
+      {tg?.enabled && (
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-[15px] text-ink-2">
+          {tg.linked ? (
+            <>
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input type="checkbox" className="h-4 w-4 accent-[var(--mercan)]" checked={tgAuto} onChange={(e) => setTgAuto(e.target.checked)} />
+                Yeni siqnalları Telegrama göndər
+              </label>
+              <button type="button" className="hit text-[14px] text-ink-3 underline decoration-line-strong underline-offset-4 hover:text-ink" onClick={unlinkTg}>
+                Telegramdan ayır
+              </button>
+            </>
+          ) : (
+            <>
+              <span>Siqnalları telefonda alın: texnik yerində baxıb düymə ilə təsdiqləyir.</span>
+              <Button size="sm" onClick={linkTg}>
+                Telegramı qoş
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
       <section className="mt-10" aria-labelledby="alerts-title">
         <h2 id="alerts-title" className="text-[24px] font-light sm:text-[26px]">
           Siqnallar
@@ -183,7 +279,16 @@ export default function LivePage() {
               </li>
             )}
             {raised.map((r) => (
-              <AlertCard key={`${r.hour}-${r.ep?.ep_id ?? "x"}`} r={r} series={series} feed={feed!} now={now} analysisId={analysisId} />
+              <AlertCard
+                key={alertKey(r)}
+                r={r}
+                series={series}
+                feed={feed!}
+                now={now}
+                analysisId={analysisId}
+                tg={tg?.linked ? (tgSent[alertKey(r)] ?? "idle") : null}
+                onTg={() => sendTg(r)}
+              />
             ))}
           </ol>
         )}
@@ -203,42 +308,11 @@ function day3Before(ts: string) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Hours of a finding from its start up to `upto`: where its excess is counted. */
-function epHours(series: Hour[], ep: Episode, upto: number) {
-  const out: number[] = [];
-  for (let i = 0; i <= upto && i < series.length; i++) {
-    const d = series[i].timestamp.slice(0, 10);
-    if (d < ep.start_date || d > ep.end_date) continue;
-    if (inPart(ep.part_of_day, series[i])) out.push(i);
-  }
-  return out;
-}
-
-function AlertCard({
-  r,
-  series,
-  feed,
-  now,
-  analysisId,
-}: {
-  r: { hour: number; ep: Episode | null; kind: string };
-  series: Hour[];
-  feed: LiveFeed;
-  now: number;
-  analysisId: string;
-}) {
+/** What an alert card says: when it fired, what the problem has cost so far (AZN), what a week of waiting costs. */
+function cardNumbers(r: Raised, series: Hour[], feed: LiveFeed, now: number) {
+  const ep = r.ep!;
   const at = series[r.hour];
-  if (!r.ep)
-    return (
-      <li className="border border-line bg-panel p-5 sm:p-6">
-        <p className="text-[14px] text-ink-3">{at ? `${day(at.timestamp, true)}, ${hourOf(at.timestamp)}` : ""}</p>
-        <p className="mt-2 text-[19px] text-ink">Sərf gözləniləndən yüksəkdir, səbəb hələ bəlli deyil.</p>
-        <p className="mt-2 text-[15px] text-ink-2">Yerində yoxlayın: tədbir, təmir və ya avadanlıq ayarı ola bilər.</p>
-      </li>
-    );
-  const ep = r.ep;
-  const p = ep.plain;
-  // what this problem has cost so far (only hours the model could judge), and so what a week of waiting costs
+  // only hours the model could judge count
   const hrs = epHours(series, ep, now);
   let lost = 0;
   for (const i of hrs) {
@@ -256,10 +330,54 @@ function AlertCard({
     lost = (ep.excess_kwh * Math.min(dayN, span)) / span;
     week = (ep.excess_kwh / span) * 7 * feed.tariff;
   }
+  const when = `${at ? `${day(at.timestamp, true)}, ${hourOf(at.timestamp)}` : ""} · ${yearLong ? "ilin əvvəlindən davam edir" : `problemin ${ordinal(dayN)} günü`}`;
+  return { lost: lost * feed.tariff, week, when };
+}
+
+/** Hours of a finding from its start up to `upto`: where its excess is counted. */
+function epHours(series: Hour[], ep: Episode, upto: number) {
+  const out: number[] = [];
+  for (let i = 0; i <= upto && i < series.length; i++) {
+    const d = series[i].timestamp.slice(0, 10);
+    if (d < ep.start_date || d > ep.end_date) continue;
+    if (inPart(ep.part_of_day, series[i])) out.push(i);
+  }
+  return out;
+}
+
+function AlertCard({
+  r,
+  series,
+  feed,
+  now,
+  analysisId,
+  tg,
+  onTg,
+}: {
+  r: Raised;
+  series: Hour[];
+  feed: LiveFeed;
+  now: number;
+  analysisId: string;
+  tg: "idle" | "sending" | "sent" | "error" | null; // null: Telegram not linked
+  onTg: () => void;
+}) {
+  const at = series[r.hour];
+  if (!r.ep)
+    return (
+      <li className="border border-line bg-panel p-5 sm:p-6">
+        <p className="text-[14px] text-ink-3">{at ? `${day(at.timestamp, true)}, ${hourOf(at.timestamp)}` : ""}</p>
+        <p className="mt-2 text-[19px] text-ink">Sərf gözləniləndən yüksəkdir, səbəb hələ bəlli deyil.</p>
+        <p className="mt-2 text-[15px] text-ink-2">Yerində yoxlayın: tədbir, təmir və ya avadanlıq ayarı ola bilər.</p>
+      </li>
+    );
+  const ep = r.ep;
+  const p = ep.plain;
+  const { lost, week, when } = cardNumbers(r, series, feed, now);
   return (
     <li className="border border-mercan/60 bg-panel p-5 sm:p-6">
       <p className="text-[14px] text-ink-3">
-        Siqnal: {at ? `${day(at.timestamp, true)}, ${hourOf(at.timestamp)}` : ""} · {yearLong ? "ilin əvvəlindən davam edir" : `problemin ${ordinal(dayN)} günü`}
+        Siqnal: {when}
       </p>
       <p className="mt-2 text-[19px] leading-snug text-ink">{p?.what ?? ep.cause}</p>
       {p && p.steps[0] && (
@@ -270,7 +388,7 @@ function AlertCard({
       )}
       {p?.who && <p className="mt-1 text-[14px] text-ink-3">İcraçı: {p.who}</p>}
       <p className="mt-3 text-[16px] text-ink">
-        İndiyədək ≈ <span className="text-mercan">{approx(lost * feed.tariff)} AZN</span> itib. Gözləsəniz, hər həftə ≈{" "}
+        İndiyədək ≈ <span className="text-mercan">{approx(lost)} AZN</span> itib. Gözləsəniz, hər həftə ≈{" "}
         <span className="text-mercan">{approx(week)} AZN</span>.
       </p>
       <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
@@ -284,6 +402,16 @@ function AlertCard({
         >
           İş tapşırığı (PDF)
         </button>
+        {tg && (
+          <button
+            type="button"
+            disabled={tg === "sending"}
+            className="hit text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan disabled:opacity-50"
+            onClick={onTg}
+          >
+            {tg === "sent" ? "Telegrama göndərildi" : tg === "error" ? "Göndərilmədi, yenidən" : tg === "sending" ? "Göndərilir…" : "Telegrama göndər"}
+          </button>
+        )}
       </p>
     </li>
   );
