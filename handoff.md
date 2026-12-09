@@ -2,7 +2,7 @@
 
 Living document. Whoever touches the repo updates it before stopping: what changed, why, what is next.
 
-Last update: 2026-12-07 (Claude session with Artoghrul): new Next.js UI, prediction + model arena merged, autodeploy. Branch `predict-arena`: forecast + model arena (section below). Live final: **2026-12-11**, new Excel on the day.
+Last update: 2026-12-10 night (Claude session with Artoghrul; see the Final-day kit entry). Earlier: 2026-12-07: new Next.js UI, prediction + model arena merged, autodeploy. Branch `predict-arena`: forecast + model arena (section below). Live final: **2026-12-11**, new Excel on the day.
 
 ## Where things stand
 
@@ -217,6 +217,14 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
     Three files in `~/Desktop/energy360-drill/` (Artoghrul's Mac). Drill 1: engine 3/5 → after review 5/5.
   - **FINAL-DAY.md**: the 12:00–16:00 plan, roles, the per-row checklist, fallbacks.
   - Decision conflicts now say what to do ("…dəyişib: səhifəni yeniləyin").
+  - **Dövrü daralt rule, benched** (ml/tighten_bench.py, 300 held-out years): tighten the dates, keep the engine's
+    kWh: found 0.778 → 0.798, kWh ±30 % 0.633 → 0.642, false rows 3.26 → 3.18/yr. Recomputing kWh from the data
+    lowers the score, so the page no longer offers it for engine rows (only for rows added by hand).
+  - Year/length: a file with 2026 dates and a half-year file both analyse and export.
+  - **Release v1.2.1** (GitHub): Windows zip (CI smoke-tested), macOS dmg + zip (built and smoke-tested on
+    Artoghrul's Mac), Android APK. v1.2 points to it. The Android emulator smoke test is flaky (v1.1, v1.2 and
+    main runs also failed on network/back-button checks); the APK is a thin wrapper of the live site.
+  - Deck: the last slide's Canlı screenshot retaken in Lexend; demo notes mention Yoxlama.
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).
