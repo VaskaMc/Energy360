@@ -191,6 +191,10 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   in one thread (no webhook, no open port). Test: `python -m backend.check_telegram` (offline, fake Telegram).
   Note: `check_predict` passes on the organizers' file (`Dataset_2025_ENERGY_AI_HACKATHON_v2.xlsx`); with
   `demo-data/hourly.xlsx` its avoidable-kWh assertion fails, also before this change (not looked into yet).
+- **Font: Lexend (9 Dec):** feedback "too thin". Site font League Spartan → Lexend (next/font, self-hosted);
+  numerals 200 → 400, display headlines 300 → 400, small spaced capitals 400 → 500, `font-light` stays 300. Chosen from
+  real-page screenshots of four options. 60 Google fonts checked for ə/Ə: Jost, Rubik, Figtree, Manrope, Outfit, Sora
+  and others lack it. The logo stays League Spartan (outlines); the PDF report still uses League Spartan (backend/fonts).
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

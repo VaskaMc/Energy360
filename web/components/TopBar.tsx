@@ -348,7 +348,7 @@ function AccountMenu() {
         aria-expanded={open}
         aria-label={`Rol: ${ROLE_LABEL[me.role]}`}
       >
-        {/* League Spartan sits high in its line box, and tracking adds space after the last letter: padding re-centres it */}
+        {/* The font sits high in its line box, and tracking adds space after the last letter: padding re-centres it */}
         {initials}
       </button>
       {open && (

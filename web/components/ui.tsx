@@ -251,7 +251,7 @@ export function StatStrip({
             {s.node}
           </span>
           <span className="flex items-center gap-2.5 sm:gap-3.5">
-            <span className={cx("font-extralight text-mercan", size === "lg" ? "text-[22px] sm:text-[30px]" : "text-[22px] sm:text-[28px]")} aria-hidden>
+            <span className={cx("font-light text-mercan", size === "lg" ? "text-[22px] sm:text-[30px]" : "text-[22px] sm:text-[28px]")} aria-hidden>
               /
             </span>
             <span className="eyebrow text-[10.5px] text-ink-3">

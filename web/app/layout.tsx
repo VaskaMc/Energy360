@@ -1,17 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { League_Spartan } from "next/font/google";
+import { Lexend } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/lib/store";
 import { TopBar } from "@/components/TopBar";
 import { PageFade } from "@/components/Motion";
 import { ServiceWorker } from "@/components/ServiceWorker";
 
-// League Spartan: geometric (Futura family) with every Azerbaijani letter (ə Ə ğ ş ı), checked glyph by glyph.
+// Lexend: drawn for easy reading, sturdier than League Spartan (feedback: "too thin"), with every Azerbaijani letter
+// (ə Ə ğ ş ı İ), checked glyph by glyph; Jost, Rubik, Figtree, Manrope and many others lack ə.
 // next/font downloads it at build time and serves it from our own files, so the app still works offline.
-const spartan = League_Spartan({
-  variable: "--font-spartan",
+const lexend = Lexend({
+  variable: "--font-lexend",
   subsets: ["latin", "latin-ext"],
-  weight: ["200", "300", "400", "500", "600"],
+  weight: ["300", "400", "500", "600"],
   display: "swap",
 });
 
@@ -61,7 +62,7 @@ const themeScript = `try{var t=localStorage.getItem("e360.theme");if(t){document
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="az" data-theme="dark" className={`${spartan.variable} antialiased`} suppressHydrationWarning>
+    <html lang="az" data-theme="dark" className={`${lexend.variable} antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
