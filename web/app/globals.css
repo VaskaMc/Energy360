@@ -221,6 +221,9 @@ html.scroll-lock {
   font-weight: 400;
   letter-spacing: -0.01em;
   line-height: 1.14; /* Lexend's tall x-height and ascenders need more room between lines than League Spartan did */
+  /* Optical alignment: at display sizes a letter's side bearing (B 0.098 em, Ə 0.048 em in Lexend) shows as a gap
+     against the logo and the text below; pull the line back so stems sit on the column edge and rounds overhang it a little. */
+  margin-inline-start: -0.07em;
 }
 
 :focus-visible {
