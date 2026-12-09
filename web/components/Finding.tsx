@@ -392,6 +392,17 @@ export function FindingDrawer({
                 ))}
               </div>
             )}
+            {e.crosscheck && (
+              <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+                <span className="text-ink">İkinci yoxlama, modelsiz:</span> eyni saatda, oxşar hava və insan sayında olan normal saatlarla müqayisə
+                təxminən <span className="num">{approx(e.crosscheck.kwh)} kVt·saat</span> artıq sərf verir (model: {approx(e.crosscheck.model_kwh)}).{" "}
+                {e.crosscheck.agree
+                  ? "İki üsul uyğun gəlir."
+                  : e.crosscheck.reason === "coverage"
+                    ? "Oxşar saat azdır: həcmi yerində yoxlayın."
+                    : "İki üsul fərqli nəticə verir: həcmi yerində yoxlayın."}
+              </p>
+            )}
           </section>
 
           <details className="group border-y border-line">

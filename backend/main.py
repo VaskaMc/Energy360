@@ -38,7 +38,7 @@ DB = Path(
     )
 )
 DB.parent.mkdir(parents=True, exist_ok=True)
-MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof,mv1,cause-hgb1,part-hgb1)") + "+scenario_v4.1"
+MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof,mv1,cause-hgb1,part-hgb1,xc1)") + "+scenario_v4.1"
 BASE = "/api/analyses/{id}"
 roles = ["engineer", "operator", "analyst", "executive"]
 DEFAULT_NAMES = {"A binası", "Bina", "Yeni bina", "Nümunə bina"}  # names the app gave, which an uploaded workbook may replace
@@ -569,11 +569,15 @@ def ask(p: Question, a: Analysis):
 
 @app.get(BASE + "/export")
 def export(
-    a: Analysis, format: Literal["csv", "xlsx"] = "xlsx", include_rejected: bool = False
+    a: Analysis, format: Literal["csv", "xlsx"] = "xlsx", include_rejected: bool = False, approved_only: bool = False
 ):
+    """The official table. approved_only: only findings an engineer approved (from Vasif's integrate/dec08-jury)."""
     rows = []
     for e in a["episodes"]:
-        if include_rejected or (e["decision"] or {}).get("status") != "rejected":
+        status = (e["decision"] or {}).get("status")
+        if approved_only and status != "approved":
+            continue
+        if include_rejected or status != "rejected":
             rows.append(
                 d.er.TableRow(
                     len(rows) + 1,
@@ -585,6 +589,8 @@ def export(
                     e["evidence"],
                 )
             )
+    if approved_only and not rows:
+        fail(422, "no_approved_rows", "Təsdiqlənmiş tapıntı yoxdur")
     try:
         if d.er.validate_table_rows(rows):
             fail(422, "invalid_rows", rows=d.er.validate_table_rows(rows))

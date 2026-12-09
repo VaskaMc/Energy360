@@ -22,6 +22,7 @@ export default function FindingsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<"list" | "table">("list");
   const [withRejected, setWithRejected] = useState(false);
+  const [approvedOnly, setApprovedOnly] = useState(false);
   const [ew, setEw] = useState<EarlyWarning | null>(null);
   const facadeRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -190,17 +191,22 @@ export default function FindingsPage() {
                 <option value="rejected">Rədd edilib ({counts.rejected})</option>
               </select>
             ) : (
-              <label className="mr-2 flex min-h-11 items-center gap-2 text-[14px] text-ink-3">
-                <input type="checkbox" checked={withRejected} onChange={(e) => setWithRejected(e.target.checked)} /> Rədd edilənlər də
-              </label>
+              <>
+                <label className="mr-2 flex min-h-11 items-center gap-2 text-[14px] text-ink-3">
+                  <input type="checkbox" checked={withRejected && !approvedOnly} disabled={approvedOnly} onChange={(e) => setWithRejected(e.target.checked)} /> Rədd edilənlər də
+                </label>
+                <label className={cx("mr-2 flex min-h-11 items-center gap-2 text-[14px]", counts.approved ? "text-ink-3" : "text-ink-4")} title={counts.approved ? undefined : "Hələ təsdiqlənmiş tapıntı yoxdur"}>
+                  <input type="checkbox" checked={approvedOnly} disabled={!counts.approved} onChange={(e) => setApprovedOnly(e.target.checked)} /> Yalnız təsdiqlənənlər
+                </label>
+              </>
             )}
             <Button size="sm" onClick={() => download(`/api/analyses/${analysisId}/report.pdf`, "Energy360-audit.pdf")} title="Tapıntılar, sübut, iş tapşırıqları və qənaət: çap üçün">
               Audit PDF
             </Button>
-            <Button size="sm" onClick={() => download(`/api/analyses/${analysisId}/export?format=xlsx&include_rejected=${withRejected}`, "Energy360.xlsx")}>
+            <Button size="sm" onClick={() => download(`/api/analyses/${analysisId}/export?format=xlsx&include_rejected=${withRejected}&approved_only=${approvedOnly && counts.approved > 0}`, "Energy360.xlsx")}>
               Excel
             </Button>
-            <Button size="sm" onClick={() => download(`/api/analyses/${analysisId}/export?format=csv&include_rejected=${withRejected}`, "Energy360.csv")}>
+            <Button size="sm" onClick={() => download(`/api/analyses/${analysisId}/export?format=csv&include_rejected=${withRejected}&approved_only=${approvedOnly && counts.approved > 0}`, "Energy360.csv")}>
               CSV
             </Button>
           </div>
@@ -208,7 +214,7 @@ export default function FindingsPage() {
         {view === "list" ? (
           <FindingsTable rows={visible} rank={rank} tariff={tariff} max={sorted[0]?.excess_kwh ?? 1} onOpen={setOpen} />
         ) : (
-          <ReportTable rows={sorted.filter((e) => withRejected || statusOf(e) !== "rejected")} onOpen={setOpen} />
+          <ReportTable rows={sorted.filter((e) => (approvedOnly && counts.approved ? statusOf(e) === "approved" : withRejected || statusOf(e) !== "rejected"))} onOpen={setOpen} />
         )}
       </section>
 

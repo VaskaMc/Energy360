@@ -94,7 +94,8 @@ def simulate(cache, p, tariff):
     action = np.minimum(
         np.where(age >= p.delay_hours, excess, 0) * p.capture_rate, hvac
     )
-    combined = light + action + np.minimum(ahu, hvac - action)
+    ventilation = np.minimum(ahu, hvac - action)
+    combined = light + action + ventilation
     extra = min(
         np.maximum(0, potential[off] - combined[off]).sum(),
         p.chronic_share * max(0, chronic - excess[off].sum()),
@@ -105,6 +106,14 @@ def simulate(cache, p, tariff):
     cost = p.integration_cost_per_building_azn * p.building_count
     return dict(
         annual_kwh_per_building=energy,
+        # where the savings come from (before rebound), for a step-by-step view; from Vasif's integrate/dec08-jury
+        breakdown_kwh=dict(
+            episodes=float(action.sum()),
+            lighting=float(light.sum()),
+            ventilation=float(ventilation.sum()),
+            recurring=float(extra),
+            rebound=-float((combined.sum() + extra) * p.rebound),
+        ),
         gross_azn=gross,
         fee_azn=fee,
         integration_azn=cost,

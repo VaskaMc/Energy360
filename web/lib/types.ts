@@ -66,7 +66,22 @@ export interface Decision {
   timestamp: string;
 }
 
+/** A second, model-free estimate of a finding's kWh (backend/crosscheck.py). */
+export interface CrossCheck {
+  kwh: number;
+  model_kwh: number;
+  matched: number;
+  hours: number;
+  refs: number;
+  cover: number;
+  agree: boolean;
+  supported_kwh: number;
+  reason: "coverage" | "differ" | null;
+  unobserved: boolean;
+}
+
 export interface Episode {
+  crosscheck?: CrossCheck | null;
   row_no: number;
   ep_id: number;
   start_date: string;

@@ -1086,6 +1086,13 @@ def plain_evidence(e: dict) -> list[str]:
             f"Ən yüksək saat {day(ref['timestamp'], True)}, {ref['timestamp'][11:16]}: {num(ref['actual'], 1)}{NBSP}kVt·saat. "
             f"Eyni saatda, oxşar hava və doluluqda {len(peers)} normal saatın medianı {num(med, 1)}{NBSP}kVt·saat."
         )
+    c = e.get("crosscheck")
+    if c:
+        verdict = ("İki üsul uyğun gəlir." if c["agree"] else
+                   "Oxşar saat azdır: həcmi yerində yoxlayın." if c["reason"] == "coverage" else
+                   "İki üsul fərqli nəticə verir: həcmi yerində yoxlayın.")
+        out.append(f"İkinci yoxlama, modelsiz: oxşar normal saatlarla müqayisə təxminən {num(c['kwh'], 0)}{NBSP}kVt·saat "
+                   f"artıq sərf verir (model: {num(c['model_kwh'], 0)}). {verdict}")
     z = e.get("signal_z")
     if z is not None and e.get("confidence"):
         out.append(f"Etibarlılıq: {t(e['confidence'])} (siqnalın gücü {num(z, 0)}).")

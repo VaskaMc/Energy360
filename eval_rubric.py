@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import csv
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -252,8 +253,10 @@ def validate_table_rows(rows: Sequence[TableRow]) -> list[str]:
             errors.append(f"Row {i}: invalid part_of_day {r.part_of_day!r}")
         if not r.evidence.strip():
             errors.append(f"Row {i}: empty evidence")
-        if r.excess_kwh < 0:
-            errors.append(f"Row {i}: negative excess_kwh {r.excess_kwh}")
+        if not r.cause.strip() or r.cause.strip().lower() == "none":
+            errors.append(f"Row {i}: missing hypothesis")
+        if not math.isfinite(r.excess_kwh) or r.excess_kwh <= 0:
+            errors.append(f"Row {i}: excess_kwh must be a positive number, got {r.excess_kwh}")
     return errors
 
 

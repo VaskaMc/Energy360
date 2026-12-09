@@ -160,6 +160,13 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   ordinary, shared analysis. `DELETE /api/analyses/{id}` (engineer, analyst) removes a real upload with its
   decisions; in the app: account menu → "Bu təhlili sil" (two steps). The demo never renames the building.
 - **Phone menu fix:** the scroll lock sets overflow only on <html>; on <body> too it unstuck the sticky header.
+- **Integrated from Vasif's unpushed branch `integrate/dec08-jury` (9 Dec):** model-free second check per finding
+  (`backend/crosscheck.py`, from his `competition.py`; shown under "Sübut" and in the PDF; the official table text is
+  unchanged); savings input counts only above-expectation hours and keeps the larger value where findings overlap;
+  savings breakdown (`breakdown_kwh`); "Yalnız təsdiqlənənlər" Excel/CSV export; stricter table validation (empty
+  cause, NaN, zero kWh); Windows static-export fix (`web/scripts/static-routes.mjs`). Model tag `xc1`. On building A
+  all 7 checked findings agree; basic-scenario savings 47 048 → 47 031 kWh/year. His short-event detector
+  (`e360/edges.py`, `ramps.py`, `hybrid.py`) is being benchmarked on our held-out sets before any decision.
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

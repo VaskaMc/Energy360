@@ -12,6 +12,7 @@ import detector_v2 as d
 import numpy as np
 from scenario import excel_rows
 
+from .crosscheck import crosscheck
 from .simulation import prepare
 
 try:  # the findings engine needs pandas; without it the app falls back to the V2 path
@@ -233,6 +234,7 @@ def analyze(hourly, equipment, config, progress=None):
     step("findings", 0, 1)
     eq = [dict(group=k, kwh=v, share=v / max(sum(totals.values()), 1)) for k, v in totals.items()] or None
     found = e_run.findings(df, pred, sigma, eq, ds.meta.get("staff"), occ_estimated=bool(ds.meta.get("occ_estimated")))
+    checks = crosscheck(df, found[:25])
 
     series = [
         dict(timestamp=t.isoformat() + "+04:00", meter_observed=bool(df["meter_observed"].iat[i] == True), actual=float(y[i]), baseline=float(pred[i]),
@@ -243,7 +245,7 @@ def analyze(hourly, equipment, config, progress=None):
     age, excess = np.zeros_like(y), np.zeros_like(y)
     chronic_kwh = 0.0
 
-    def add(f, active, annual=False):
+    def add(f, active, annual=False, check=None):
         ref = active[np.argmax((y - pred)[active])]
         mask = (hours == hours[ref]) & ((~off) if annual else (regime == regime[ref]))
         mask[active] = False
@@ -275,16 +277,23 @@ def analyze(hourly, equipment, config, progress=None):
             peer_hours=[series[i] for i in nearest],
             peer_count=len(nearest),
             comparison_method="İş günlərinin eyni gecə saatı" if annual else "Eyni saat və rejim, yaxın temperatur və doluluq",
+            crosscheck=check,
         ))
 
-    for f in found[:25]:
+    for f, check in zip(found[:25], checks):
         idx = np.sort(f.hours)
         order = np.argsort(f.hours)
-        excess[idx] = np.asarray(f.excess_by_hour)[order]
-        age[idx] = idx - idx[0]
+        # Savings input: only hours above expectation count (a below-expectation hour is not negative savings),
+        # rescaled so the finding keeps its net kWh; where findings share hours the larger value is kept instead
+        # of the later one overwriting it (from Vasif's integrate/dec08-jury).
+        pos = np.maximum(0.0, np.asarray(f.excess_by_hour, float)[order])
+        if pos.sum() > 0:
+            pos *= max(f.kwh, 0.0) / pos.sum()
+        age[idx] = np.where(pos > excess[idx], idx - idx[0], age[idx])
+        excess[idx] = np.maximum(excess[idx], pos)
         if f.kind == "nonwork_uplift":
             chronic_kwh += f.kwh
-        add(f, idx, annual=f.kind == "nonwork_uplift")
+        add(f, idx, annual=f.kind == "nonwork_uplift", check=check)
 
     step("savings", 0, 1)
     cache = None
