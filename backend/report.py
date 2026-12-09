@@ -16,8 +16,8 @@ Routes (registered when backend.main includes `router`):
     GET {BASE}/episodes/{ep_id}/work-order.pdf
 
 Text is Azerbaijani; numbers use a no-break space for thousands and a decimal comma (89 874 kVt·saat,
-30,0 °C). Font: League Spartan (SIL OFL 1.1, static instances of the Google Fonts variable font, in
-backend/fonts/), with a small DejaVu Sans symbol subset for the few glyphs League Spartan lacks (→).
+30,0 °C). Font: Lexend, as on the website (SIL OFL 1.1, static instances of the Google Fonts variable font, in
+backend/fonts/), with a small DejaVu Sans symbol subset for the few glyphs Lexend lacks (→).
 """
 
 import io
@@ -188,17 +188,17 @@ MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", 
 
 @lru_cache(maxsize=1)
 def _fonts() -> frozenset:
-    """Register League Spartan (Light/Regular/Medium) and the symbol fallback once; return League Spartan's code points."""
+    """Register Lexend (Light/Regular/Medium) and the symbol fallback once; return Lexend's code points."""
     for name, file in [
-        ("Spartan-Light", "LeagueSpartan-Light.ttf"),
-        ("Spartan", "LeagueSpartan-Regular.ttf"),
-        ("Spartan-Medium", "LeagueSpartan-Medium.ttf"),
+        ("Lexend-Light", "Lexend-Light.ttf"),
+        ("Lexend", "Lexend-Regular.ttf"),
+        ("Lexend-Medium", "Lexend-Medium.ttf"),
         ("E360Sym", "DejaVuSans-Symbols.ttf"),
     ]:
         pdfmetrics.registerFont(TTFont(name, str(FONTS / file)))
-    pdfmetrics.registerFontFamily("Spartan", normal="Spartan", bold="Spartan-Medium", italic="Spartan", boldItalic="Spartan-Medium")
-    pdfmetrics.registerFontFamily("Spartan-Light", normal="Spartan-Light", bold="Spartan-Medium", italic="Spartan-Light", boldItalic="Spartan-Medium")
-    return frozenset(pdfmetrics.getFont("Spartan").face.charToGlyph)
+    pdfmetrics.registerFontFamily("Lexend", normal="Lexend", bold="Lexend-Medium", italic="Lexend", boldItalic="Lexend-Medium")
+    pdfmetrics.registerFontFamily("Lexend-Light", normal="Lexend-Light", bold="Lexend-Medium", italic="Lexend-Light", boldItalic="Lexend-Medium")
+    return frozenset(pdfmetrics.getFont("Lexend").face.charToGlyph)
 
 
 def _sym_chars() -> frozenset:
@@ -206,7 +206,7 @@ def _sym_chars() -> frozenset:
 
 
 def _runs(text: str):
-    """Split text into (font role, run): 'main' for League Spartan, 'sym' for glyphs only the fallback has."""
+    """Split text into (font role, run): 'main' for Lexend, 'sym' for glyphs only the fallback has."""
     have = _fonts()
     sym = _sym_chars()
     out, cur, role = [], "", "main"
@@ -231,7 +231,7 @@ def t(s) -> str:
     return "".join(out)
 
 
-def draw_text(c: Canvas, x, y, text, font="Spartan", size=8, color=INK, space=0.0, align="left"):
+def draw_text(c: Canvas, x, y, text, font="Lexend", size=8, color=INK, space=0.0, align="left"):
     """One line on the canvas with letter spacing and glyph fallback; returns its width."""
     parts = [("E360Sym" if role == "sym" else font, run) for role, run in _runs(text)]
     widths = [pdfmetrics.stringWidth(r, f, size) + space * len(r) for f, r in parts]
@@ -253,13 +253,13 @@ def draw_text(c: Canvas, x, y, text, font="Spartan", size=8, color=INK, space=0.
     return total
 
 
-def text_width(text, font="Spartan", size=8, space=0.0):
+def text_width(text, font="Lexend", size=8, space=0.0):
     return sum(pdfmetrics.stringWidth(r, "E360Sym" if role == "sym" else font, size) + space * len(r) for role, r in _runs(text)) - (space if text else 0)
 
 
 # ---------------------------------------------------------------- Azerbaijani formatting (web/lib/format.ts)
 
-NBSP = " "  # League Spartan has no thin space; a no-break space keeps 89 874 on one line
+NBSP = " "  # a no-break space keeps 89 874 on one line
 
 
 def num(v, digits=0) -> str:
@@ -493,7 +493,7 @@ def draw_logo(c: Canvas, x, y, height):
     """Wordmark with its bottom-left corner at (x, y); returns the drawn width."""
     logo = _logo()
     if not logo:
-        return draw_text(c, x, y + height * 0.15, "Energy360", "Spartan-Light", height * 0.9, INK)
+        return draw_text(c, x, y + height * 0.15, "Energy360", "Lexend-Light", height * 0.9, INK)
     w, h, shapes = logo
     s = height / h
     c.saveState()
@@ -523,31 +523,38 @@ M_BOT = 54
 CW = PAGE_W - M_L - M_R
 
 
+TEXT_SCALE = 0.9
+DISPLAY = {"h1", "h2", "numeral", "numeral_s", "title"}
+
+
 def _styles():
     _fonts()
     S = {}
 
     def add(name, **kw):
-        base = dict(fontName="Spartan", fontSize=9.2, leading=13.4, textColor=INK2, spaceBefore=0, spaceAfter=0)
+        base = dict(fontName="Lexend", fontSize=9.2, leading=13.4, textColor=INK2, spaceBefore=0, spaceAfter=0)
         base.update(kw)
+        if name not in DISPLAY:  # Lexend runs ~15 % wider than League Spartan was: text sizes scaled to keep the layout
+            base["fontSize"] = round(base["fontSize"] * TEXT_SCALE, 2)
+            base["leading"] = round(base["leading"] * (TEXT_SCALE + 1) / 2, 2)
         S[name] = ParagraphStyle(name, **base)
 
     add("body")
-    add("lead", fontName="Spartan-Light", fontSize=12.5, leading=18, textColor=INK2)
-    add("h1", fontName="Spartan-Light", fontSize=25, leading=29, textColor=INK)
-    add("h2", fontName="Spartan-Light", fontSize=16, leading=20, textColor=INK)
-    add("h3", fontName="Spartan-Medium", fontSize=9.6, leading=13, textColor=INK)
+    add("lead", fontName="Lexend-Light", fontSize=12.5, leading=18, textColor=INK2)
+    add("h1", fontName="Lexend", fontSize=25, leading=29, textColor=INK)
+    add("h2", fontName="Lexend", fontSize=16, leading=20, textColor=INK)
+    add("h3", fontName="Lexend-Medium", fontSize=9.6, leading=13, textColor=INK)
     add("small", fontSize=7.9, leading=11, textColor=INK3)
     add("tiny", fontSize=7, leading=9.4, textColor=INK4)
     add("cell", fontSize=7.5, leading=10, textColor=INK2)
     add("cell_r", fontSize=7.5, leading=10, textColor=INK2, alignment=TA_RIGHT)
-    add("cell_h", fontName="Spartan-Medium", fontSize=7, leading=9, textColor=INK3)
-    add("cell_hr", fontName="Spartan-Medium", fontSize=7, leading=9, textColor=INK3, alignment=TA_RIGHT)
-    add("numeral", fontName="Spartan-Light", fontSize=24, leading=26, textColor=INK)
-    add("numeral_s", fontName="Spartan-Light", fontSize=17, leading=19, textColor=INK)
+    add("cell_h", fontName="Lexend-Medium", fontSize=7, leading=9, textColor=INK3)
+    add("cell_hr", fontName="Lexend-Medium", fontSize=7, leading=9, textColor=INK3, alignment=TA_RIGHT)
+    add("numeral", fontName="Lexend", fontSize=24, leading=26, textColor=INK)
+    add("numeral_s", fontName="Lexend", fontSize=17, leading=19, textColor=INK)
     add("unit", fontSize=7.2, leading=9, textColor=INK4)
     add("step", fontSize=8.8, leading=12.4, textColor=INK2)
-    add("title", fontName="Spartan-Light", fontSize=21, leading=24, textColor=INK)
+    add("title", fontName="Lexend", fontSize=21, leading=24, textColor=INK)
     return S
 
 
@@ -555,11 +562,11 @@ def _styles():
 
 
 class Table(_Table):
-    """reportlab's Table, with League Spartan as the cell font (empty string cells would pull in Helvetica)."""
+    """reportlab's Table, with Lexend as the cell font (empty string cells would pull in Helvetica)."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), "Spartan")]))
+        self.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), "Lexend")]))
 
 
 
@@ -576,10 +583,10 @@ class Eyebrow(Flowable):
 
     def draw(self):
         space = self.size * 0.22
-        while space > 0.2 and text_width(self.text, "Spartan", self.size, space) > self.width:
+        while space > 0.2 and text_width(self.text, "Lexend", self.size, space) > self.width:
             space -= 0.2
         x = {"left": 0, "right": self.width, "center": self.width / 2}[self.align]
-        draw_text(self.canv, x, self.after + self.size * 0.2, self.text, "Spartan", self.size, self.color, space, self.align)
+        draw_text(self.canv, x, self.after + self.size * 0.2, self.text, "Lexend", self.size, self.color, space, self.align)
 
 
 class Rule(Flowable):
@@ -634,7 +641,7 @@ class Meter(Flowable):
 
 
 class Box(Flowable):
-    """Empty checkbox, drawn (League Spartan has no ballot box glyph)."""
+    """Empty checkbox, drawn (Lexend has no ballot box glyph)."""
 
     def __init__(self, size=7.5, color=INK3, checked=False):
         super().__init__()
@@ -665,7 +672,7 @@ class WriteLine(Flowable):
         c = self.canv
         x0 = 0
         if self.label:
-            w = draw_text(c, 0, 3, self.label, "Spartan", 7.4, INK3)
+            w = draw_text(c, 0, 3, self.label, "Lexend", 7.4, INK3)
             x0 = max(self.label_w, w + 6)
         c.setStrokeColor(LINE_STRONG)
         c.setLineWidth(0.5)
@@ -722,14 +729,14 @@ class SeriesChart(Flowable):
         while v <= hi_y + 1e-9:
             c.setStrokeColor(LINE if v else LINE_STRONG)
             c.line(gx, Y(v), gx + W, Y(v))
-            draw_text(c, gx - 4, Y(v) - 2.2, num(v), "Spartan", 6.3, INK4, align="right")
+            draw_text(c, gx - 4, Y(v) - 2.2, num(v), "Lexend", 6.3, INK4, align="right")
             v += stepv
-        draw_text(c, 0, gb + H + 3.5, self.unit, "Spartan", 6.3, INK4)
+        draw_text(c, 0, gb + H + 3.5, self.unit, "Lexend", 6.3, INK4)
         for pos, label in self.ticks:
             if lo_x <= pos <= hi_x:
                 c.setStrokeColor(LINE_STRONG)
                 c.line(X(pos), gb, X(pos), gb - 2.5)
-                draw_text(c, X(pos), gb - 9.5, label, "Spartan", 6.3, INK4, align="center")
+                draw_text(c, X(pos), gb - 9.5, label, "Lexend", 6.3, INK4, align="center")
         xs = self.x + (0.5 if self.step else 0)
         # excess fill: contiguous runs of finding points where actual > expected
         over = self.m & (self.a > self.e)
@@ -772,8 +779,8 @@ class SeriesChart(Flowable):
         x = self.width
         y = gb + H + 3.5
         for label, kind in (("Artıq", "fill"), ("Gözlənilən", "dash"), ("Faktiki", "line")):
-            x -= text_width(label, "Spartan", 6.6)
-            draw_text(c, x, y, label, "Spartan", 6.6, INK3)
+            x -= text_width(label, "Lexend", 6.6)
+            draw_text(c, x, y, label, "Lexend", 6.6, INK3)
             x -= 15
             c.saveState()
             if kind == "fill":
@@ -813,17 +820,17 @@ class Bars(Flowable):
         while v <= hi + 1e-9:
             c.setStrokeColor(LINE if v else LINE_STRONG)
             c.line(gx, Y(v), gx + W, Y(v))
-            draw_text(c, gx - 4, Y(v) - 2.2, num(v), "Spartan", 6.3, INK4, align="right")
+            draw_text(c, gx - 4, Y(v) - 2.2, num(v), "Lexend", 6.3, INK4, align="right")
             v += stepv
-        draw_text(c, 0, gb + H + 3.5, self.unit, "Spartan", 6.3, INK4)
+        draw_text(c, 0, gb + H + 3.5, self.unit, "Lexend", 6.3, INK4)
         n = len(self.values)
         slot = W / max(n, 1)
         for k, (lab, val) in enumerate(zip(self.labels, self.values)):
             x = gx + k * slot + slot * 0.22
             c.setFillColor(MERCAN)
             c.rect(x, gb, slot * 0.56, max(Y(val) - gb, 0.3), stroke=0, fill=1)
-            draw_text(c, x + slot * 0.28, gb - 9.5, lab, "Spartan", 6.3, INK4, align="center")
-            draw_text(c, x + slot * 0.28, Y(val) + 2.5, num(val), "Spartan", 6, INK3, align="center")
+            draw_text(c, x + slot * 0.28, gb - 9.5, lab, "Lexend", 6.3, INK4, align="center")
+            draw_text(c, x + slot * 0.28, Y(val) + 2.5, num(val), "Lexend", 6, INK3, align="center")
 
 
 class PeerStrip(Flowable):
@@ -859,8 +866,8 @@ class PeerStrip(Flowable):
         c.setFillColor(MERCAN)
         c.rect(-3, -3, 6, 6, stroke=0, fill=1)
         c.restoreState()
-        draw_text(c, 0, 1.5, f"normal saatlar · median {num(med, 1)}", "Spartan", 6.6, INK3)
-        draw_text(c, self.width, 1.5, f"bu tapıntı · {num(self.ref, 1)}", "Spartan", 6.6, MERCAN, align="right")
+        draw_text(c, 0, 1.5, f"normal saatlar · median {num(med, 1)}", "Lexend", 6.6, INK3)
+        draw_text(c, self.width, 1.5, f"bu tapıntı · {num(self.ref, 1)}", "Lexend", 6.6, MERCAN, align="right")
 
 
 class Facade(Flowable):
@@ -919,14 +926,14 @@ class Facade(Flowable):
                 c.rect(x, y, cw, ch, stroke=0, fill=1)
         for h in (0, 6, 12, 18):
             y = self.h - (h + 1) * ch - h * gap
-            draw_text(c, 0, y + ch / 2 - 2.2, f"{h:02d}", "Spartan", 6.2, INK4)
+            draw_text(c, 0, y + ch / 2 - 2.2, f"{h:02d}", "Lexend", 6.2, INK4)
         first = f["days"][0]
         for m in range(12):
             d0 = np.datetime64(f"{first.astype(object).year:04d}-{m + 1:02d}-01")
             idx = int((d0 - first).astype(int))
             if 0 <= idx < n_days:
                 wk = min(idx // 7, weeks - 1)
-                draw_text(c, gl + wk * (cw + gap), 1, az_upper(MONTHS[m]), "Spartan", 6.2, INK4, space=0.8)
+                draw_text(c, gl + wk * (cw + gap), 1, az_upper(MONTHS[m]), "Lexend", 6.2, INK4, space=0.8)
 
 
 # ---------------------------------------------------------------- data: the stored series as arrays
@@ -1196,7 +1203,7 @@ def _canvas_maker(footer):
         """Two-pass page numbers: pages are kept until save(), then stamped 'n / total'."""
 
         def __init__(self, *args, **kwargs):
-            kwargs["initialFontName"] = "Spartan"  # no stray (unembedded) Helvetica in the page resources
+            kwargs["initialFontName"] = "Lexend"  # no stray (unembedded) Helvetica in the page resources
             super().__init__(*args, **kwargs)
             self._pages = []
 
@@ -1228,7 +1235,7 @@ def _running_header(R, label):
     def on_page(c: Canvas, doc):
         c.saveState()
         draw_logo(c, M_L, PAGE_H - 42, 11)
-        draw_text(c, PAGE_W - M_R, PAGE_H - 39.5, label, "Spartan", 7.3, INK3, align="right")
+        draw_text(c, PAGE_W - M_R, PAGE_H - 39.5, label, "Lexend", 7.3, INK3, align="right")
         c.setStrokeColor(LINE)
         c.setLineWidth(0.5)
         c.line(M_L, PAGE_H - 50, PAGE_W - M_R, PAGE_H - 50)
@@ -1244,8 +1251,8 @@ def _footer(R, skip_first=True):
             return
         c.saveState()
         left = f"Energy360 · analiz {R.aid8} · hazırlanıb {stamp(R.generated.isoformat())}"
-        draw_text(c, M_L, 30, left, "Spartan", 6.8, INK4)
-        draw_text(c, PAGE_W - M_R, 30, f"{n} / {total}", "Spartan", 7.3, INK3, align="right")
+        draw_text(c, M_L, 30, left, "Lexend", 6.8, INK4)
+        draw_text(c, PAGE_W - M_R, 30, f"{n} / {total}", "Lexend", 7.3, INK3, align="right")
         c.restoreState()
 
     return foot
@@ -1259,16 +1266,16 @@ def _cover(R, S):
         c.saveState()
         top = PAGE_H - 58
         draw_logo(c, M_L, top - 16, 20)
-        draw_text(c, PAGE_W - M_R, top - 9, az_upper("Enerji auditi · hesabat"), "Spartan", 7, INK3, space=1.5, align="right")
+        draw_text(c, PAGE_W - M_R, top - 9, az_upper("Enerji auditi · hesabat"), "Lexend", 7, INK3, space=1.5, align="right")
         # title block, from the top
         y = PAGE_H - 190
-        draw_text(c, M_L, y, az_upper("Bina"), "Spartan", 7, INK4, space=1.5)
-        p = Paragraph(t(R.name), ParagraphStyle("ct", fontName="Spartan-Light", fontSize=44, leading=48, textColor=INK))
+        draw_text(c, M_L, y, az_upper("Bina"), "Lexend", 7, INK4, space=1.5)
+        p = Paragraph(t(R.name), ParagraphStyle("ct", fontName="Lexend", fontSize=44, leading=48, textColor=INK))
         _, h = p.wrap(CW, 120)
         p.drawOn(c, M_L, y - 10 - h)
         y = y - 10 - h - 10
         sub = Paragraph("Saatlıq sayğac məlumatı əsasında artıq elektrik sərfiyyatının auditi: harada, nə vaxt, niyə və nə etməli.",
-                        ParagraphStyle("cs", fontName="Spartan-Light", fontSize=13.5, leading=18, textColor=INK2))
+                        ParagraphStyle("cs", fontName="Lexend-Light", fontSize=13.5, leading=18, textColor=INK2))
         _, h = sub.wrap(CW * 0.82, 80)
         sub.drawOn(c, M_L, y - h)
         y -= h + 30
@@ -1303,11 +1310,11 @@ def _cover(R, S):
             x = M_L + i * cw + (0 if i == 0 else 12)
             if i:
                 c.line(M_L + i * cw, kpi_y + 8, M_L + i * cw, kpi_y + kpi_h - 8)
-            draw_text(c, x, kpi_y + kpi_h - 16, az_upper(lab), "Spartan", 6.6, INK4, space=1.3)
+            draw_text(c, x, kpi_y + kpi_h - 16, az_upper(lab), "Lexend", 6.6, INK4, space=1.3)
             size = 30
-            while text_width(val, "Spartan-Light", size) > cw - 16 and size > 16:
+            while text_width(val, "Lexend", size) > cw - 16 and size > 16:
                 size -= 1
-            draw_text(c, x, kpi_y + 26, val, "Spartan-Light", size, col)
+            draw_text(c, x, kpi_y + 26, val, "Lexend", size, col)
             up = Paragraph(t(unit), S["unit"])
             _, h = up.wrap(cw - 16, 30)
             up.drawOn(c, x, kpi_y + 20 - h)
@@ -1322,11 +1329,11 @@ def _cover(R, S):
         ]
         for col, span, yy, lab, val in meta:
             x = M_L + col * col_w
-            draw_text(c, x, yy, az_upper(lab), "Spartan", 6.3, INK4, space=1.2)
-            p = Paragraph(t(val), ParagraphStyle("cm", fontName="Spartan", fontSize=8, leading=10, textColor=INK2))
+            draw_text(c, x, yy, az_upper(lab), "Lexend", 6.3, INK4, space=1.2)
+            p = Paragraph(t(val), ParagraphStyle("cm", fontName="Lexend", fontSize=8, leading=10, textColor=INK2))
             _, h = p.wrap(col_w * span - 14, 30)
             p.drawOn(c, x, yy - 4 - h)
-        draw_text(c, M_L, foot_y, f"Hazırlanıb {stamp(R.generated.isoformat())} · bütün rəqəmlər saxlanmış analizdən", "Spartan", 6.8, INK4)
+        draw_text(c, M_L, foot_y, f"Hazırlanıb {stamp(R.generated.isoformat())} · bütün rəqəmlər saxlanmış analizdən", "Lexend", 6.8, INK4)
         c.restoreState()
 
     return on_page
@@ -1386,8 +1393,8 @@ def _summary(R, S):
     for i, e in list(enumerate(R.live, 1))[:3]:
         pl = plain(e)
         rows.append([
-            Paragraph(f"<font name='Spartan-Light' size='13' color='#c8442f'>{i}</font>", S["cell"]),
-            Paragraph(f"<font name='Spartan-Medium' color='#08141a'>{t(pl['what'])}.</font><br/>{t(pl['steps'][0])}<br/>"
+            Paragraph(f"<font name='Lexend' size='13' color='#c8442f'>{i}</font>", S["cell"]),
+            Paragraph(f"<font name='Lexend-Medium' color='#08141a'>{t(pl['what'])}.</font><br/>{t(pl['steps'][0])}<br/>"
                       f"<font color='#5d6c71'>{t(pl['fact'])}. İcraçı: {t(pl['who'])}</font>", S["step"]),
             Paragraph(f"<font color='#c8442f'>≈ {azn(approx(e['excess_kwh'] * R.tariff))}</font>", S["cell_r"]),
         ])
@@ -1395,7 +1402,7 @@ def _summary(R, S):
     ft.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                             ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
                             ("LINEABOVE", (0, 0), (-1, 0), 0.6, LINE_STRONG), ("LINEBELOW", (0, 0), (-1, -2), 0.4, LINE)]))
-    st += [Spacer(1, 12), KeepTogether([Paragraph("<font name='Spartan-Medium' color='#08141a'>Əvvəlcə bunları edin</font>", S["body"]), Spacer(1, 6), ft,
+    st += [Spacer(1, 12), KeepTogether([Paragraph("<font name='Lexend-Medium' color='#08141a'>Əvvəlcə bunları edin</font>", S["body"]), Spacer(1, 6), ft,
                                         Spacer(1, 5), Paragraph("Ən baha üç itki və hər birinin ilk addımı. Səbəblər sayğac məlumatından çıxarılan "
                                                                 "ehtimaldır: hər birini yerində yoxlayın.", S["tiny"])])]
     st += [Spacer(1, 12), Eyebrow("Tapıntılar bir baxışda", INK3, space_after=6)]
@@ -1407,8 +1414,8 @@ def _summary(R, S):
         pr, pc = priority(R, e)
         stl, sc = STATUS[status_of(e)]
         data.append([
-            Paragraph(f"<font name='Spartan-Light' size='13' color='#c8442f'>{i}</font>", S["cell"]),
-            Paragraph(f"<a href='#ep{e['ep_id']}' color='#08141a'><font name='Spartan-Medium' color='#08141a'>{t(cause_title(e))}</font></a><br/>"
+            Paragraph(f"<font name='Lexend' size='13' color='#c8442f'>{i}</font>", S["cell"]),
+            Paragraph(f"<a href='#ep{e['ep_id']}' color='#08141a'><font name='Lexend-Medium' color='#08141a'>{t(cause_title(e))}</font></a><br/>"
                       f"<font color='#5d6c71'>{t(period(e['start_date'], e['end_date']))} · {t(e['part_of_day'])}</font>", S["cell"]),
             Meter(e["excess_kwh"] / mx, MERCAN, 74),
             Paragraph(num(e["excess_kwh"]), S["cell_r"]),
@@ -1416,9 +1423,9 @@ def _summary(R, S):
             Paragraph(f"<font color='{_hexstr(pc)}'>{pr}</font>", S["cell"]),
             Paragraph(f"<font color='{_hexstr(sc)}'>{stl}</font>", S["cell"]),
         ])
-    data.append([Paragraph("", S["cell"]), Paragraph("<font name='Spartan-Medium'>Cəmi</font>", S["cell"]), "",
-                 Paragraph(f"<font name='Spartan-Medium'>{num(R.excess)}</font>", S["cell_r"]),
-                 Paragraph(f"<font name='Spartan-Medium'>{num(R.excess * R.tariff)}</font>", S["cell_r"]), "", ""])
+    data.append([Paragraph("", S["cell"]), Paragraph("<font name='Lexend-Medium'>Cəmi</font>", S["cell"]), "",
+                 Paragraph(f"<font name='Lexend-Medium'>{num(R.excess)}</font>", S["cell_r"]),
+                 Paragraph(f"<font name='Lexend-Medium'>{num(R.excess * R.tariff)}</font>", S["cell_r"]), "", ""])
     tbl = Table(data, colWidths=[26, 176, 82, 50, 44, 44, 65], repeatRows=1)
     tbl.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -1469,8 +1476,8 @@ def _official_table(R, S):
     if not R.rows:
         data.append([Paragraph("", S["cell"]), Paragraph("Tapıntı yoxdur.", S["cell"]), "", "", "", "", ""])
     else:
-        data.append(["", Paragraph("<font name='Spartan-Medium'>Cəmi</font>", S["cell"]), "", "",
-                     Paragraph(f"<font name='Spartan-Medium'>{num(R.excess, 2)}</font>", S["cell_r"]), "", ""])
+        data.append(["", Paragraph("<font name='Lexend-Medium'>Cəmi</font>", S["cell"]), "", "",
+                     Paragraph(f"<font name='Lexend-Medium'>{num(R.excess, 2)}</font>", S["cell_r"]), "", ""])
     tbl = Table(data, colWidths=[16, 46, 46, 48, 52, 125, 154], repeatRows=1)
     style = [
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -1496,7 +1503,7 @@ def _kpis(cells, S, height_pad=6):
     w = CW / len(cells)
     for lab, val, unit, col in cells:
         size = 24
-        while text_width(val, "Spartan-Light", size) > w - 20 and size > 13:
+        while text_width(val, "Lexend", size) > w - 20 and size > 13:
             size -= 1
         row.append([
             Eyebrow(lab, INK4, 6.4, 6),
@@ -1524,7 +1531,7 @@ def _cause_block(e, S, width):
     if ranked:
         for i, c in enumerate(ranked[:3]):
             label = c.get("label_az") or CAUSE_TITLE.get(c.get("code"), c.get("code"))
-            row = Table([[Paragraph(f"<font name='{'Spartan-Medium' if i == 0 else 'Spartan'}' color='{'#08141a' if i == 0 else '#26383f'}'>{t(label)}</font>", S["step"]),
+            row = Table([[Paragraph(f"<font name='{'Lexend-Medium' if i == 0 else 'Lexend'}' color='{'#08141a' if i == 0 else '#26383f'}'>{t(label)}</font>", S["step"]),
                           Paragraph(pct(c["p"], 0), S["cell_r"])]], colWidths=[width - 34, 34])
             row.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                                      ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
@@ -1535,7 +1542,7 @@ def _cause_block(e, S, width):
                 "Model iki səbəb arasında tərəddüd edir (60 %-dən az əminlik); başlıqda qayda əsaslı səbəb saxlanılıb.", S["tiny"]))
             out.append(Spacer(1, 4))
     else:
-        out.append(Paragraph(f"<font name='Spartan-Medium' color='#08141a'>{t(cause_title(e))}</font>", S["step"]))
+        out.append(Paragraph(f"<font name='Lexend-Medium' color='#08141a'>{t(cause_title(e))}</font>", S["step"]))
         out.append(Spacer(1, 4))
     out.append(Spacer(1, 3))
     out.append(Paragraph(t(az_text(e.get("cause") or "")), S["body"]))
@@ -1609,7 +1616,7 @@ def _finding(R, S, i, e):
         Spacer(1, 4),
         Paragraph(t(_plain(e)["what"]) + ".", S["small"]),
     ]
-    head = Table([[Paragraph(f"<font color='#c8442f'>{i}</font>", ParagraphStyle("big", fontName="Spartan-Light", fontSize=38, leading=38)), head_right]],
+    head = Table([[Paragraph(f"<font color='#c8442f'>{i}</font>", ParagraphStyle("big", fontName="Lexend", fontSize=38, leading=38)), head_right]],
                  colWidths=[58, CW - 58])
     head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                               ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
@@ -1677,9 +1684,9 @@ def _savings(R, S):
     data = []
     for lab, hint, v, col in stages:
         data.append([
-            [Paragraph(f"<font name='Spartan-Medium' color='#08141a'>{lab}</font>", S["cell"]), Paragraph(t(hint), S["tiny"])],
+            [Paragraph(f"<font name='Lexend-Medium' color='#08141a'>{lab}</font>", S["cell"]), Paragraph(t(hint), S["tiny"])],
             Meter(v / mx, col, 250, 7),
-            [Paragraph(f"<font name='Spartan-Light'>{num(v * R.tariff)}</font> <font size='7.5' color='#5d6c71'>AZN</font>", ledger_style),
+            [Paragraph(f"<font name='Lexend'>{num(v * R.tariff)}</font> <font size='7.5' color='#5d6c71'>AZN</font>", ledger_style),
              Paragraph(f"<font color='#5d6c71'>{kwh(v)}</font>", S["cell_r"])],
         ])
     tbl = Table(data, colWidths=[100, 262, 125])
@@ -1727,14 +1734,14 @@ def _savings(R, S):
             nxt = R.exposure.get(e["ep_id"], 0)
             rows.append([
                 Paragraph(f"{t(cause_title(e))}<br/><font color='#5d6c71' size='6.8'>{t(period(e['start_date'], e['end_date']))} · risk {RECUR[recurrence(e)][1]}</font>", S["cell"]),
-                Paragraph(f"<font name='Spartan-Medium'>{azn(nxt * R.tariff)}</font>" if nxt > 0 else "–", S["cell_r"]),
+                Paragraph(f"<font name='Lexend-Medium'>{azn(nxt * R.tariff)}</font>" if nxt > 0 else "–", S["cell_r"]),
             ])
         ex = Table(rows, colWidths=[CW * 0.62 - 70, 70])
         ex.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                                 ("TOPPADDING", (0, 0), (-1, -1), 3.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5), ("LINEBELOW", (0, 0), (-1, -2), 0.4, LINE)]))
         headline = [
             Eyebrow("Düzəldilməsə gələn il", INK3, space_after=8),
-            Paragraph(f"<font color='#c8442f'>≈ {num(total_next * R.tariff)}</font>", ParagraphStyle("xl", fontName="Spartan-Light", fontSize=30, leading=32)),
+            Paragraph(f"<font color='#c8442f'>≈ {num(total_next * R.tariff)}</font>", ParagraphStyle("xl", fontName="Lexend", fontSize=30, leading=32)),
             Spacer(1, 3),
             Paragraph(f"AZN · {kwh(total_next)} · bu ilki itkinin {pct(total_next / max(R.excess, 1e-9), 0)}-i", S["unit"]),
             Spacer(1, 10),
@@ -1760,7 +1767,7 @@ def _method(R, S):
         "axşam, qeyri-iş günü, bütün gün). Günün hissəsini öyrədilmiş kalibrator dəqiqləşdirir. Artıq sərf = faktiki − gözlənilən, tapıntının saatları üzrə.",
         "<b>Səbəb.</b> Yükün forması, temperatur və təqvimdən qayda əsaslı sinif və öyrədilmiş səbəb modeli (qradiyent bustinq, kalibrlənmiş). "
         "Model ən azı 60 % əmin olduqda onun səbəbi göstərilir, əks halda qayda. Hər səbəbin hazır iş tapşırığı var.",
-        f"<b>Qənaət.</b> Alt-sayğac bölgüsü ilə saatlıq ssenari modeli (scenario_v4). Model versiyası: <font name='Spartan-Medium'>{t(R.model)}</font>.",
+        f"<b>Qənaət.</b> Alt-sayğac bölgüsü ilə saatlıq ssenari modeli (scenario_v4). Model versiyası: <font name='Lexend-Medium'>{t(R.model)}</font>.",
     ]:
         st += [Paragraph(line, S["body"]), Spacer(1, 5)]
     st += [Spacer(1, 12), Eyebrow("Necə yoxlanılıb", INK3, space_after=7)]
@@ -1852,14 +1859,14 @@ def work_order_pdf(a: dict, ep_id: int, early_warning: dict | None = None, build
     def on_page(c: Canvas, d):
         c.saveState()
         draw_logo(c, M_L, PAGE_H - 44, 14)
-        draw_text(c, PAGE_W - M_R, PAGE_H - 36, az_upper("İş tapşırığı"), "Spartan", 6.8, INK4, space=1.4, align="right")
-        draw_text(c, PAGE_W - M_R, PAGE_H - 50, f"№ {number}", "Spartan-Medium", 10, INK, align="right")
+        draw_text(c, PAGE_W - M_R, PAGE_H - 36, az_upper("İş tapşırığı"), "Lexend", 6.8, INK4, space=1.4, align="right")
+        draw_text(c, PAGE_W - M_R, PAGE_H - 50, f"№ {number}", "Lexend-Medium", 10, INK, align="right")
         c.restoreState()
 
     def foot(c: Canvas, total):
         c.saveState()
-        draw_text(c, M_L, 26, f"Energy360 · analiz {R.aid8} · tapıntı {e['ep_id']} · hazırlanıb {stamp(R.generated.isoformat())}", "Spartan", 6.6, INK4)
-        draw_text(c, PAGE_W - M_R, 26, "Qeydləri Energy360-da «Müdaxilə» jurnalına köçürün: qənaət sayğacla ölçülür.", "Spartan", 6.6, INK4, align="right")
+        draw_text(c, M_L, 26, f"Energy360 · analiz {R.aid8} · tapıntı {e['ep_id']} · hazırlanıb {stamp(R.generated.isoformat())}", "Lexend", 6.6, INK4)
+        draw_text(c, PAGE_W - M_R, 26, "Qeydləri Energy360-da «Müdaxilə» jurnalına köçürün: qənaət sayğacla ölçülür.", "Lexend", 6.6, INK4, align="right")
         c.restoreState()
 
     for chart_h in (92, 64, 0):  # one page: a long engineer note shrinks, then drops, the chart

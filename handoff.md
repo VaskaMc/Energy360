@@ -194,7 +194,9 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
 - **Font: Lexend (9 Dec):** feedback "too thin". Site font League Spartan → Lexend (next/font, self-hosted);
   numerals 200 → 400, display headlines 300 → 400, small spaced capitals 400 → 500, `font-light` stays 300. Chosen from
   real-page screenshots of four options. 60 Google fonts checked for ə/Ə: Jost, Rubik, Figtree, Manrope, Outfit, Sora
-  and others lack it. The logo stays League Spartan (outlines); the PDF report still uses League Spartan (backend/fonts).
+  and others lack it. The logo stays League Spartan (outlines). PDF report and work order: Lexend too (backend/fonts, static
+  300/400/500 instances, OFL); headings and big numbers Light → Regular; Lexend is ~15 % wider, so text styles use
+  `TEXT_SCALE = 0.9` in report.py and the report keeps its 13 pages (each finding on one page, dates fit the table).
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

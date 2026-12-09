@@ -13,7 +13,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
-# next/font fetches League Spartan here and bundles it, so the running image needs no network
+# next/font fetches Lexend here and bundles it, so the running image needs no network
 RUN npm run build
 
 # ---- 2. runtime: Python API + engine, serves web/out at "/" ----------------------------------------------------
