@@ -74,6 +74,13 @@ def check():
         assert it["days_to_threshold"] is None or it["days_to_threshold"] >= 0
     print("trajectory", [(i["ep_id"], i["cause_class"], i["slope_kwh_per_day"], i["next_30d_kwh"]) for i in tr["items"]])
 
+    # ---- live feed (Canlı page): hourly, causal, alarms tied to findings
+    lv = client.get(url + "/live").json()
+    assert len(lv["actual"]) == len(lv["expected"]) == len(a["series"])
+    assert all(0 <= ev["hour"] < len(lv["actual"]) for ev in lv["events"])
+    assert lv["expected"][0] is None  # nothing to judge with on the first hour
+    print("live", len(lv["events"]), "events", [(ev["hour"], ev["ep_id"], ev["kind"]) for ev in lv["events"]][:8])
+
     # ---- forecast
     fc = client.get(url + "/forecast?days=30").json()
     assert len(fc["daily"]) == 30 and fc["weather_source"] in ("open-meteo", "climatology")

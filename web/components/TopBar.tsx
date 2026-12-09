@@ -12,6 +12,7 @@ import { Logo } from "./Logo";
 
 const NAV = [
   { href: "/", label: "Tapıntılar" },
+  { href: "/live/", label: "Canlı" },
   { href: "/portfolio/", label: "Portfel" },
   { href: "/forecast/", label: "Proqnoz" },
   { href: "/savings/", label: "Qənaət" },

@@ -174,6 +174,13 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   model and period they are; counters show the real value until animated (prints never read 0); the year-long
   non-working-day finding is left off the week × hour grid, with a note; Qənaət shows where the number comes from
   (found → episodes + lighting + ventilation + non-working days − rebound = savings). Model tag `xc2`.
+- **Canlı page (9 Dec):** `/live/` replays the uploaded year hour by hour as if a meter were sending it (1 day or
+  1 week per second, start in June, January or November). Chart: last 7 days, meter vs the causal expectation
+  (only past data), mərcan = excess after the alarm. Alert cards appear when the replay reaches each alarm: the
+  finding's plain sentence, first step, owner, lost so far and the cost of waiting a week, links to the finding
+  (`/?f=<id>` now opens it) and the work order. "Sayğacı söndür" stops the feed; after 2 hours a "meter silent" alert.
+  Backend: `GET /api/analyses/{id}/live` (forecast.live_feed: same replay and alarms as the early warning).
+  Labelled as a simulation; the real-building path (clamp meter on the main supply, ≈ $100–330) is the future plan.
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

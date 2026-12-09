@@ -949,6 +949,45 @@ def early_warning_route(a: Analysis, lag_hours: Annotated[int, Query(ge=0, le=72
     return early_warning(a, lag_hours)
 
 
+def live_feed(a: dict) -> dict:
+    """The year as a live meter would have sent it, for the "Canlı" demo page: hourly actual, the expected load
+    the causal replay knew at that hour (None while it cannot judge yet), and each alarm with the finding it
+    belongs to. Nothing here uses hours after the one being shown."""
+    f = frame(a)
+    regime = f["regime"].to_numpy().astype(str)
+    R = replay_alarms(f["ts"].to_numpy(), f["actual"].to_numpy(float), f["temp"].to_numpy(float),
+                      f["occ"].to_numpy(float), regime)
+    d = f["date"].to_numpy()
+    eps = a["episodes"]
+
+    def owner(i: int, chronic: bool) -> int | None:
+        for ep in eps:
+            if (ep.get("kind") == "nonwork_uplift") != chronic:
+                continue
+            if np.datetime64(ep["start_date"]) - np.timedelta64(1, "D") <= d[i] <= np.datetime64(ep["end_date"]) + np.timedelta64(1, "D"):
+                return ep["ep_id"]
+        return None
+
+    events = [dict(hour=int(i), ep_id=owner(int(i), False), kind="cusum") for i in alarm_events(R["alarms"])]
+    events += [dict(hour=int(i), ep_id=owner(int(i), True), kind="chronic") for i in R["chronic"]]
+    events.sort(key=lambda e: e["hour"])
+    pred = np.where(R["judged"], R["pred"], np.nan)
+    return dict(
+        start=f["timestamp"].iat[0],
+        actual=[round(float(v), 1) for v in f["actual"].to_numpy(float)],
+        expected=[None if not np.isfinite(v) else round(float(v), 1) for v in pred],
+        temperature=[round(float(v), 1) for v in f["temp"].to_numpy(float)],
+        events=events,
+        warmup_days=EW["warmup_days"],
+        tariff=tariff(a),
+    )
+
+
+@router.get(BASE + "/live")
+def live_route(a: Analysis):
+    return live_feed(a)
+
+
 @router.get(BASE + "/trajectory")
 def trajectory_route(a: Analysis):
     return dict(

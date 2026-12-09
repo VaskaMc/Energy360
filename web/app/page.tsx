@@ -20,6 +20,11 @@ export default function FindingsPage() {
   const { summary, episodes, loading, error, analysisId, analyses, removeAnalysis, setUploadOpen, openUpload, me } = useApp();
   const [removing, setRemoving] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  // /?f=<finding id> opens that finding (links from the Canlı page)
+  useEffect(() => {
+    const f = Number(new URLSearchParams(window.location.search).get("f"));
+    if (f) setOpen(f);
+  }, []);
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<"list" | "table">("list");
   const [withRejected, setWithRejected] = useState(false);
