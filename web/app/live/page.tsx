@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { download, get } from "@/lib/api";
-import { approx, day } from "@/lib/format";
+import { approx, day, ordinal } from "@/lib/format";
 import { inPart, isChronic } from "@/lib/series";
 import { useApp } from "@/lib/store";
 import type { Episode, Hour } from "@/lib/types";
@@ -259,7 +259,7 @@ function AlertCard({
   return (
     <li className="border border-mercan/60 bg-panel p-5 sm:p-6">
       <p className="text-[14px] text-ink-3">
-        Siqnal: {at ? `${day(at.timestamp, true)}, ${hourOf(at.timestamp)}` : ""} · {yearLong ? "ilin əvvəlindən davam edir" : `problemin ${dayN}-ci günü`}
+        Siqnal: {at ? `${day(at.timestamp, true)}, ${hourOf(at.timestamp)}` : ""} · {yearLong ? "ilin əvvəlindən davam edir" : `problemin ${ordinal(dayN)} günü`}
       </p>
       <p className="mt-2 text-[19px] leading-snug text-ink">{p?.what ?? ep.cause}</p>
       {p && p.steps[0] && (
