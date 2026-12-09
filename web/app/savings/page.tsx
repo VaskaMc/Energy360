@@ -7,7 +7,7 @@ import { approx, azn, kwh, num, pct } from "@/lib/format";
 import { exposureKwh } from "@/lib/recurrence";
 import { useApp } from "@/lib/store";
 import type { SimResult } from "@/lib/types";
-import { Button, Card, Empty, Label, Notice, PageHeader, Segmented } from "@/components/ui";
+import { Button, Card, Empty, Label, Notice, PageHeader, Segmented, cx } from "@/components/ui";
 import { SavingsLedger } from "@/components/Ledger";
 
 type Mode = "portfolio" | "esco";
@@ -179,6 +179,37 @@ export default function SavingsPage() {
                 {Math.abs(tariff - 0.125) < 1e-9 && ": Tarif Şurasının 29.12.2024 tarixli 19 nömrəli qərarı, qeyri-əhali «digər» qrupu, ƏDV ilə"}.
               </p>
             </dl>
+            {r.breakdown_kwh && summary && (
+              <div className="mt-6 border-t border-line pt-5 text-[14px]">
+                <p className="mb-3 text-[15px] text-ink">Bu rəqəm haradan gəlir (1 bina, il)</p>
+                <ul className="divide-y divide-line">
+                  {[
+                    { k: "Tapılan artıq sərf", v: summary.excess_kwh, muted: true },
+                    { k: "Vaxtında xəbər: tapıntıların qarşısı alınan hissəsi", v: r.breakdown_kwh.episodes },
+                    { k: "Qeyri-iş saatlarında işıqlandırma", v: r.breakdown_kwh.lighting },
+                    { k: "Axşam ventilyasiyası", v: r.breakdown_kwh.ventilation },
+                    { k: "Qeyri-iş günü rejimi", v: r.breakdown_kwh.recurring },
+                    { k: "Geri artım (düzəlişdən sonra bir hissə qayıdır)", v: r.breakdown_kwh.rebound },
+                  ]
+                    .filter((x) => x.muted || Math.abs(x.v) >= 1)
+                    .map((x) => (
+                      <li key={x.k} className="flex items-baseline justify-between gap-4 py-2">
+                        <span className={x.muted ? "text-ink-3" : "text-ink-2"}>{x.k}</span>
+                        <span className={cx("num whitespace-nowrap", x.muted ? "text-ink-3" : x.v < 0 ? "text-waste" : "text-ink")}>
+                          {x.muted ? "" : x.v < 0 ? "− " : "+ "}
+                          {kwh(Math.abs(x.v))}
+                        </span>
+                      </li>
+                    ))}
+                  <li className="flex items-baseline justify-between gap-4 py-2 font-medium">
+                    <span className="text-ink">Qənaət</span>
+                    <span className="num whitespace-nowrap text-ok">
+                      {kwh(r.annual_kwh_per_building)} · {azn(r.annual_kwh_per_building * tariff)}
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </Card>

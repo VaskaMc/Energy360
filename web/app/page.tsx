@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { download, get } from "@/lib/api";
 import { causeTitle, statusOf, type StatusKey } from "@/lib/causes";
 import { approx, azn, day, ewReason, num, pct, period } from "@/lib/format";
+import { isChronic } from "@/lib/series";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Episode, Hour } from "@/lib/types";
 import { Facade, FACADE_WEEKS } from "@/components/Facade";
@@ -309,6 +310,11 @@ function FacadeSection({
         </div>
       </div>
       <Facade series={series} episodes={episodes} rank={rank} onPick={onPick} revealWeek={replaying ? week : FACADE_WEEKS} />
+      {episodes.some(isChronic) && (
+        <p className="mt-3 text-[13px] text-ink-3">
+          Bütün il boyu qeyri-iş günlərindəki artıq sərf bu xəritədə göstərilmir: həftə ortalamasında görünmür. O, tapıntılar siyahısındadır.
+        </p>
+      )}
 
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4 border-y border-line py-4">
         <button onClick={play} className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong text-ink hover:border-ink" aria-label={playing ? "Dayandır" : "Canlı təkrarı oynat"}>
@@ -477,8 +483,8 @@ function FindingsTable({
 }
 
 function ReportTable({ rows, onOpen }: { rows: Episode[]; onOpen: (id: number) => void }) {
-  // The official deliverable: ≤ 25 rows, the organisers' columns, chronological.
-  const ordered = [...rows].sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 25);
+  // The same rows, order and numbers as the exported Excel: largest first, numbered after filtering.
+  const ordered = [...rows].sort((a, b) => b.excess_kwh - a.excess_kwh).slice(0, 25);
   return (
     <>
     <div className="overflow-x-auto overscroll-x-contain">

@@ -251,10 +251,10 @@ export default function ForecastPage() {
                 <p className="num text-[13px] text-ink-3">{azn(fc.total.unfixed_extra_azn)}</p>
               </div>
               <div>
-                <p className="text-[12.5px] text-ink-3">Modelin keçmiş dəqiqliyi</p>
+                <p className="text-[12.5px] text-ink-3">Proqnoz modelinin dəqiqliyi</p>
                 <p className="numeral text-[30px] sm:text-[34px]">±{pctPoints(fc.backtest.mape_daily, 1)}</p>
                 <p className="text-[13px] text-ink-3">
-                  gündəlik xəta · saatlıq CV(RMSE) {pctPoints(fc.backtest.cv_rmse_hourly, 1)}
+                  gündəlik xəta · saatlıq CV(RMSE) {pctPoints(fc.backtest.cv_rmse_hourly, 1)}, {fc.backtest.window.test} üzrə
                 </p>
               </div>
             </div>

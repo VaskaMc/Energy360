@@ -665,9 +665,14 @@ def trajectory_items(a: dict, f: pd.DataFrame | None = None) -> list[dict]:
     f = frame(a) if f is None else f
     work = is_workday_fn(f)
     tf = tariff(a)
+    last = f["date"].max()
     out = []
     for ep in a["episodes"]:
         if ep.get("kind") not in ("run", "allday"):
+            continue
+        # Only problems still running on the last day of data are open; one that ended earlier is not projected
+        # (the same rule as unfixed_extra below).
+        if pd.Timestamp(ep["end_date"]) < last - pd.Timedelta(days=1):
             continue
         fit = _fit(ep, f)
         if not fit or fit["slope"] <= 0 or fit["z"] < TRAJ_MIN_Z:

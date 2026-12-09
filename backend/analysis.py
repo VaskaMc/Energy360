@@ -245,10 +245,15 @@ def analyze(hourly, equipment, config, progress=None):
     age, excess = np.zeros_like(y), np.zeros_like(y)
     chronic_kwh = 0.0
 
+    in_finding = np.zeros(len(y), bool)  # comparison hours never come from inside any finding
+    for f in found[:25]:
+        in_finding[np.asarray(f.hours, int)] = True
+
     def add(f, active, annual=False, check=None):
         ref = active[np.argmax((y - pred)[active])]
         mask = (hours == hours[ref]) & ((~off) if annual else (regime == regime[ref]))
         mask[active] = False
+        mask[in_finding] = False
         peers = np.flatnonzero(mask)
         distance = abs(temp[peers] - temp[ref]) / 5 + abs(occ[peers] - occ[ref]) / 50
         nearest = peers[np.argsort(distance, kind="stable")[:30]]

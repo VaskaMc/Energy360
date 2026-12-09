@@ -167,6 +167,13 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   cause, NaN, zero kWh); Windows static-export fix (`web/scripts/static-routes.mjs`). Model tag `xc1`. On building A
   all 7 checked findings agree; basic-scenario savings 47 048 → 47 031 kWh/year. His short-event detector
   (`e360/edges.py`, `ramps.py`, `hybrid.py`) is being benchmarked on our held-out sets before any decision.
+- **Diaqnost plan, "fix first" list (9 Dec):** twin days and comparison hours never come from inside another
+  finding (13–20 Aug: normal days now 430 vs expected 425, was 471; 4–6 Nov no longer uses 17 Nov); "Açıq problem
+  hara gedir" projects only problems still running on the last day of data (none in building A, so the card
+  hides); the report table has the Excel's order and numbers (largest first); both accuracy figures say which
+  model and period they are; counters show the real value until animated (prints never read 0); the year-long
+  non-working-day finding is left off the week × hour grid, with a note; Qənaət shows where the number comes from
+  (found → episodes + lighting + ventilation + non-working days − rebound = savings). Model tag `xc2`.
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

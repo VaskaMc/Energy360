@@ -1,6 +1,8 @@
 """Glue between the tolerant reader, the V2 OOF baseline and the findings engine."""
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pandas as pd
 
@@ -66,8 +68,13 @@ def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: l
     out = _resolve_overlaps(df, out, p)
     floor = max(p["floor_abs"], p["floor_rel"] * float(np.nansum(y)))
     out = sorted((f for f in out if f.kwh >= floor), key=lambda f: -f.kwh)
+    # Same-weather "normal" days in the evidence must not come from inside another finding.
+    normal = clean.copy()
     for f in out:
-        classify.classify(df, base, f, equipment, use_model)
+        normal[np.asarray(f.hours, int)] = False
+    cbase = dataclasses.replace(base, clean=normal)
+    for f in out:
+        classify.classify(df, cbase, f, equipment, use_model)
     return out
 
 

@@ -93,7 +93,11 @@ export default function ModelsPage() {
         <Card>
           <div className="border-b border-line px-5 py-4 sm:px-6">
             <h2 className="text-[22px] font-light">Müqayisə</h2>
-            <p className="text-[13px] text-ink-3">Kiçik CV(RMSE) daha yaxşıdır; saatlıq məlumat üçün hədd 30 %, NMBE üçün ±10 %</p>
+            <p className="text-[13px] text-ink-3">
+              Tapıntıları tapan baza modelləri: hər ay qalan aylardan öyrənilib, bütün il üzrə yoxlanılır. Proqnoz səhifəsindəki ayrıca
+              proqnoz modeli yalnız görmədiyi son iki ayda yoxlanılır, ona görə rəqəmi fərqlidir. Kiçik CV(RMSE) daha yaxşıdır; saatlıq məlumat
+              üçün hədd 30 %, NMBE üçün ±10 %.
+            </p>
           </div>
           {/* Phones: each model as a block, its five numbers in a small grid */}
           <ul className="md:hidden">

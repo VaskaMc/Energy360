@@ -49,7 +49,11 @@ export function buildFacade(series: Hour[], episodes: Episode[]) {
     last[w] = d;
     const over = s.actual - s.baseline;
     if (over <= 0) return;
-    for (const { e } of ranged) {
+    for (const { e, chronic } of ranged) {
+      // A year-long non-working-day finding cannot be drawn honestly on a week × hour grid: averaged over the
+      // week it stays below the colour threshold except in holiday weeks, where it would light up alone. It is
+      // left off the grid (the page says so under it).
+      if (chronic) continue;
       if (d < e.start_date || d > e.end_date || !inPart(e.part_of_day, s)) continue;
       X[k] += over;
       const m = byEp.get(k) ?? new Map<number, number>();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export function reducedMotion() {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -32,15 +32,17 @@ export function useInView<T extends Element>(threshold = 0.2) {
   return [ref, seen] as const;
 }
 
-/** Eased count from 0 to `to` once `start` is true. */
+/** Eased count from 0 to `to` once `start` is true. Until then it shows the final value, so a print, a
+ *  full-page screenshot or anything not yet scrolled into view never reads 0. */
 export function useCountUp(to: number, start: boolean, duration = 1400) {
-  const [v, setV] = useState(0);
+  const [v, setV] = useState(to);
+  // reset to 0 before the browser paints, so the final value does not flash before the count starts
+  useLayoutEffect(() => {
+    if (start && !reducedMotion()) setV(0);
+    else setV(to);
+  }, [to, start]);
   useEffect(() => {
-    if (!start) return;
-    if (reducedMotion()) {
-      setV(to);
-      return;
-    }
+    if (!start || reducedMotion()) return;
     let raf = 0;
     const t0 = performance.now();
     const tick = (t: number) => {

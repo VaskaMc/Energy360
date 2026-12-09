@@ -144,6 +144,7 @@ export interface SimResult {
   integration_azn: number;
   first_year_net_azn: number;
   recurring_net_azn: number;
+  breakdown_kwh?: { episodes: number; lighting: number; ventilation: number; recurring: number; rebound: number };
 }
 
 export type EwStatus = "alarm" | "warmup" | "unseen_weather" | "missed";
