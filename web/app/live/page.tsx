@@ -330,7 +330,9 @@ function cardNumbers(r: Raised, series: Hour[], feed: LiveFeed, now: number) {
     lost = (ep.excess_kwh * Math.min(dayN, span)) / span;
     week = (ep.excess_kwh / span) * 7 * feed.tariff;
   }
-  const when = `${at ? `${day(at.timestamp, true)}, ${hourOf(at.timestamp)}` : ""} · ${yearLong ? "ilin əvvəlindən davam edir" : `problemin ${ordinal(dayN)} günü`}`;
+  // the day of the problem when the alarm fired (as the PDF's "Erkən siqnal: 3-cü gün"), not the replay's today
+  const lead = at ? (Date.parse(at.timestamp.slice(0, 19)) - Date.parse(`${ep.start_date}T00:00:00`)) / 86400000 : 0;
+  const when = `${at ? `${day(at.timestamp, true)}, ${hourOf(at.timestamp)}` : ""} · ${yearLong ? "ilin əvvəlindən davam edir" : `problemin ${ordinal(Math.max(1, Math.floor(lead) + 1))} günü`}`;
   return { lost: lost * feed.tariff, week, when };
 }
 
