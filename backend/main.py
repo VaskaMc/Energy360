@@ -471,7 +471,7 @@ def decide(id: str, ep_id: int, p: Decision, u: User, a: Analysis):
             "select coalesce(max(v),0) from decisions where aid=? and ep=?", (id, ep_id)
         ).fetchone()[0]
         if version != p.version:
-            fail(409, "stale_version")
+            fail(409, "stale_version", "Bu sətrin qərarı başqası tərəfindən dəyişib: səhifəni yeniləyin (F5) və yenidən basın")
         body = dict(
             p.model_dump(),
             user_id=u["user_id"],

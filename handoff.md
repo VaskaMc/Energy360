@@ -203,6 +203,20 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   bar and its menu sheet stay as before. Page content: `max-w-[1280px]` next to the sidebar. The upload dialog moved
   out of the header (a dialog inside a hidden header would not show). Display type for Lexend: line-height 1.14,
   tracking −0.01 em. Checked 390, 1024, 1280, 1440, 1920 px: nothing wider than the window.
+- **Final-day kit (10 Dec night):**
+  - **Review mode, `/review/` (Yoxlama)**, backend/review.py: per-analysis edits (dates, part, kWh, cause, evidence),
+    added rows (manual or from candidates), dismissed candidates; approve/reject use the engineer decision. Final
+    table = engine rows not rejected + edits + added rows, largest first, ≤ 25; jury rules shown as checks;
+    `export?final=true`. Each row: chart of its own part of day, **Dövrü daralt** when the excess sits in a block
+    ≤ 70 % of the row's length, kWh recomputed from the data (actual − expected over the part's hours). Test:
+    `backend.check_review`.
+  - **Candidates**, e360/short.py: spikes (each hour vs the same hour on ±10 similar days) and multi-day early-start /
+    evening-overrun runs. Not added automatically: precision 0.07–0.17 on held-out synthetic years (ml/README.md,
+    "Short events"); 0 on dataset 1.
+  - **Drill**, ml/drill.py: practice years in the organisers' exact workbook layout with hidden answers + a scorer.
+    Three files in `~/Desktop/energy360-drill/` (Artoghrul's Mac). Drill 1: engine 3/5 → after review 5/5.
+  - **FINAL-DAY.md**: the 12:00–16:00 plan, roles, the per-row checklist, fallbacks.
+  - Decision conflicts now say what to do ("…dəyişib: səhifəni yeniləyin").
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

@@ -4,6 +4,8 @@ Binaların saatlıq elektrik sərfiyyatını təhlil edən lokal mühəndis pane
 
 Canlı versiya: https://energy360.artoghrul.com (faylınız yoxdursa, "Demo məlumatını yüklə" düyməsi təşkilatçıların 2025 faylını təhlil edir).
 
+**Final günü (11 dekabr, 12:00–16:00):** addım-addım plan [FINAL-DAY.md](FINAL-DAY.md)-dədir. Təhvil veriləcək cədvəl **Yoxlama** səhifəsindən çıxır: hər sətrin qrafiki, dövrü daraltmaq, kVt·saatı datadan hesablamaq, namizədlər (qısa piklər, səhər tez başlama, axşam uzanma), rədd etmək və **Yekun Excel / CSV** (rəsmi 7 sütun, ən çox 25 sətir).
+
 ## Windows, macOS və Linux: iki kliklə quraşdırma
 
 ### Hazır proqram (Python və Node.js lazım deyil)
@@ -13,7 +15,7 @@ Canlı versiya: https://energy360.artoghrul.com (faylınız yoxdursa, "Demo məl
 | Sistem | Fayl | Necə açmaq |
 |---|---|---|
 | Windows 10/11, 64-bit | `Energy360-Windows-x64.zip` | ZIP-i tam çıxarın (sağ klik → **Extract All…**), sonra `Energy360\Energy360.exe` |
-| macOS 14+, Apple silicon (M1 və sonrakı) | `Energy360-macOS-arm64.zip` | ZIP-i açın və `Energy360.app`-ı açın |
+| macOS 14+, Apple silicon (M1 və sonrakı) | `Energy360-macOS-arm64.dmg` (və ya `.zip`) | DMG-ni açın, `Energy360`-ı **Applications**-a sürüşdürün və açın |
 
 Kiçik Energy360 pəncərəsi açılır, bir neçə saniyədən sonra brauzerdə `http://127.0.0.1:8765` açılır (port məşğuldursa, növbəti boş port). Excel faylınızı yükləyin və ya **Nümunə ilə sına** düyməsini basın. Dayandırmaq üçün pəncərədə **Dayandır və çıx** basın və ya pəncərəni bağlayın (macOS-da Cmd+Q). Analizlər yalnız bu kompüterdə qalır: Windows `%LOCALAPPDATA%\Energy360`, macOS `~/Library/Application Support/Energy360`. İnternet lazım deyil; server yalnız `127.0.0.1`-də açılır.
 
@@ -79,6 +81,9 @@ Hər fayl üçün `<ad>_findings.xlsx` (veb tətbiqin ixracı ilə eyni rəsmi 7
 | `python -m backend.check_plain hourly.xlsx equipment.xlsx` | sadə dildə cümlələr: bütün səbəb × günün hissəsi birləşmələri tam və jarqonsuzdur |
 | `python -m ml.check_plain_bench` | modelin görmədiyi 300 sintetik il və 65 real binanın bütün tapıntıları üçün cümlələr |
 | `python -m ml.dryrun --n 10 --url http://127.0.0.1:8765` | final məşqi: görünməmiş illər təşkilatçı formatında API-dən keçir, jüri qaydaları ilə qiymətləndirilir |
+| `python -m backend.check_review hourly.xlsx equipment.xlsx` | Yoxlama: sətir düzəlişi, rədd, əlavə sətir, namizəd, jüri qaydaları, yekun Excel/CSV |
+| `python -m backend.check_telegram` | Telegram botu (saxta Telegram ilə, oflayn): qoşulma, siqnal, düymə ilə qərar |
+| `python -m ml.drill make --out <qovluq>` / `python -m ml.drill score <cavab.json> <cədvəl.xlsx>` | məşq faylları gizli cavablarla və cədvəlin jüri qaydaları ilə qiymətləndirilməsi |
 
 Dəqiqlik (sintetik və 322 real bina üzərində əkilmiş itki testi): [ml/README.md](ml/README.md).
 
