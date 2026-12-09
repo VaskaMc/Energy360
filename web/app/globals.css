@@ -208,15 +208,15 @@ html.scroll-lock {
 /* Display numerals */
 .numeral {
   font-weight: 400;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em; /* Lexend is spaced for reading: only a light tightening at display sizes */
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .display {
   font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.04;
+  letter-spacing: -0.01em;
+  line-height: 1.14; /* Lexend's tall x-height and ascenders need more room between lines than League Spartan did */
 }
 
 :focus-visible {

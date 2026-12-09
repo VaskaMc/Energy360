@@ -150,7 +150,7 @@ export default function FindingsPage() {
                   <span className="num mr-2 text-mercan">{i + 1}.</span>
                   {e.plain?.what ?? causeTitle(e.cause_class)}.
                 </p>
-                <p className="mt-2 text-[14px] text-ink-3">{e.plain?.fact ?? `${period(e.start_date, e.end_date)} · ${e.part_of_day}`}.</p>
+                <p className="mt-3 text-[14px] leading-relaxed text-ink-3">{e.plain?.fact ?? `${period(e.start_date, e.end_date)} · ${e.part_of_day}`}.</p>
                 <p className="mt-5 text-[13px] font-medium text-ink-3">Nə etməli</p>
                 <p className="mt-1 text-[15.5px] leading-relaxed text-ink-2">{e.plain?.steps[0] ?? e.action}</p>
                 {e.plain && <p className="mt-2 text-[13.5px] text-ink-3">İcraçı: {e.plain.who}</p>}
