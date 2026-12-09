@@ -197,10 +197,12 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
   and others lack it. The logo stays League Spartan (outlines). PDF report and work order: Lexend too (backend/fonts, static
   300/400/500 instances, OFL); headings and big numbers Light → Regular; Lexend is ~15 % wider, so text styles use
   `TEXT_SCALE = 0.9` in report.py and the report keeps its 13 pages (each finding on one page, dates fit the table).
-- **One container (9 Dec):** header and page content share `max-w-[1440px]` + `px-page`, so the logo lines up with
-  the text and the avatar with the cards' right edge. The full menu shows from 1280 px (`xl`, was `lg`; it no longer
-  fit at 1024–1280); "Demo məlumatı" sits in the bar from 1400 px (`wide` breakpoint in globals.css), below that it
-  is in the upload dialog and the menu sheet. Checked 768–1920 px: nothing wider than the window.
+- **Sidebar (9 Dec):** from 1280 px the sections live in a fixed left sidebar (`--sidebar-w: 248px`, TopBar.tsx):
+  logo, building, sections (the current one on a lighter ground, no coloured mark; Tapıntılar shows the count),
+  then Fayl yüklə, Demo məlumatı, role and theme at the bottom (the role menu opens upwards). Below 1280 px the top
+  bar and its menu sheet stay as before. Page content: `max-w-[1280px]` next to the sidebar. The upload dialog moved
+  out of the header (a dialog inside a hidden header would not show). Display type for Lexend: line-height 1.14,
+  tracking −0.01 em. Checked 390, 1024, 1280, 1440, 1920 px: nothing wider than the window.
 - **Still needs people:** the 5-second test (2–3 people who have not seen the product) and a native read of the 16
   sentences and steps in `backend/plain.py`.
 - **Needs a native read:** the 16 sentences and steps in `backend/plain.py` (wording fixes are one-line changes).

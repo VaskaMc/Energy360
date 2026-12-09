@@ -5,6 +5,11 @@
    Caspian night by default, sea fog as the light theme. One accent, mercan (coral): waste only, never "click me".
    Square corners, 1 px hairlines, spec-sheet tables, meters = hairline + 3 px fill. No gradients, glow or glass. */
 
+/* width of the desktop sidebar (TopBar.tsx); the page is padded by it from 1280 px */
+:root {
+  --sidebar-w: 248px;
+}
+
 :root,
 [data-theme="dark"] {
   /* Xəzər: the Caspian at night. Coral (mercan) = waste only; sea green = savings; aqua windows. */
@@ -71,7 +76,6 @@
 @theme inline {
   --font-sans: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --breakpoint-wide: 87.5rem; /* 1400 px: the header has room for "Demo məlumatı" again */
 
   --color-bg: var(--bg);
   --color-surface: var(--surface);

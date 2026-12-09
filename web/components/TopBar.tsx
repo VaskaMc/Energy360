@@ -78,7 +78,7 @@ function UploadIcon() {
 
 export function TopBar() {
   const path = usePathname();
-  const { buildings, buildingId, setBuilding, setUploadOpen, uploadOpen, openUpload, me } = useApp();
+  const { buildings, buildingId, setBuilding, setUploadOpen, uploadOpen, openUpload, me, episodes } = useApp();
   const canUpload = me && (me.role === "engineer" || me.role === "analyst");
   const { theme, set: setTheme, toggle } = useTheme();
   const [menu, setMenu] = useState(false);
@@ -110,7 +110,7 @@ export function TopBar() {
     html.classList.add("scroll-lock");
     main?.setAttribute("inert", "");
     (panelRef.current?.querySelector<HTMLElement>("a[aria-current]") ?? panelRef.current?.querySelector<HTMLElement>("a"))?.focus();
-    const wide = window.matchMedia("(min-width: 1280px)"); // the bar shows every section from xl
+    const wide = window.matchMedia("(min-width: 1280px)"); // from xl the sidebar shows every section
     const onWide = () => wide.matches && setMenu(false);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -148,29 +148,18 @@ export function TopBar() {
 
   return (
     <>
-      <header ref={headerRef} className={cx("sticky top-0 z-30 border-b border-line backdrop-blur", menu ? "bg-bg" : "bg-bg/90")}>
+      <header ref={headerRef} className={cx("sticky top-0 z-30 border-b border-line backdrop-blur xl:hidden", menu ? "bg-bg" : "bg-bg/90")}>
         <div className="status-strip h-[env(safe-area-inset-top)]" aria-hidden />
         <div className="px-page mx-auto flex h-16 max-w-[1440px] items-center gap-6 lg:h-[72px] xl:gap-10">
           <Link href="/" className="flex h-11 shrink-0 items-center text-ink" aria-label="Energy360 · ana səhifə">
             <Logo height={22} className="block" />
           </Link>
-          <nav className="mx-auto hidden items-center gap-6 xl:flex 2xl:gap-8" aria-label="Bölmələr">
-            {NAV.map((n) => {
-              const active = isActive(n.href, path);
-              return (
-                <Link key={n.href} href={n.href} className={cx("eyebrow transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink")} aria-current={active ? "page" : undefined}>
-                  {n.label}
-                  <span key={active ? path : "off"} className={cx("mx-auto mt-1 block h-px", active ? "motion-draw-x w-full bg-mercan" : "w-0")} aria-hidden />
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="ml-auto flex items-center gap-2 md:gap-3 xl:ml-0">
+          <div className="ml-auto flex items-center gap-2 md:gap-3">
             {buildingSelect("hidden max-w-[180px] md:block")}
             {canUpload && (
               <button
                 onClick={() => openUpload("sample")}
-                className="eyebrow hidden h-11 items-center whitespace-nowrap px-3 text-ink-3 transition-colors hover:text-ink md:inline-flex lg:h-10 xl:hidden wide:inline-flex"
+                className="eyebrow hidden h-11 items-center whitespace-nowrap px-3 text-ink-3 transition-colors hover:text-ink md:inline-flex lg:h-10"
               >
                 Demo məlumatı
               </button>
@@ -207,8 +196,75 @@ export function TopBar() {
           </div>
         </div>
         <ConnectionNotice />
-        <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
       </header>
+      {/* outside the header: the header is hidden from 1280 px, and a dialog inside a hidden parent would not show */}
+      <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
+
+      {/* From 1280 px: the sections, the building and the tools in a fixed sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-w)] flex-col border-r border-line bg-bg xl:flex" aria-label="Energy360">
+        <Link href="/" className="flex h-[88px] shrink-0 items-center px-7 text-ink" aria-label="Energy360 · ana səhifə">
+          <Logo height={20} className="block" />
+        </Link>
+        {buildings.length > 1 && (
+          <div className="px-4 pb-5">
+            <p className="eyebrow mb-2 px-3 text-ink-4">Bina</p>
+            {buildingSelect("w-full")}
+          </div>
+        )}
+        <nav aria-label="Bölmələr" className="px-4">
+          <ul className="space-y-1">
+            {NAV.map((n) => {
+              const active = isActive(n.href, path);
+              const count = n.href === "/" && episodes.length ? episodes.length : null;
+              return (
+                <li key={n.href}>
+                  <Link
+                    href={n.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cx(
+                      "flex h-11 items-center gap-3 px-3 text-[15px] transition-colors",
+                      active ? "bg-surface text-ink" : "text-ink-3 hover:text-ink",
+                    )}
+                  >
+                    <span className="flex-1">{n.label}</span>
+                    {count !== null && <span className="num text-[13px] text-ink-4">{count}</span>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="mt-auto space-y-3 px-4 pb-6">
+          <SideNotice />
+          {canUpload && (
+            <button
+              onClick={() => setUploadOpen(true)}
+              className="eyebrow inline-flex h-11 w-full items-center justify-center gap-2.5 border border-line-strong text-ink transition-colors hover:border-fill hover:bg-fill hover:text-fill-text"
+            >
+              <UploadIcon />
+              Fayl yüklə
+            </button>
+          )}
+          {canUpload && (
+            <button
+              onClick={() => openUpload("sample")}
+              className="eyebrow inline-flex h-11 w-full items-center justify-center text-ink-3 transition-colors hover:text-ink"
+            >
+              Demo məlumatı
+            </button>
+          )}
+          <div className="flex items-center gap-2 border-t border-line pt-4">
+            <AccountMenu side />
+            <button
+              onClick={toggle}
+              className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-3 hover:text-ink"
+              aria-label={theme === "dark" ? "İşıqlı mövzu" : "Qaranlıq mövzu"}
+            >
+              <SunMoon theme={theme} />
+            </button>
+          </div>
+        </div>
+      </aside>
 
       {/* Phones, tablets and small laptops (below 1280 px): the sections as a sheet under the header. Tools that do not fit the bar live here too. */}
       <div
@@ -292,6 +348,24 @@ export function TopBar() {
   );
 }
 
+/** In the sidebar: the same notice as a short line above the tools. */
+function SideNotice() {
+  const { error } = useApp();
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  if (online && error !== NETWORK_ERROR) return null;
+  return (
+    <p className="flex items-start gap-2.5 px-3 pb-2 text-[13px] leading-snug text-ink-3" role="status">
+      <span className="mt-[5px] h-[7px] w-[7px] shrink-0 rounded-full border border-ink-3" aria-hidden />
+      <span>
+        {online ? "Server cavab vermir." : "Bağlantı yoxdur."}{" "}
+        <button className="hit text-ink underline decoration-line-strong underline-offset-4" onClick={() => location.reload()}>
+          Yenilə
+        </button>
+      </span>
+    </p>
+  );
+}
+
 /** One quiet line under the bar when the device is offline or the server stopped answering. */
 function ConnectionNotice() {
   const { error } = useApp();
@@ -313,7 +387,7 @@ function ConnectionNotice() {
   );
 }
 
-function AccountMenu() {
+function AccountMenu({ side = false }: { side?: boolean }) {
   const { me, setUser, summary, analyses, analysisId, setAnalysis, removeAnalysis } = useApp();
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -340,20 +414,33 @@ function AccountMenu() {
     .slice(0, 2)
     .toUpperCase();
   return (
-    <div className="lg:relative" ref={ref}>
+    <div className={side ? "relative min-w-0 flex-1" : "lg:relative"} ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center rounded-full border border-line-strong pt-[4px] pl-[2px] text-[12px] leading-none tracking-[0.1em] text-ink hover:border-ink lg:h-10 lg:w-10"
+        className={cx("flex items-center text-ink", side ? "h-11 w-full gap-3 px-1 text-left hover:text-ink-2" : "")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Rol: ${ROLE_LABEL[me.role]}`}
       >
         {/* The font sits high in its line box, and tracking adds space after the last letter: padding re-centres it */}
-        {initials}
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong pt-[4px] pl-[2px] text-[12px] leading-none tracking-[0.1em] hover:border-ink lg:h-10 lg:w-10">
+          {initials}
+        </span>
+        {side && (
+          <span className="min-w-0">
+            <span className="block truncate text-[14px]">{ROLE_LABEL[me.role]}</span>
+            <span className="block truncate text-[12px] text-ink-4">Rolu dəyiş</span>
+          </span>
+        )}
       </button>
       {open && (
         <div
-          className="absolute inset-x-4 top-[calc(100%+4px)] max-h-[calc(100dvh-var(--header-h,64px)-16px)] overflow-y-auto border border-line-strong bg-panel shadow-[var(--shadow-pop)] sm:left-auto sm:w-[360px] lg:right-0 lg:top-[52px]"
+          className={cx(
+            "absolute overflow-y-auto border border-line-strong bg-panel shadow-[var(--shadow-pop)]",
+            side
+              ? "bottom-[calc(100%+8px)] left-0 max-h-[calc(100dvh-120px)] w-[340px]"
+              : "inset-x-4 top-[calc(100%+4px)] max-h-[calc(100dvh-var(--header-h,64px)-16px)] sm:left-auto sm:w-[360px] lg:right-0 lg:top-[52px]",
+          )}
           role="menu"
         >
           <p className="eyebrow px-5 pb-2 pt-5 text-ink-4">Rol · nümayiş üçün</p>
