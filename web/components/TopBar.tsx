@@ -18,6 +18,7 @@ const NAV = [
   { href: "/building/", label: "Bina" },
   { href: "/portfolio/", label: "Portfel" },
   { href: "/forecast/", label: "Proqnoz" },
+  { href: "/models/", label: "Modellər" },
   { href: "/savings/", label: "Qənaət" },
   { href: "/assistant/", label: "Köməkçi" },
 ];

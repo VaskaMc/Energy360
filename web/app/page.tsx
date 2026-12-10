@@ -11,20 +11,21 @@ import { Facade, FACADE_WEEKS } from "@/components/Facade";
 import { Reveal } from "@/components/Motion";
 import { FindingDrawer } from "@/components/Finding";
 import { Downloads } from "@/components/Downloads";
+import { Landing, useLanding } from "@/components/Landing";
 import { Button, Empty, Meter, Notice, Segmented, Skeleton, StatusText, cx } from "@/components/ui";
 
 type Filter = "all" | StatusKey;
 
 const LINK = "inline text-ink underline decoration-line-strong decoration-1 underline-offset-[6px] hover:decoration-mercan";
 
-export default function FindingsPage() {
+function FindingsPage() {
   const { summary, episodes, loading, error, analysisId, analyses, removeAnalysis, setUploadOpen, openUpload, me } = useApp();
   const [removing, setRemoving] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   // /?f=<finding id> opens that finding (links from the Canlı page)
   useEffect(() => {
     const f = Number(new URLSearchParams(window.location.search).get("f"));
-    if (f) setOpen(f);
+    if (f) queueMicrotask(() => setOpen(f));
   }, []);
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<"list" | "table">("list");
@@ -573,5 +574,16 @@ function LoadingState() {
       <Skeleton className="h-6 w-[55%]" />
       <Skeleton className="mt-10 h-[340px] w-full" />
     </div>
+  );
+}
+
+/** "/" = the dashboard, with the landing laid over it on the first visit of a session (components/Landing.tsx). */
+export default function Home() {
+  const [landing, closeLanding] = useLanding();
+  return (
+    <>
+      <FindingsPage />
+      {landing && <Landing onDone={closeLanding} />}
+    </>
   );
 }

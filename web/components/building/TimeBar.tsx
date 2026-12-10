@@ -9,7 +9,7 @@ import { type Scene, weekday } from "./data";
 
 const MONTHS = ["Yan", "Fev", "Mar", "Apr", "May", "İyn", "İyl", "Avq", "Sen", "Okt", "Noy", "Dek"];
 const SPEEDS = [
-  { id: "hour", label: "1 saat", perSec: 3 },
+  { id: "hour", label: "1 saat", perSec: 1 },
   { id: "day", label: "1 gün", perSec: 24 },
   { id: "week", label: "1 həftə", perSec: 168 },
 ] as const;
@@ -61,7 +61,7 @@ export function TimeBar({ scene, t, setT }: { scene: Scene; t: number; setT: (i:
 
   // play
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]["id"]>("day");
+  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]["id"]>("hour");
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -126,7 +126,7 @@ export function TimeBar({ scene, t, setT }: { scene: Scene; t: number; setT: (i:
     <div className="border-t border-line pt-4">
       {/* row 1: play, the hour, its numbers */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setPlaying((p) => !p)}
@@ -147,7 +147,7 @@ export function TimeBar({ scene, t, setT }: { scene: Scene; t: number; setT: (i:
           <button type="button" className={stepBtn} onClick={() => setT(clamp(t - 1))} aria-label="Bir saat geri">
             ‹
           </button>
-          <div className="min-w-[210px] text-center">
+          <div className="min-w-[168px] text-center sm:min-w-[210px]">
             <p className="text-[17px] leading-tight text-ink">
               {day(h.timestamp, true)} <span className="num ml-1.5 text-[19px]">{h.timestamp.slice(11, 16)}</span>
             </p>
@@ -160,24 +160,25 @@ export function TimeBar({ scene, t, setT }: { scene: Scene; t: number; setT: (i:
             ›
           </button>
         </div>
-        <dl className="ml-auto flex flex-wrap items-baseline gap-x-7 gap-y-1 text-[14px]">
-          <div className="flex items-baseline gap-2">
+        {/* fixed columns: the numbers change every hour while playing, the row must not move */}
+        <dl className="ml-auto grid grid-cols-2 items-baseline gap-x-6 gap-y-1 text-[14px] sm:grid-cols-[150px_300px] sm:gap-x-8 xl:grid-cols-[96px_118px_262px_160px]">
+          <div className="flex items-baseline gap-2 whitespace-nowrap">
             <dt className="text-ink-3">Hava</dt>
             <dd className="num text-ink">{num(h.temperature, 1)} °C</dd>
           </div>
-          <div className="flex items-baseline gap-2">
+          <div className="flex items-baseline gap-2 whitespace-nowrap">
             <dt className="text-ink-3">Binada</dt>
             <dd className="num text-ink">{num(h.occupancy)} nəfər</dd>
           </div>
-          <div className="flex items-baseline gap-2">
+          <div className="col-span-2 flex items-baseline gap-2 whitespace-nowrap xl:col-span-1">
             <dt className="text-ink-3">Sərf</dt>
             <dd className="num text-ink">
               {num(h.actual)} <span className="text-ink-3">/ gözlənilən {num(h.baseline)} kVt·saat</span>
             </dd>
           </div>
-          <div className="flex items-baseline gap-2">
-            <dt className="text-ink-3">Artıq</dt>
-            <dd className={cx("num", over > 0 ? "text-mercan" : "text-ink-4")}>{over > 0 ? `+${num(over)} kVt·saat` : "yox"}</dd>
+          <div className="flex items-baseline gap-2 whitespace-nowrap">
+            <dt className="shrink-0 text-ink-3">Artıq sərf</dt>
+            <dd className={cx("num", over > 0 ? "text-mercan" : "text-ink-4")}>{over > 0 ? `+${num(over)} kVt·saat` : "0 kVt·saat"}</dd>
           </div>
         </dl>
       </div>
@@ -258,8 +259,8 @@ export function TimeBar({ scene, t, setT }: { scene: Scene; t: number; setT: (i:
       </div>
 
       {/* row 3: the hour's finding; speed; jump to a finding */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-ink-3">
-        <p className="mr-auto text-[14px] text-ink-2">
+      <div className="mt-3 grid items-center gap-x-6 gap-y-2 text-[13px] text-ink-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <p className="min-w-0 truncate text-[14px] text-ink-2">
           {ep ? (
             <>
               <span className="num text-mercan">{rank.get(ep.ep_id)}.</span> {causeTitle(ep.cause_class)}
@@ -284,9 +285,9 @@ export function TimeBar({ scene, t, setT }: { scene: Scene; t: number; setT: (i:
           ))}
         </span>
         <label className="flex items-center gap-2">
-          Tapıntıya keç:
+          <span className="shrink-0">Tapıntıya keç:</span>
           <select
-            className="select h-8 text-[13px]"
+            className="select h-8 w-full text-[13px] lg:w-[240px]"
             value=""
             onChange={(e) => {
               const j = jumps[Number(e.target.value)];
