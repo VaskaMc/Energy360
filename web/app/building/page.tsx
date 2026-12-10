@@ -7,20 +7,22 @@ import { useApp } from "@/lib/store";
 import { Empty, Segmented, Skeleton } from "@/components/ui";
 import { buildScene, startHour } from "@/components/building/data";
 import { TimeBar } from "@/components/building/TimeBar";
-import { TOKEN_NOTE, Token } from "@/components/building/Token";
 import { SYSTEMS_NOTE, Systems } from "@/components/building/Systems";
 import { FLOW_NOTE, Flow } from "@/components/building/Flow";
 import { SIGNATURE_NOTE, Signature } from "@/components/building/Signature";
 
 // WebGL views load only in the browser, and only when opened
+const Day = dynamic(() => import("@/components/building/Day"), { ssr: false, loading: () => <Skeleton className="h-full w-full" /> });
 const Tower = dynamic(() => import("@/components/building/Tower"), { ssr: false, loading: () => <Skeleton className="h-full w-full" /> });
 
+const DAY_NOTE =
+  "Binanın görünüşü məlum deyil: bu, simvoldur, mərtəbə sayı bina qeydindəndir. Hərəkət edən hər şey həmin saatın məlumatıdır: günəşin hündürlüyü və istiqaməti saatdır; yanan pəncərələr sayğacdır (hamısı yanırsa, ilin pik saatı); mərcan pəncərələr tapıntının artıq sərfidir; qapıdan girib-çıxan insanlar binadakı insan sayının dəyişməsidir; damdakı ventilyatorlar sayğacla fırlanır. Oynat düyməsi ilə günlər axır.";
 const TOWER_NOTE =
   "Qüllənin 24 mərtəbəsi sutkanın saatlarıdır (00:00 aşağıda), dörd üzündəki 52 sütun ilin həftələridir, hər üz bir fəsil. Hər pəncərə həmin həftənin həmin saatının real orta sərfidir: daha parlaq = daha çox kVt·saat; mərcan = tapıntının saatlarında gözləniləndən artıq sərf. Çəkərək fırladın, pəncərəyə basın: vaxt ora keçir.";
 
 type View = "token" | "tower" | "surface" | "systems" | "flow";
 const VIEWS: { value: View; label: string; note: string }[] = [
-  { value: "token", label: "Bina", note: TOKEN_NOTE },
+  { value: "token", label: "Bina", note: DAY_NOTE },
   { value: "tower", label: "İlin binası", note: TOWER_NOTE },
   { value: "surface", label: "Kölgə bina", note: SIGNATURE_NOTE },
   { value: "systems", label: "Sistemlər", note: SYSTEMS_NOTE },
@@ -50,8 +52,8 @@ export default function BuildingPage() {
         <Segmented value={view} onChange={setView} options={VIEWS} />
       </div>
       {/* the viewer: picture and player fit one screen */}
-      <div className={view === "tower" ? "h-[460px] md:h-[clamp(360px,calc(100svh-330px),640px)]" : "md:h-[clamp(360px,calc(100svh-330px),640px)]"}>
-        {view === "token" && <Token scene={scene} t={t} name={b.name} floors={b.floors} />}
+      <div className={view === "tower" || view === "token" ? "h-[460px] md:h-[clamp(360px,calc(100svh-330px),640px)]" : "md:h-[clamp(360px,calc(100svh-330px),640px)]"}>
+        {view === "token" && <Day scene={scene} t={t} floors={b.floors} />}
         {view === "tower" && <Tower scene={scene} t={t} setT={setT} />}
         {view === "surface" && <Signature scene={scene} t={t} setT={setT} />}
         {view === "systems" && <Systems scene={scene} t={t} />}
