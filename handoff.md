@@ -2,6 +2,10 @@
 
 Living document. Whoever touches the repo updates it before stopping: what changed, why, what is next.
 
+> **10 Dec correction:** submission closes **today, 10 Dec 16:00 Baku** (email konul.ali@minenergy.gov.az: results
+> xlsx/csv + GitHub link). **11 Dec** is the presentation at BANM (09:00 registration, 10:50–16:10, 7 slides, 10+10 min).
+> FINAL-DAY.md's 11 Dec 12:00–16:00 data round is wrong. See Open questions.
+
 Last update: 2026-12-10 morning (app downloads on the home page, served by our server). Before that: 2026-12-10 night (Claude session with Artoghrul; see the Final-day kit entry). Earlier: 2026-12-07: new Next.js UI, prediction + model arena merged, autodeploy. Branch `predict-arena`: forecast + model arena (section below). Live final: **2026-12-11**, new Excel on the day.
 
 ## Where things stand
@@ -415,7 +419,11 @@ ENERGY360_DETECTOR=v2 .venv/bin/python -m backend.check hourly.xlsx equipment.xl
 
 ## Open questions
 
-- Official code-freeze time and submission platform
+- ~~Official code-freeze time and submission platform~~ Answered 10 Dec (organisers via mentor Nurlan, team WhatsApp):
+  **data-stage deadline is 10 Dec 16:00 Baku; no changes after 16:00.** Send the results xlsx/csv **plus the GitHub link**
+  to **konul.ali@minenergy.gov.az**. The repo is private: give the reviewers access or make it public before sending.
+  Final presentation: **11 Dec at BANM**, registration 09:00, talks 10:50–16:10, in Azerbaijani, 7 slides,
+  10 min talk + 10 min Q&A. The old plan of a 11 Dec 12:00–16:00 live data round was wrong.
 - ~~Tariff for government buildings~~ Resolved 8 Dec: 0.125 AZN/kWh is the official rate. Tariff Council decision No. 19 of
   29 Dec 2024, line 3.2.2 "Qeyri-əhali — Digər" (everything except industry and agriculture), 12.5 qəpik/kWh incl. VAT
   (regulator.gov.az tariff page; decision PDF on tariff.gov.az). Since 1 Jan 2026 three-phase non-household connections

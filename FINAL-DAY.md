@@ -1,5 +1,10 @@
 # Final day: 11 December, 12:00–16:00
 
+> **CORRECTION, 10 Dec (organisers via mentor Nurlan):** the data stage ends **10 Dec 16:00 Baku**, no changes after that.
+> Deliver by **email to konul.ali@minenergy.gov.az: results xlsx/csv + GitHub link** (repo is private: grant access or make it
+> public first). **11 Dec** is only the presentation at BANM: registration 09:00, talks 10:50–16:10, Azerbaijani,
+> 7 slides, 10 min + 10 min Q&A. The 11 Dec 12:00–16:00 plan below is outdated; the table rules (section 4) still apply.
+
 The organisers hand out a new hourly file at 12:00. We return the findings table by 16:00.
 Everything below uses https://energy360.dev (or the desktop app if there is no internet).
 
@@ -12,7 +17,7 @@ Everything below uses https://energy360.dev (or the desktop app if there is no i
 - **How a row is graded:** its period overlaps the real waste period, it is **at most 2× as long**, and the part of day is
   **exactly** right. kWh within **±30 %** of the real excess earns extra points. **A row without evidence is ignored.**
   Rows that repeat or split one problem count as one, with their kWh added up.
-- **How to deliver** is not written in the brief: **ask the organisers at 12:00** (email, USB, a platform?).
+- **How to deliver:** email to konul.ali@minenergy.gov.az, xlsx/csv + GitHub link, by **10 Dec 16:00** (see correction above).
 
 ## Before 12:00
 
