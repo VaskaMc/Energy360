@@ -99,6 +99,9 @@ The Android app (`mobile/`) still opens energy360.artoghrul.com: keep that name 
   runs daily around 06:30 UTC = 10:30 Baku, not set to reboot), about 8 s of 502; and each deploy restarts the app (~2 s).
   Since then GET requests in `web/lib/api.ts` retry nginx's HTML 502/503/504 for up to 7.5 s (writes never), and
   `sw.js` serves the cached page instead of nginx's error page. Tested locally behind a proxy that answers 502 like nginx.
+- Open Graph / Twitter image: source `brand/social/src/og.html` (Lexend, energy360.dev, the metadata description),
+  `node brand/social/src/render.mjs` writes brand/social/*.png and web/app/{opengraph,twitter}-image.png. Redone 10 Dec
+  (the 8 Dec image had the old domain and League Spartan).
 - Download page `/download/` ("Yüklə" in the menu, only when the server has the files) + the home page section.
 - App downloads on the home page ("Proqramı endirin"): the repo is private, so GitHub release links 404 for visitors;
   the server serves the files itself from `~/apps/energy360-data/downloads/` (`backend/downloads.py`, only the three
