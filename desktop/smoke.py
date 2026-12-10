@@ -83,7 +83,10 @@ def smoke(base, episodes, excess):
     check(s == 200, f"POST /api/analyses/sample -> {s} {body[:300]!r}")
     a = json.loads(body)
     check(a.get("episode_count") == episodes, f"episode_count {a.get('episode_count')} == {episodes}")
-    check(abs(float(a.get("excess_kwh", -1)) - excess) < 0.01, f"excess_kwh {a.get('excess_kwh')} == {excess}")
+    # the baseline is trained on the machine: CPU and thread count move the sum by up to ~0.5 % (Mac/server 90 402.36,
+    # GitHub Windows 90 409.8, Linux 90 860.3); the rows themselves are the same, so 1 % is the bar
+    got = float(a.get("excess_kwh", -1))
+    check(abs(got - excess) <= max(0.01, 0.01 * excess), f"excess_kwh {got} within 1 % of {excess}")
     s, ctype, pdf = http("GET", f"{base}/api/analyses/{a['analysis_id']}/report.pdf", headers=USER, timeout=300)
     check(s == 200 and "pdf" in ctype and pdf[:5] == b"%PDF-" and len(pdf) > 20000,
           f"GET report.pdf -> {s} {ctype} ({len(pdf)} bytes)")

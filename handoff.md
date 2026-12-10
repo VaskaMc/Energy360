@@ -102,6 +102,13 @@ energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release)
 - Open Graph / Twitter image: source `brand/social/src/og.html` (Lexend, energy360.dev, the metadata description),
   `node brand/social/src/render.mjs` writes brand/social/*.png and web/app/{opengraph,twitter}-image.png. Redone 10 Dec
   (the 8 Dec image had the old domain and League Spartan).
+- **Release v1.3.0 (10 Dec, 15:16):** the submission engine (rf6). Windows zip from CI (`desktop.yml` on the tag;
+  the smoke pin is now 8 findings / 90 402.36 kWh), macOS dmg + zip built on Artoghrul's Mac (`E360_VERSION=1.3.0
+  python desktop/build.py`, dmg with `hdiutil create -srcfolder <app + Applications link>`), APK from `android.yml`.
+  energy360.dev/download serves the same files (`~/apps/energy360-data/downloads/`, VERSION 1.3.0). Checked: the Mac
+  app passes `desktop/smoke.py` and on v3 gives the same 16 rows, dates, parts and causes as the live site; four kWh
+  values differ by ≤ 0.3 % (e.g. 1 302.17 vs 1 298.80), because the baseline is trained on the machine (arm vs x86
+  floating point). The same machine always gives the same table.
 - **Final dataset, 10 Dec (Dataset_2025_ENERGY_AI_HACKATHON_v3.xlsx, same brief):** the submitted table is the live
   site's own "Yekun Excel" (model rf6, see below): 16 rows, 63 726 kWh. Copy in `~/Desktop/Energy360-təhvil/`
   on Artoghrul's Mac (the 13:28 rf2 table, 17 rows, is in its subfolder `evvelki-17-setir-1328`).
