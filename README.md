@@ -4,13 +4,13 @@ Binaların saatlıq elektrik sərfiyyatını təhlil edən lokal mühəndis pane
 
 Canlı versiya: https://energy360.dev (faylınız yoxdursa, "Demo məlumatını yüklə" düyməsi təşkilatçıların 2025 faylını təhlil edir).
 
-**Final günü (11 dekabr, 12:00–16:00):** addım-addım plan [FINAL-DAY.md](FINAL-DAY.md)-dədir. Təhvil veriləcək cədvəl **Yoxlama** səhifəsindən çıxır: hər sətrin qrafiki, dövrü daraltmaq, kVt·saatı datadan hesablamaq, namizədlər (qısa piklər, səhər tez başlama, axşam uzanma), rədd etmək və **Yekun Excel / CSV** (rəsmi 7 sütun, ən çox 25 sətir).
+**Təhvil verilən cədvəl (10 dekabr):** təşkilatçıların yekun faylı `Dataset_2025_ENERGY_AI_HACKATHON_v3.xlsx` (+ `Avadanliqlar_Uzre_Illik_Istehlak_2025_v3.xlsx`) üçün mühərrikin öz nəticəsidir, əl ilə düzəliş yoxdur: **16 sətir, 63 726 kVt·saat** (illik 1 988 289,76 kVt·saatın 3,2 %-i). Təkrarlamaq üçün: faylları saytda və ya proqramda yükləyin → **Yoxlama** → **Yekun Excel** (rəsmi 7 sütun, ən çox 25 sətir), və ya `python -m backend.batch Dataset_2025_ENERGY_AI_HACKATHON_v3.xlsx --equipment Avadanliqlar_Uzre_Illik_Istehlak_2025_v3.xlsx --out results/`. Hər sətrin sübutu kVt·saata qədər hesabla bitir (gün × saat aralığı, saatda orta artıq, öyrənilmiş düzəliş, eyni həftələrdəki sətirlərlə ortaq saatlar). Gözlənilən sərf modeli təhlil zamanı həmin kompüterdə öyrədilir: başqa prosessorda və ya başqa sayda axınla sətirlər, tarixlər, günün hissələri və səbəblər eyni qalır, kVt·saat 0,5 %-ə qədər fərqlənə bilər.
 
 ## Windows, macOS və Linux: iki kliklə quraşdırma
 
 ### Hazır proqram (Python və Node.js lazım deyil)
 
-Saytdan (https://energy360.dev/download, menyuda **Yüklə**) və ya [Releases](https://github.com/VaskaMc/Energy360/releases/latest) səhifəsindən endirin (repo özəldir: GitHub linki yalnız komanda üzvlərinə açılır):
+Saytdan (https://energy360.dev/download, menyuda **Yüklə**) və ya [Releases](https://github.com/VaskaMc/Energy360/releases/latest) səhifəsindən endirin (v1.3.0 təhvil verilən cədvəli verən versiyadır):
 
 | Sistem | Fayl | Necə açmaq |
 |---|---|---|
@@ -77,7 +77,7 @@ Hər fayl üçün `<ad>_findings.xlsx` (veb tətbiqin ixracı ilə eyni rəsmi 7
 |---|---|
 | `python -m backend.check hourly.xlsx equipment.xlsx` | API axını: yükləmə, tapıntılar, simulyator, izah |
 | `python -m backend.check_robust hourly.xlsx equipment.xlsx` | 24 dəyişdirilmiş fayl (başlıq yeri, Wh, vergüllü ədədlər, boşluqlar, sıçrayış ili, temperatur/doluluq yoxdur) eyni tapıntıları verir |
-| `python -m backend.check_batch hourly.xlsx equipment.xlsx` | toplu təhlil veb ixracı ilə eynidir |
+| `python -m backend.check_batch hourly.xlsx equipment.xlsx` | toplu təhlil veb ixracı ilə eyni sətirləri verir (kVt·saat 1 % daxilində) |
 | `python -m backend.check_plain hourly.xlsx equipment.xlsx` | sadə dildə cümlələr: bütün səbəb × günün hissəsi birləşmələri tam və jarqonsuzdur |
 | `python -m ml.check_plain_bench` | modelin görmədiyi 300 sintetik il və 65 real binanın bütün tapıntıları üçün cümlələr |
 | `python -m ml.dryrun --n 10 --url http://127.0.0.1:8765` | final məşqi: görünməmiş illər təşkilatçı formatında API-dən keçir, jüri qaydaları ilə qiymətləndirilir |

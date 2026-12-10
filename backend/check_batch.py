@@ -157,7 +157,7 @@ def main(argv):
     # 3. the savings column equals the web app's base scenario for one building
     sim = client.post(f"/api/analyses/{aid2}/simulate", headers=H, json={"building_count": 1}).json()
     want = round(sim["annual_kwh_per_building"] * 0.125, 2)
-    check(got["savings_azn_yr"] is not None and abs(got["savings_azn_yr"] - want) < 0.01,
+    check(got["savings_azn_yr"] is not None and abs(got["savings_azn_yr"] - want) <= 0.01 * max(abs(want), 1),  # 1 %: see the excess check
           f"savings_azn_yr {got['savings_azn_yr']} = web scenario {want} AZN/yr")
 
     # 4. every file failing -> exit code 1; nothing found -> 2
