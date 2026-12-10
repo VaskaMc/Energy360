@@ -667,3 +667,24 @@ on the 300 held-out years (jury rules; objective = found + 0.5·kWh-ok − 0.25�
 | **kept: split + merge + one-part relabel** | **0.788** | **0.643** | **3.29** | **2.637** |
 
 Train years (1 200) move the same way: 2.255 → 2.263. The organisers' 2025 file is unchanged (8 rows, 89 874 kWh).
+
+## Learned row check and kWh calibration (e360/rowcheck.py, ml/rowfilter.py, 10 Dec)
+
+`python -m ml.rowfilter --bench ml/data/bench_rf_full_best.pkl --save --tau 0.01 --cal 1` trains, on the 1 200 train
+years only, a gradient-boosted P(real row) on the engine's own row features (e360/causes.features) and a regressor of
+log(true kWh / row kWh). In the engine (last step of `run.findings`): rows with P < 0.01 are dropped, kWh × the
+learned factor (clipped to 0.5–2). The threshold is light on purpose: the brief scores found rows and the kWh bonus;
+false rows only cost credibility, so the check drops only near-certain junk.
+
+Then a night row + a non-working-day row over the same ≥ 21 days also get an all-day row (a baseload creep shows
+first in the quiet hours; the bench showed creeps missed as "wrong part").
+
+| Held-out years (300) | Found | kWh ±30 % | False rows/yr | found + ½·kWh | Objective |
+|---|---|---|---|---|---|
+| engine with second pass | 0.788 | 0.643 | 3.29 | 1.110 | 2.637 |
+| + row check (τ 0.01) + kWh calibration | 0.788 | 0.682 | 1.26 | 1.129 | 3.205 |
+| + quiet hours → all-day row (kept) | **0.795** | **0.687** | **1.28** | **1.139** | **3.226** |
+| (row check τ 0.2, chosen by train CV for the objective) | 0.767 | 0.673 | 0.24 | 1.103 | 3.378 |
+
+τ 0.01 drops 608 of 986 false rows and 4 of 812 real ones. The organisers' 2025 file: same 8 rows, kWh 89 874 → 90 402.
+Shoulder promotion and the night + non-working-day split were re-benched with the row check on and still lose.

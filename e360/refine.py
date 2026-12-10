@@ -152,6 +152,32 @@ def refine_part(df, r, sigma, f: detect.Finding, p: dict) -> list[detect.Finding
     return [f]
 
 
+def quiet_to_allday(df, r, out: list[detect.Finding], p: dict) -> list[detect.Finding]:
+    """A night row and a non-working-day row over mostly the same weeks: a constant extra load shows first in the
+    quiet hours, so the two are one all-day problem (a baseload creep), as the jury would label it."""
+    nights = [f for f in out if f.part == "gecə" and f.kind in ("run", "allday")]
+    nonw = [f for f in out if f.part == detect.NONWORK and f.kind in ("run", "allday")]
+    drop, add = set(), []
+    for g in nights:
+        for w in nonw:
+            lo, hi = max(g.start, w.start), min(g.end, w.end)
+            ov = (hi - lo).days + 1
+            if ov <= 0 or ov < p["quiet_overlap"] * min(g.days, w.days):
+                continue
+            d0, d1 = min(g.start, w.start), max(g.end, w.end)
+            if (d1 - d0).days + 1 < p["quiet_min_days"]:
+                continue
+            dates = df["date"].to_numpy()
+            hrs = np.flatnonzero((dates >= np.datetime64(d0)) & (dates <= np.datetime64(d1)))
+            big = g if g.kwh >= w.kwh else w
+            add.append(dataclasses.replace(big, kind="allday", part=detect.ALLDAY, start=d0, end=d1, hours=hrs,
+                                           excess_by_hour=r[hrs], kwh=float(r[hrs].sum()),
+                                           detail={**big.detail, "refined": "quiet_allday"}))
+            if p["quiet_replace"]:
+                drop.update({id(g), id(w)})
+    return [f for f in out if id(f) not in drop] + [f for f in add if f.kwh > 0]
+
+
 def merge_same_part(df, r, out: list[detect.Finding], p: dict) -> list[detect.Finding]:
     rows = sorted((f for f in out if f.kind in ("run", "allday")), key=lambda f: (f.part, f.start))
     rest = [f for f in out if f.kind not in ("run", "allday")]
@@ -215,6 +241,8 @@ def refine(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, out: list[dete
         out = [g for f in out for g in split_gaps(df, r, sigma, f, p)]
     if p.get("part_refine"):
         out = [g for f in out for g in refine_part(df, r, sigma, f, p)]
+    if p.get("quiet_allday"):
+        out = quiet_to_allday(df, r, out, p)
     if p.get("merge_parts"):
         out = merge_same_part(df, r, out, p)
     if p.get("sh_promote"):

@@ -6,7 +6,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
-from . import classify, detect, ingest, parts, refine
+from . import classify, detect, ingest, parts, refine, rowcheck
 from .baseline import Baseline
 
 REGIME_WORK_HOUR = "İş saatı"
@@ -76,7 +76,8 @@ def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: l
     cbase = dataclasses.replace(base, clean=normal)
     for f in out:
         classify.classify(df, cbase, f, equipment, use_model)
-    return out
+    # learned last check: drop near-certain false rows, calibrate kWh (e360/rowcheck.py, ml/rowfilter.py)
+    return sorted(rowcheck.check(df, pred, out, p), key=lambda f: -f.kwh)
 
 
 def _net_chronic(out: list[detect.Finding], min_kwh: float = 300.0) -> list[detect.Finding]:

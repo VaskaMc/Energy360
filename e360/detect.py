@@ -66,9 +66,14 @@ DEFAULTS: dict[str, float] = {
     "part_lo": 0.5,  # ... and the other working-day parts at most this share
     "part_dom": 2.0,  # ... or its excess per hour is at least this × every other part's
     "part_eve_ratio": 0.5,  # evening excess ≥ this × night excess: a constant all-day load, keep all day
+    "quiet_allday": 1.0,  # a night row + a non-working-day row over the same weeks → one all-day row
+    "quiet_overlap": 0.5,
+    "quiet_min_days": 21,
+    "quiet_replace": 0.0,  # keep the night and non-working-day rows next to it (benched: better than replacing)
     "merge_parts": 1.0,
     "merge_gap": 3,
     "sh_promote": 0.0,
+    "row_check": 1.0,  # learned last check (e360/rowcheck.py): drop near-certain false rows, calibrate kWh
     "sh_promote_z": 15.0,
     "sh_promote_days": 5,
 }

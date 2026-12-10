@@ -78,8 +78,8 @@ def main(argv):
     check(set(rows) == {"A_original.xlsx", "X_two_months.xlsx", "X_not_excel.xlsx", *(f"V_{v}.xlsx" for v in VARIANTS)},
           "one summary row per hourly file; equipment workbook and lock file not analysed")
     a = rows["A_original.xlsx"]
-    check(a["status"] == "ok" and a["findings"] == "8" and abs(float(a["excess_kwh"]) - 89873.54) < 0.01,
-          f"original: 8 findings / 89 873.54 kWh (got {a['findings']} / {a['excess_kwh']})")
+    check(a["status"] == "ok" and a["findings"] == "8" and abs(float(a["excess_kwh"]) - 90402.36) < 0.01,  # 89 873.54 measured; × learned kWh calibration (e360/rowcheck.py)
+          f"original: 8 findings / 90 402.36 kWh (got {a['findings']} / {a['excess_kwh']})")
     check(a["savings_azn_yr"] == "", "no savings scenario without a paired equipment workbook")
     check(rows["X_not_excel.xlsx"]["status"] == "error" and "not an .xlsx" in rows["X_not_excel.xlsx"]["error"],
           "broken file recorded as error")
