@@ -6,7 +6,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 
-from . import classify, detect, ingest, parts
+from . import classify, detect, ingest, parts, refine
 from .baseline import Baseline
 
 REGIME_WORK_HOUR = "İş saatı"
@@ -66,6 +66,7 @@ def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: l
     if p["part_cal"]:
         out = parts.calibrate(df, base, out, p["part_min_p"])
     out = _resolve_overlaps(df, out, p)
+    out = refine.refine(df, pred, sigma, out, p)
     floor = max(p["floor_abs"], p["floor_rel"] * float(np.nansum(y)))
     out = sorted((f for f in out if f.kwh >= floor), key=lambda f: -f.kwh)
     # Same-weather "normal" days in the evidence must not come from inside another finding.

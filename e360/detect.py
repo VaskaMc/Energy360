@@ -48,6 +48,29 @@ DEFAULTS: dict[str, float] = {
     "overlap_trim": 0.0,
     "overlap_drop_contained": 0.0,
     "allday_net_chronic": 0.0,
+    # second pass (e360/refine.py), benched 10 Dec on 300 held-out years (jury objective 2.594 → 2.637; train 2.255 → 2.263):
+    # gap split, same-part merge and the single-part relabel help; the night + non-working-day split and promoting
+    # shoulder candidates cost more in false rows / lost baseload creeps than they gain, so they stay off
+    "gap_split": 1.0,
+    "gap_min_days": 30,  # rows at least this long are checked for a normal gap
+    "gap_days": 10,  # a gap of this many days back at normal splits the row
+    "gap_on": 1.5,  # day z (3-day median) at or above this: the problem is on
+    "gap_off": 0.5,  # below this: normal
+    "gap_min_seg": 5,  # pieces shorter than this are dropped
+    "part_refine": 1.0,
+    "part_single": 1.0,  # one part consistently above: the row is that part
+    "part_use_dom": 1.0,  # ... also when it dominates the excess per hour
+    "part_split": 0.0,  # only nights and non-working days above: a night row and a non-working-day row
+    "part_zc": 1.5,  # a day counts as above the expectation in a part at this z
+    "part_hi": 0.75,  # a part is "consistently above" on at least this share of days
+    "part_lo": 0.5,  # ... and the other working-day parts at most this share
+    "part_dom": 2.0,  # ... or its excess per hour is at least this × every other part's
+    "part_eve_ratio": 0.5,  # evening excess ≥ this × night excess: a constant all-day load, keep all day
+    "merge_parts": 1.0,
+    "merge_gap": 3,
+    "sh_promote": 0.0,
+    "sh_promote_z": 15.0,
+    "sh_promote_days": 5,
 }
 
 

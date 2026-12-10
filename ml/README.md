@@ -649,3 +649,21 @@ kept outside the repo.
 So the page changes only the dates and keeps the engine's kWh; a plain sum over the part's hours is worse than the
 engine's own excess and is offered only for rows added by hand. Not made automatic in `analyze()` the day before the
 final (it would also change dataset 1's dates); FINAL-DAY.md tells reviewers to apply it when offered.
+
+
+## Second pass: split, merge, relabel (e360/refine.py, 10 Dec)
+
+What an engineer checks on each row's chart, as general rules (nothing building- or year-specific), each benched alone
+on the 300 held-out years (jury rules; objective = found + 0.5·kWh-ok − 0.25·false rows per year):
+
+| Variant | Found | kWh ±30 % | False rows/yr | Objective |
+|---|---|---|---|---|
+| engine before | 0.778 | 0.633 | 3.26 | 2.594 |
+| + split a long row at a ≥ 10-day normal gap (all-day rows followed through their nights) | 0.785 | 0.641 | | 2.618 |
+| + merge rows of the same part that overlap or touch (≤ 3 days) | 0.779 | 0.634 | | 2.603 |
+| + all-day row → one part when only that part is consistently up (or carries ≥ 2× the excess per hour) | 0.778 | 0.634 | 3.26 | 2.596 |
+| night + non-working-day split of an all-day row | 0.771 | 0.632 | 3.30 | 2.562 (loses baseload creeps) |
+| promote shoulder candidates (z ≥ 15 / 25 / 40) | 0.778–0.789 | | 3.37–3.44 | 2.558–2.615 |
+| **kept: split + merge + one-part relabel** | **0.788** | **0.643** | **3.29** | **2.637** |
+
+Train years (1 200) move the same way: 2.255 → 2.263. The organisers' 2025 file is unchanged (8 rows, 89 874 kWh).
