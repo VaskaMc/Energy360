@@ -49,7 +49,7 @@ export default function PortfolioPage() {
     // the store keeps the chosen analysis when it loads the building's list, so the findings page opens on it
     setAnalysis(x.analysis_id);
     setBuilding(x.building_id);
-    router.push("/");
+    router.push("/panel/");
   };
   const uploadFor = (x: PortfolioEmpty) => {
     setBuilding(x.building_id);

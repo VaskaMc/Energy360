@@ -11,7 +11,7 @@
 
 const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 const CACHE = "e360-" + VERSION;
-const PAGES = ["/", "/review/", "/live/", "/portfolio/", "/forecast/", "/savings/", "/models/", "/assistant/", "/download/"];
+const PAGES = ["/", "/panel/", "/review/", "/live/", "/portfolio/", "/forecast/", "/savings/", "/models/", "/assistant/", "/download/"];
 const ASSETS = ["/manifest.webmanifest", "/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png"];
 const BYPASS = /^\/(api|_deploy|classic|docs|redoc|openapi\.json|downloads)(\/|$)/;
 const IMMUTABLE = /^\/(_next\/static\/|icons\/|icon\.svg|apple-icon\.png|favicon\.ico)/;

@@ -394,7 +394,7 @@ function AlertCard({
         <span className="text-mercan">{approx(week)} AZN</span>.
       </p>
       <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
-        <Link href={`/?f=${ep.ep_id}`} className="hit text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan">
+        <Link href={`/panel/?f=${ep.ep_id}`} className="hit text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan">
           Tapıntını aç
         </Link>
         <button

@@ -1,29 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { approx, num } from "@/lib/format";
+import { useRouter } from "next/navigation";
+import { approx, num, period } from "@/lib/format";
+import { causeTitle } from "@/lib/causes";
 import { useApp } from "@/lib/store";
 import { Logo } from "@/components/Logo";
 import { buttonClass } from "@/components/ui";
 import { buildScene } from "@/components/building/data";
 
-/** The front door at energy360.dev: one screen over the app. The picture is the loaded building's real year (one bar
- *  a day, the found excess in mercan, swept in from January to December) and its real totals. "Panelə keç" lifts the
- *  page away and the dashboard underneath is already there. Shown once per browser session on "/", never inside the
- *  Android shell; "/?intro" shows it again. */
+/** The front page at energy360.dev: the loaded building's real year (one bar a day, the found excess in mercan, swept in
+ *  from January to December), its totals and its three costliest findings. It opens with the wordmark and a dive into
+ *  the buta. "Panelə keç" lifts it away into the dashboard at /panel/. The Android shell skips it. */
 
-const KEY = "e360-landed";
-
-export function useLanding() {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search);
-    const native = Boolean((window as { Capacitor?: unknown }).Capacitor);
-    const want = q.has("intro") || (!native && !q.has("f") && !sessionStorage.getItem(KEY));
-    if (want) queueMicrotask(() => setShow(true));
-  }, []);
-  return [show, () => setShow(false)] as const;
-}
+const I = 1500; // the opening: the logo, then a dive into the buta
 
 function useCount(target: number, start: boolean, ms = 1400) {
   const [v, setV] = useState(0);
@@ -42,7 +32,8 @@ function useCount(target: number, start: boolean, ms = 1400) {
   return v;
 }
 
-export function Landing({ onDone }: { onDone: () => void }) {
+export function Landing() {
+  const router = useRouter();
   const { summary, episodes, openUpload } = useApp();
   const [leaving, setLeaving] = useState(false);
   const [counting, setCounting] = useState(false);
@@ -51,7 +42,7 @@ export function Landing({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const t = setTimeout(() => setCounting(true), 900);
+    const t = setTimeout(() => setCounting(true), I + 900);
     return () => {
       document.body.style.overflow = prev;
       clearTimeout(t);
@@ -82,17 +73,20 @@ export function Landing({ onDone }: { onDone: () => void }) {
   const azn = useCount((year?.excess ?? 0) * (summary?.building?.tariff ?? 0), counting);
   const n = useCount(episodes.length, counting, 900);
 
+  // the Android shell opens straight into the panel
+  useEffect(() => {
+    if ((window as { Capacitor?: unknown }).Capacitor) router.replace("/panel/");
+  }, [router]);
+
   const go = (after?: () => void) => {
-    sessionStorage.setItem(KEY, "1");
-    if (window.location.search.includes("intro")) window.history.replaceState(null, "", "/");
     setLeaving(true);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setTimeout(
       () => {
-        onDone();
+        router.push("/panel/");
         after?.();
       },
-      reduce ? 0 : 820,
+      reduce ? 0 : 600,
     );
   };
 
@@ -106,24 +100,30 @@ export function Landing({ onDone }: { onDone: () => void }) {
       aria-label="Energy360"
     >
       <style>{CSS}</style>
+      {/* the opening: the wordmark, then the camera dives into the buta and the page opens out of it */}
+      <div className="l360-intro pointer-events-none fixed inset-0 z-10 flex items-center justify-center bg-bg" aria-hidden>
+        <div className="l360-dive">
+          <Logo height={56} />
+        </div>
+      </div>
       <header className="px-page flex h-[72px] shrink-0 items-center justify-between pt-[env(safe-area-inset-top)] sm:h-[88px]">
-        <span className="l360-in" style={{ animationDelay: "0ms" }}>
+        <span className="l360-in" style={{ animationDelay: `${I + 0}ms` }}>
           <Logo height={22} />
         </span>
-        <button type="button" onClick={() => go()} className={buttonClass("secondary", "sm", "l360-in")} style={{ animationDelay: "120ms" }}>
+        <button type="button" onClick={() => go()} className={buttonClass("secondary", "sm", "l360-in")} style={{ animationDelay: `${I + 120}ms` }}>
           Panelə keç
         </button>
       </header>
 
       <main className="px-page mx-auto flex w-full max-w-[1280px] flex-1 flex-col justify-center pb-10">
-        <h1 className="l360-in display max-w-[920px] text-[38px] leading-[1.08] text-ink sm:text-[56px] lg:text-[68px]" style={{ animationDelay: "180ms" }}>
+        <h1 className="l360-in display max-w-[920px] text-[38px] leading-[1.08] text-ink sm:text-[56px] lg:text-[68px]" style={{ animationDelay: `${I + 180}ms` }}>
           Sayğac hər saatı yazır. <span className="text-ink-3">Energy360 itkini tapır.</span>
         </h1>
-        <p className="l360-in mt-6 max-w-[640px] text-[16px] leading-relaxed text-ink-2 sm:text-[18px]" style={{ animationDelay: "320ms" }}>
+        <p className="l360-in mt-6 max-w-[640px] text-[16px] leading-relaxed text-ink-2 sm:text-[18px]" style={{ animationDelay: `${I + 320}ms` }}>
           Binanın saatlıq sayğac faylını yükləyin: artıq sərfin nə vaxt və günün hansı hissəsində olduğunu, neçə kVt·saat və manat itdiyini, səbəbini və
           nə etmək lazım olduğunu sadə dildə görəcəksiniz.
         </p>
-        <div className="l360-in mt-8 flex flex-wrap gap-3" style={{ animationDelay: "440ms" }}>
+        <div className="l360-in mt-8 flex flex-wrap gap-3" style={{ animationDelay: `${I + 440}ms` }}>
           <button type="button" onClick={() => go()} className={buttonClass("primary")}>
             Panelə keç
           </button>
@@ -138,7 +138,7 @@ export function Landing({ onDone }: { onDone: () => void }) {
               <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${D} 100`} preserveAspectRatio="none">
                 {year.days.map((d, i) => {
                   const h = (d.a / year.max) * 98;
-                  return <rect key={i} className="l360-bar" x={i} y={100 - h} width={0.7} height={h} fill="var(--ink-4)" opacity={0.55} style={{ animationDelay: `${500 + i * 3}ms` }} />;
+                  return <rect key={i} className="l360-bar" x={i} y={100 - h} width={0.7} height={h} fill="var(--ink-4)" opacity={0.55} style={{ animationDelay: `${I + 500 + i * 3}ms` }} />;
                 })}
               </svg>
               {/* the excess, revealed by a sweep from January to December */}
@@ -154,14 +154,14 @@ export function Landing({ onDone }: { onDone: () => void }) {
               </div>
               <div className="l360-scan absolute -bottom-2 -top-2 w-px bg-ink" />
             </div>
-            <figcaption className="l360-in mt-3 text-[13px] text-ink-4" style={{ animationDelay: "900ms" }}>
+            <figcaption className="l360-in mt-3 text-[13px] text-ink-4" style={{ animationDelay: `${I + 900}ms` }}>
               {summary?.building?.name ?? "Bina"}, {year.label}: hər sütun bir gündür, mərcan hissə tapılan artıq sərfdir (gündəlik artıq 4 dəfə böyüdülüb).
             </figcaption>
           </figure>
         )}
 
         {year && (
-          <dl className="l360-in mt-10 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-line pt-6 sm:grid-cols-4" style={{ animationDelay: "1000ms" }}>
+          <dl className="l360-in mt-10 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-line pt-6 sm:grid-cols-4" style={{ animationDelay: `${I + 1000}ms` }}>
             <div>
               <dt className="text-[13px] text-ink-3">Tapıntı</dt>
               <dd className="num mt-1 text-[28px] text-ink sm:text-[34px]">{num(Math.round(n))}</dd>
@@ -186,9 +186,29 @@ export function Landing({ onDone }: { onDone: () => void }) {
             </div>
           </dl>
         )}
+
+        {episodes.length > 0 && (
+          <ol className="l360-in mt-10 grid gap-px border border-line bg-line sm:grid-cols-3" style={{ animationDelay: `${I + 1150}ms` }}>
+            {[...episodes]
+              .sort((a, b) => b.excess_kwh - a.excess_kwh)
+              .slice(0, 3)
+              .map((e, k) => (
+                <li key={e.ep_id} className="bg-bg p-5">
+                  <p className="num text-[13px] text-mercan">{k + 1}</p>
+                  <p className="mt-2 text-[16px] leading-snug text-ink">{causeTitle(e.cause_class)}</p>
+                  <p className="mt-2 text-[13px] text-ink-3">
+                    {period(e.start_date, e.end_date)} · {e.part_of_day}
+                  </p>
+                  <p className="num mt-4 text-[22px] text-ink">
+                    ≈ {approx(e.excess_kwh * (summary?.building?.tariff ?? 0))} <span className="text-[13px] text-ink-3">AZN</span>
+                  </p>
+                </li>
+              ))}
+          </ol>
+        )}
       </main>
 
-      <footer className="l360-in px-page flex shrink-0 flex-wrap justify-between gap-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-[12.5px] text-ink-4" style={{ animationDelay: "1100ms" }}>
+      <footer className="l360-in px-page flex shrink-0 flex-wrap justify-between gap-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-[12.5px] text-ink-4" style={{ animationDelay: `${I + 1100}ms` }}>
         <span>SOCAR Energy AI Hackathon, 2026 · Energy360 komandası</span>
         <span>Məlumat binadan çıxmır: hesablamalar serverdə və ya öz kompüterinizdə aparılır.</span>
       </footer>
@@ -197,18 +217,24 @@ export function Landing({ onDone }: { onDone: () => void }) {
 }
 
 const CSS = `
+.l360-intro { animation: l360-intro-out 0.5s ease 1.25s forwards; }
+@keyframes l360-intro-out { to { opacity: 0; visibility: hidden; } }
+.l360-dive { transform-origin: 51.8% 52%; opacity: 0; animation: l360-logo 0.45s ease 0.05s forwards, l360-zoom 1.1s cubic-bezier(0.7, 0, 0.84, 0) 0.55s forwards; }
+@keyframes l360-logo { to { opacity: 1; } }
+@keyframes l360-zoom { to { transform: scale(90); } }
 .l360 { transition: transform 0.8s cubic-bezier(0.7, 0, 0.2, 1), opacity 0.8s ease; }
 .l360-out { transform: translateY(-100%); opacity: 0.6; }
 .l360-in { opacity: 0; transform: translateY(14px); animation: l360-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
 @keyframes l360-rise { to { opacity: 1; transform: none; } }
 .l360-bar { transform-box: fill-box; transform-origin: bottom; transform: scaleY(0); animation: l360-grow 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
 @keyframes l360-grow { to { transform: scaleY(1); } }
-.l360-sweep { clip-path: inset(0 100% 0 0); animation: l360-wipe 3.2s cubic-bezier(0.45, 0, 0.3, 1) 1.6s forwards; }
+.l360-sweep { clip-path: inset(0 100% 0 0); animation: l360-wipe 3.2s cubic-bezier(0.45, 0, 0.3, 1) 3.1s forwards; }
 @keyframes l360-wipe { to { clip-path: inset(0 0 0 0); } }
-.l360-scan { left: 0; opacity: 0; animation: l360-move 3.2s cubic-bezier(0.45, 0, 0.3, 1) 1.6s forwards; }
+.l360-scan { left: 0; opacity: 0; animation: l360-move 3.2s cubic-bezier(0.45, 0, 0.3, 1) 3.1s forwards; }
 @keyframes l360-move { 0% { left: 0; opacity: 0.9; } 92% { opacity: 0.9; } 100% { left: 100%; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .l360, .l360-in, .l360-bar, .l360-sweep, .l360-scan { animation: none !important; transition: none !important; }
+  .l360, .l360-in, .l360-bar, .l360-sweep, .l360-scan, .l360-dive { animation: none !important; transition: none !important; }
+  .l360-intro { display: none; }
   .l360-in { opacity: 1; transform: none; }
   .l360-bar { transform: none; }
   .l360-sweep { clip-path: none; }

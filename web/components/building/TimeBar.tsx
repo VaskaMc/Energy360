@@ -268,7 +268,7 @@ export function TimeBar({ scene, t, setT }: { scene: Scene; t: number; setT: (i:
                 {" "}
                 · {ep.part_of_day} · {day(ep.start_date)} – {day(ep.end_date)}
               </span>
-              <Link href={`/?f=${ep.ep_id}`} className="hit ml-3 text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan">
+              <Link href={`/panel/?f=${ep.ep_id}`} className="hit ml-3 text-ink underline decoration-line-strong underline-offset-4 hover:decoration-mercan">
                 Sübuta bax
               </Link>
             </>

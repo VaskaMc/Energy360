@@ -12,7 +12,7 @@ import { Logo } from "./Logo";
 import { useApps } from "./Downloads";
 
 const NAV = [
-  { href: "/", label: "Tapıntılar" },
+  { href: "/panel/", label: "Tapıntılar" },
   { href: "/review/", label: "Yoxlama" },
   { href: "/live/", label: "Canlı" },
   { href: "/building/", label: "Bina" },
@@ -158,7 +158,7 @@ export function TopBar() {
       <header ref={headerRef} className={cx("sticky top-0 z-30 border-b border-line backdrop-blur xl:hidden", menu ? "bg-bg" : "bg-bg/90")}>
         <div className="status-strip h-[env(safe-area-inset-top)]" aria-hidden />
         <div className="px-page mx-auto flex h-16 max-w-[1440px] items-center gap-6 lg:h-[72px] xl:gap-10">
-          <Link href="/" className="flex h-11 shrink-0 items-center text-ink" aria-label="Energy360 · ana səhifə">
+          <Link href="/panel/" className="flex h-11 shrink-0 items-center text-ink" aria-label="Energy360 · ana səhifə">
             <Logo height={22} className="block" />
           </Link>
           <div className="ml-auto flex items-center gap-2 md:gap-3">
@@ -209,7 +209,7 @@ export function TopBar() {
 
       {/* From 1280 px: the sections, the building and the tools in a fixed sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-w)] flex-col border-r border-line bg-bg xl:flex" aria-label="Energy360">
-        <Link href="/" className="flex h-[88px] shrink-0 items-center px-7 text-ink" aria-label="Energy360 · ana səhifə">
+        <Link href="/panel/" className="flex h-[88px] shrink-0 items-center px-7 text-ink" aria-label="Energy360 · ana səhifə">
           <Logo height={20} className="block" />
         </Link>
         {buildings.length > 1 && (
@@ -222,7 +222,7 @@ export function TopBar() {
           <ul className="space-y-1">
             {nav.map((n) => {
               const active = isActive(n.href, path);
-              const count = n.href === "/" && episodes.length ? episodes.length : null;
+              const count = n.href === "/panel/" && episodes.length ? episodes.length : null;
               return (
                 <li key={n.href}>
                   <Link

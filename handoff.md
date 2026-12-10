@@ -102,8 +102,9 @@ energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release)
 - Open Graph / Twitter image: source `brand/social/src/og.html` (Lexend, energy360.dev, the metadata description),
   `node brand/social/src/render.mjs` writes brand/social/*.png and web/app/{opengraph,twitter}-image.png. Redone 10 Dec
   (the 8 Dec image had the old domain and League Spartan).
-- **Landing + Bina cleanup (10 Dec, 15:45):** `web/components/Landing.tsx` lies over "/" on the first visit of a
-  browser session (not in the Android shell; `/?intro` shows it again): headline, the loaded building's real year as a
+- **Landing + Bina cleanup (10 Dec, 15:45; routes 15:52):** "/" is the landing page (`web/components/Landing.tsx`,
+  every visit; the Android shell goes straight on), the dashboard moved to **/panel/** (sidebar, logo, `?f=` links,
+  portfolio, `sw.js` updated). It opens with the wordmark and a dive into the buta, then: headline, the loaded building's real year as a
   skyline (one bar a day, the found excess swept in from January to December), the dashboard's own totals counting up
   (same `summary.excess_kwh` / `total_kwh` / tariff as the home page, so the two never disagree), "Panelə keç" lifts it
   away and the dashboard is already underneath; respects prefers-reduced-motion. Bina shows only the building scene
