@@ -2,7 +2,8 @@
  *
  *  /_next/static/*, icons      cache first (file names carry a content hash, so a cached file is never stale)
  *  pages and their RSC data    network first, revalidated with the server every time; the cache answers offline only
- *  /api/*, /_deploy, /classic  never touched: live data and the deploy hook always go straight to the server
+ *  /api/*, /_deploy, /classic   never touched: live data and the deploy hook always go straight to the server
+ *  /downloads/*                never touched: the app installers (100 MB) must not fill the cache
  *
  * Registered as /sw.js?v=<build id> (components/ServiceWorker.tsx). A deploy changes the id, so the browser installs
  * this file again as a new worker: it takes over at once (skipWaiting + clients.claim) and deletes every older cache. */
@@ -11,7 +12,7 @@ const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 const CACHE = "e360-" + VERSION;
 const PAGES = ["/", "/portfolio/", "/forecast/", "/savings/", "/models/", "/assistant/"];
 const ASSETS = ["/manifest.webmanifest", "/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png"];
-const BYPASS = /^\/(api|_deploy|classic|docs|redoc|openapi\.json)(\/|$)/;
+const BYPASS = /^\/(api|_deploy|classic|docs|redoc|openapi\.json|downloads)(\/|$)/;
 const IMMUTABLE = /^\/(_next\/static\/|icons\/|icon\.svg|apple-icon\.png|favicon\.ico)/;
 
 self.addEventListener("install", (event) => {

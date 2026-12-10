@@ -2,7 +2,7 @@
 
 Living document. Whoever touches the repo updates it before stopping: what changed, why, what is next.
 
-Last update: 2026-12-10 night (Claude session with Artoghrul; see the Final-day kit entry). Earlier: 2026-12-07: new Next.js UI, prediction + model arena merged, autodeploy. Branch `predict-arena`: forecast + model arena (section below). Live final: **2026-12-11**, new Excel on the day.
+Last update: 2026-12-10 morning (app downloads on the home page, served by our server). Before that: 2026-12-10 night (Claude session with Artoghrul; see the Final-day kit entry). Earlier: 2026-12-07: new Next.js UI, prediction + model arena merged, autodeploy. Branch `predict-arena`: forecast + model arena (section below). Live final: **2026-12-11**, new Excel on the day.
 
 ## Where things stand
 
@@ -91,6 +91,12 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - Server: Fermachi (Hetzner, 2 vCPU / 4 GB, shared). App `~/apps/energy360`, SQLite `~/apps/energy360-data/`, logs
   `~/apps/energy360-logs/{app,deploy}.log`. supervisor `energy360` on 127.0.0.1:8765, nginx + Let's Encrypt in front, uploads up to 25 MB.
 - `frontend/dist/demo_snapshot.js` (static demo data) is git-ignored; the server keeps its copy across deploys.
+- App downloads on the home page ("Proqramı endirin"): the repo is private, so GitHub release links 404 for visitors;
+  the server serves the files itself from `~/apps/energy360-data/downloads/` (`backend/downloads.py`, only the three
+  names in `FILES`; version from `downloads/VERSION`). Now v1.2.1. After a new release:
+  `gh release download vX -R VaskaMc/Energy360 -p 'Energy360-Windows-x64.zip' -p 'Energy360-macOS-arm64.dmg' -p 'Energy360-debug.apk'`,
+  `echo X > VERSION`, `rsync` the four files into that folder. No folder = no section (the desktop app, local runs);
+  hidden inside the Android app too. `sw.js` never caches `/downloads/`.
 - Checks before the first deploy: `backend.check` PASS (both detectors), `backend.check_engineering` PASS with Chromium
   (the file hard-codes `channel="msedge"`). Live upload of dataset 1: 8 findings, 89 874 kWh, ~10 s.
 - No Ollama on the server (not enough RAM): the assistant uses its rule fallback there. Run Qwen locally for the live demo.

@@ -10,7 +10,7 @@ Canlı versiya: https://energy360.artoghrul.com (faylınız yoxdursa, "Demo məl
 
 ### Hazır proqram (Python və Node.js lazım deyil)
 
-[Releases](https://github.com/VaskaMc/Energy360/releases/latest) səhifəsindən yükləyin:
+Saytın ana səhifəsindən (**Proqramı endirin**, https://energy360.artoghrul.com) və ya [Releases](https://github.com/VaskaMc/Energy360/releases/latest) səhifəsindən endirin (repo özəldir: GitHub linki yalnız komanda üzvlərinə açılır):
 
 | Sistem | Fayl | Necə açmaq |
 |---|---|---|

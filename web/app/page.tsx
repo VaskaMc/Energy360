@@ -10,6 +10,7 @@ import type { EarlyWarning, Episode, Hour } from "@/lib/types";
 import { Facade, FACADE_WEEKS } from "@/components/Facade";
 import { Reveal } from "@/components/Motion";
 import { FindingDrawer } from "@/components/Finding";
+import { Downloads } from "@/components/Downloads";
 import { Button, Empty, Meter, Notice, Segmented, Skeleton, StatusText, cx } from "@/components/ui";
 
 type Filter = "all" | StatusKey;
@@ -57,20 +58,23 @@ export default function FindingsPage() {
   if (error && !summary) return <Notice tone="error">Server ilə əlaqə alınmadı: {error}</Notice>;
   if (!summary)
     return (
-      <Empty
-        title="Görünməyən itkini tapın."
-        body="Binanın saatlıq sayğac faylını yükləyin. Energy360 kölgə binanı qurur, artıq sərfiyyatı tapır, səbəbini və dəyərini göstərir."
-        action={
-          me && (me.role === "engineer" || me.role === "analyst") ? (
-            <div className="flex flex-wrap gap-3">
-              <Button variant="primary" onClick={() => setUploadOpen(true)}>
-                Fayl yüklə
-              </Button>
-              <Button onClick={() => openUpload("sample")}>Demo məlumatını yüklə</Button>
-            </div>
-          ) : undefined
-        }
-      />
+      <>
+        <Empty
+          title="Görünməyən itkini tapın."
+          body="Binanın saatlıq sayğac faylını yükləyin. Energy360 kölgə binanı qurur, artıq sərfiyyatı tapır, səbəbini və dəyərini göstərir."
+          action={
+            me && (me.role === "engineer" || me.role === "analyst") ? (
+              <div className="flex flex-wrap gap-3">
+                <Button variant="primary" onClick={() => setUploadOpen(true)}>
+                  Fayl yüklə
+                </Button>
+                <Button onClick={() => openUpload("sample")}>Demo məlumatını yüklə</Button>
+              </div>
+            ) : undefined
+          }
+        />
+        <Downloads />
+      </>
     );
 
   const tariff = summary.building.tariff;
@@ -231,6 +235,8 @@ export default function FindingsPage() {
       </div>
 
       {summary.equipment.length > 0 && <Equipment equipment={summary.equipment} />}
+
+      <Downloads />
 
       <FindingDrawer e={opened} rank={opened ? rank.get(opened.ep_id)! : 0} ew={opened ? ewMap.get(opened.ep_id) : undefined} onClose={() => setOpen(null)} />
     </div>

@@ -14,22 +14,22 @@ type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: "sm" | "md";
 };
 
-/** Hairline frame that fills on hover, spaced capitals. "primary" is the one solid plate a screen may have. */
-export function Button({ variant = "secondary", size = "md", className, ...p }: BtnProps) {
-  return (
-    <button
-      {...p}
-      className={cx(
-        "eyebrow inline-flex items-center justify-center gap-2.5 whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-        size === "md" ? "h-11 px-6" : "hit h-9 px-4",
-        variant === "primary" && "bg-fill text-fill-text hover:opacity-90",
-        variant === "secondary" && "border border-line-strong text-ink hover:border-fill hover:bg-fill hover:text-fill-text",
-        variant === "ghost" && "text-ink-3 hover:text-ink",
-        variant === "danger" && "border border-line-strong text-danger hover:border-danger hover:bg-danger hover:text-fill-text",
-        className,
-      )}
-    />
+/** Hairline frame that fills on hover, spaced capitals. "primary" is the one solid plate a screen may have.
+ *  buttonClass gives a link the same look (a download, say). */
+export function buttonClass(variant: BtnProps["variant"] = "secondary", size: BtnProps["size"] = "md", className?: string) {
+  return cx(
+    "eyebrow inline-flex items-center justify-center gap-2.5 whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+    size === "md" ? "h-11 px-6" : "hit h-9 px-4",
+    variant === "primary" && "bg-fill text-fill-text hover:opacity-90",
+    variant === "secondary" && "border border-line-strong text-ink hover:border-fill hover:bg-fill hover:text-fill-text",
+    variant === "ghost" && "text-ink-3 hover:text-ink",
+    variant === "danger" && "border border-line-strong text-danger hover:border-danger hover:bg-danger hover:text-fill-text",
+    className,
   );
+}
+
+export function Button({ variant = "secondary", size = "md", className, ...p }: BtnProps) {
+  return <button {...p} className={buttonClass(variant, size, className)} />;
 }
 
 export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDivElement>) {

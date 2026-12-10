@@ -632,6 +632,7 @@ from .portfolio import router as portfolio_router  # noqa: E402
 from .report import router as report_router  # noqa: E402
 from .telegram import router as telegram_router, start_polling  # noqa: E402
 from .review import router as review_router  # noqa: E402
+from .downloads import router as downloads_router  # noqa: E402
 
 app.include_router(forecast_router)
 app.include_router(arena_router)
@@ -639,6 +640,7 @@ app.include_router(portfolio_router)
 app.include_router(report_router)
 app.include_router(telegram_router)
 app.include_router(review_router)
+app.include_router(downloads_router)
 app.router.on_startup.append(start_polling)  # Telegram bot: only when a token is configured
 
 
