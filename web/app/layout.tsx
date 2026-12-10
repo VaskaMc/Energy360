@@ -16,7 +16,7 @@ const lexend = Lexend({
   display: "swap",
 });
 
-const SITE = "https://energy360.artoghrul.com";
+const SITE = "https://energy360.dev";
 const TITLE = "Energy360";
 const DESCRIPTION =
   "Binanın saatlıq sayğac məlumatından görünməyən enerji itkisini tapır, izah edir, əvvəlcədən xəbər verir və qənaəti sübut edir";

@@ -1,7 +1,7 @@
 """Dry run of the final: unseen files in the organizers' format, through the app's HTTP API, scored by the jury's rules.
 
     python -m ml.dryrun --n 10                                  # local API at http://127.0.0.1:8765
-    python -m ml.dryrun --n 10 --url https://energy360.artoghrul.com --building b_x
+    python -m ml.dryrun --n 10 --url https://energy360.dev --building b_x
 
 For each held-out synthetic year (``bench.is_test``; never used for training or tuning) it writes an Excel
 workbook laid out exactly like the organizers' 2025 file (title block, header on row 10, the same 8 columns),

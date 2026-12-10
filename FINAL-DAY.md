@@ -1,7 +1,7 @@
 # Final day: 11 December, 12:00–16:00
 
 The organisers hand out a new hourly file at 12:00. We return the findings table by 16:00.
-Everything below uses https://energy360.artoghrul.com (or the desktop app if there is no internet).
+Everything below uses https://energy360.dev (the old https://energy360.artoghrul.com works too) (or the desktop app if there is no internet).
 
 ## What we hand in (from the brief, section 4)
 

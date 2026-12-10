@@ -78,7 +78,11 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 
 ## Live deployment (2026-12-07)
 
-**https://energy360.artoghrul.com** (also https://energy360.204-168-247-249.sslip.io). **Every push to `main` deploys itself.**
+**https://energy360.dev** (since 10 Dec; also https://energy360.artoghrul.com and https://energy360.204-168-247-249.sslip.io,
+which the deploy workflow posts to). nginx: `/etc/nginx/sites-available/energy360` serves all three, `www.energy360.dev` → 301
+`energy360.dev`; one Let's Encrypt certificate `energy360` for the four names, renewed by certbot's timer. DNS: Cloudflare,
+**DNS only** (grey cloud; the certificate check needs it). Script that added the domain: `~/energy360-dev-domain.sh` on the server.
+The Android app (`mobile/`) still opens energy360.artoghrul.com: keep that name until a new APK is built with the new URL. **Every push to `main` deploys itself.**
 
 - How: `.github/workflows/deploy.yml` packs the commit and POSTs it with a GitHub OIDC token to `/_deploy`. The server
   (`deploy/receiver.py`, running as `energy360-deployer`) accepts only tokens GitHub signed for `VaskaMc/Energy360` on

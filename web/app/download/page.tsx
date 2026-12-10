@@ -26,7 +26,7 @@ export default function DownloadPage() {
       ) : (
         <p className="max-w-[820px] border-y border-line py-10 text-[17px] font-light text-ink-2">
           Bu, artıq Energy360 proqramıdır. Başqa kompüter və ya telefon üçün faylları saytdan yükləyin:{" "}
-          <span className="text-ink">energy360.artoghrul.com/download</span>
+          <span className="text-ink">energy360.dev/download</span>
         </p>
       )}
 
