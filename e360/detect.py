@@ -73,6 +73,7 @@ DEFAULTS: dict[str, float] = {
     "merge_parts": 1.0,
     "merge_gap": 3,
     "sh_promote": 0.0,
+    "overlap_net": 2.0,  # shared hours of an all-day row and a part-of-day row: 0 both count them, 1 the part row keeps them, 2 split at the all-day level
     "row_check": 1.0,  # learned last check (e360/rowcheck.py): drop near-certain false rows, calibrate kWh
     "sh_promote_z": 15.0,
     "sh_promote_days": 5,

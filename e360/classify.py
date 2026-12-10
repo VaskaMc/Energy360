@@ -243,8 +243,16 @@ def classify(df: pd.DataFrame, base: Baseline, f: Finding, equipment: list[dict]
         ev = (f"{f.start:%Y-%m-%d} {d['first_hour']:02d}:00, {d['n_hours']} saat: {d['actual_mean']:.0f} vs gözlənilən "
               f"{d['expected_mean']:.0f} kVt·saat (z={f.z:.0f})")
     else:
-        ev = (f"Orta {d['actual_mean']:.0f} vs gözlənilən {d['expected_mean']:.0f} kVt·saat/saat "
-              f"({n_days} gün, orta T {_dec(t)} °C, z={f.z:.0f})" + _twin_days(df, base, f))
+        # the text is always computed from the row's final hours: a row relabelled or re-cut upstream can still carry
+        # the statistics of its earlier shape in f.detail (those stay as they are, the learned steps read them)
+        hrs = np.asarray(f.hours, int)
+        act, exp_ = float(df["kwh"].to_numpy(float)[hrs].mean()), float(np.asarray(base.expected, float)[hrs].mean())
+        sig = np.asarray(base.sigma, float)[hrs]
+        zz = float((df["kwh"].to_numpy(float)[hrs] - np.asarray(base.expected, float)[hrs]).sum() / np.sqrt((sig ** 2).sum()))
+        nd = int(len(np.unique(df["date"].to_numpy()[hrs])))
+        tt = float(df["temp"].to_numpy(float)[hrs].mean())
+        ev = (f"Orta {act:.0f} vs gözlənilən {exp_:.0f} kVt·saat/saat "
+              f"({nd} gün, orta T {_dec(tt)} °C, z={zz:.0f})" + _twin_days(df, base, f))
         if ramp >= 1.5 and n_days >= 5:
             ev += f"; artıq sərf dövr ərzində {_dec(ramp)} dəfə artır"
     f.evidence = ev

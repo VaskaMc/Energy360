@@ -38,7 +38,7 @@ DB = Path(
     )
 )
 DB.parent.mkdir(parents=True, exist_ok=True)
-MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof,mv1,cause-hgb1,part-hgb1,xc2,rf2)") + "+scenario_v4.1"
+MODEL = ("detector_v2" if os.environ.get("ENERGY360_DETECTOR") == "v2" else "e360(v2-oof,mv1,cause-hgb1,part-hgb1,xc2,rf3)") + "+scenario_v4.1"
 BASE = "/api/analyses/{id}"
 roles = ["engineer", "operator", "analyst", "executive"]
 DEFAULT_NAMES = {"A binası", "Bina", "Yeni bina", "Nümunə bina"}  # names the app gave, which an uploaded workbook may replace
@@ -86,7 +86,7 @@ class Building(Params):
     name: str = Field(min_length=1, max_length=120)
     floors: int = Field(default=12, gt=0)
     rooms_per_floor: int = Field(default=55, gt=0)
-    area: float = Field(default=18600, gt=0)
+    area: float = Field(default=27900, gt=0)  # v3 dataset (the brief says 18 600; the organisers' final file says 27 900)
     common_ratio: float = Field(default=0.2, ge=0, lt=1)
     tariff: Money = 0.125
     protected_rooms: int = Field(default=12, ge=0)

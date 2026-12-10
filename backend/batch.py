@@ -51,7 +51,7 @@ class BuildingConfig:
     name: str = "batch"
     floors: int = 12
     rooms_per_floor: int = 55
-    area: float = 18600
+    area: float = 27900
     common_ratio: float = 0.2
     tariff: float = 0.125
     protected_rooms: int = 12

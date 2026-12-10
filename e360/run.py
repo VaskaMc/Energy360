@@ -77,7 +77,52 @@ def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: l
     for f in out:
         classify.classify(df, cbase, f, equipment, use_model)
     # learned last check: drop near-certain false rows, calibrate kWh (e360/rowcheck.py, ml/rowfilter.py)
-    return sorted(rowcheck.check(df, pred, out, p), key=lambda f: -f.kwh)
+    out = rowcheck.check(df, pred, out, p)
+    if p.get("overlap_net"):
+        out = [f for f in _net_overlaps(out, int(p["overlap_net"]), floor) if f.kwh >= floor]
+    return sorted(out, key=lambda f: -f.kwh)
+
+
+def _net_overlaps(out: list[detect.Finding], mode: int, floor: float = 0.0) -> list[detect.Finding]:
+    """An all-day row and a night, working-hours or other part row over the same weeks share hours, and the jury
+    adds up the rows that match one period: the shared excess must be counted once.
+    mode 1: the part row keeps the shared hours, the all-day row drops them.
+    mode 2: the all-day row keeps its own level there (median excess per hour on its unshared hours), the part row
+    keeps what is above it. An all-day row with less than the floor outside the shared hours is dropped first."""
+    alld = [f for f in out if f.part == "bütün gün"]
+    for a in alld:
+        ah = np.asarray(a.hours, int)
+        ae = np.asarray(a.excess_by_hour, float)
+        shared = {}
+        for g in out:
+            if g is a or g.part == "bütün gün" or g.end < a.start or g.start > a.end:
+                continue
+            for k, i in enumerate(np.asarray(g.hours, int)):
+                shared.setdefault(int(i), []).append((g, k))
+        if not shared:
+            continue
+        m = np.array([int(i) in shared for i in ah])
+        if ae[~m].sum() < floor:  # nothing of its own outside the part rows: the all-day row goes, they stay whole
+            a.excess_by_hour, a.kwh = ae * 0.0, 0.0
+            continue
+        level = max(float(np.median(ae[~m])), 0.0) if (~m).any() else 0.0
+        for j in np.where(m)[0]:
+            for g, k in shared[int(ah[j])]:
+                ge = np.asarray(g.excess_by_hour, float)
+                if mode == 2:
+                    take = min(level, max(ge[k], 0.0))
+                    ge[k] -= take
+                    g.excess_by_hour = ge
+                    ae[j] = take
+                else:
+                    ae[j] = 0.0
+        a.excess_by_hour = ae
+        a.kwh = float(ae.sum())
+        a.detail["overlap_net"] = mode
+    for g in out:
+        if g.part != "bütün gün":
+            g.kwh = float(np.asarray(g.excess_by_hour, float).sum())
+    return out
 
 
 def _net_chronic(out: list[detect.Finding], min_kwh: float = 300.0) -> list[detect.Finding]:
