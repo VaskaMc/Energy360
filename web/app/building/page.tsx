@@ -16,7 +16,7 @@ const Day = dynamic(() => import("@/components/building/Day"), { ssr: false, loa
 const Tower = dynamic(() => import("@/components/building/Tower"), { ssr: false, loading: () => <Skeleton className="h-full w-full" /> });
 
 const DAY_NOTE =
-  "Binanın görünüşü məlum deyil: bu, simvoldur, mərtəbə sayı bina qeydindəndir. Hərəkət edən hər şey həmin saatın məlumatıdır: günəşin hündürlüyü və istiqaməti saatdır; yanan pəncərələr sayğacdır (hamısı yanırsa, ilin pik saatı); mərcan pəncərələr tapıntının artıq sərfidir; qapıdan girib-çıxan insanlar binadakı insan sayının dəyişməsidir; damdakı ventilyatorlar sayğacla fırlanır. Oynat düyməsi ilə günlər axır.";
+  "Binanın görünüşü məlum deyil: bu, simvoldur; mərtəbə və hər mərtəbədəki otaq sayı bina qeydindəndir (hər pəncərə bir otaq). Hərəkət edən hər şey həmin saatın məlumatıdır: günəş həmin gün və saatda Bakının səmasında olduğu yerdədir (qışda alçaq və qısa, yayda hündür və uzun), işıq və kölgə ona uyğundur; yanan otaqlar sayğacdır (hamısı yanırsa, ilin pik saatı); mərcan otaqlar tapıntının artıq sərfidir; qapıdan girib-çıxan insanlar binadakı insan sayının dəyişməsidir; damdakı soyutma qurğularının pərləri sayğacla fırlanır; ağaclar aya, çəmənlikdəki şaxta temperatura uyğundur. Oynat düyməsi ilə günlər axır.";
 const TOWER_NOTE =
   "Qüllənin 24 mərtəbəsi sutkanın saatlarıdır (00:00 aşağıda), dörd üzündəki 52 sütun ilin həftələridir, hər üz bir fəsil. Hər pəncərə həmin həftənin həmin saatının real orta sərfidir: daha parlaq = daha çox kVt·saat; mərcan = tapıntının saatlarında gözləniləndən artıq sərf. Çəkərək fırladın, pəncərəyə basın: vaxt ora keçir.";
 
@@ -53,7 +53,7 @@ export default function BuildingPage() {
       </div>
       {/* the viewer: picture and player fit one screen */}
       <div className={view === "tower" || view === "token" ? "h-[460px] md:h-[clamp(360px,calc(100svh-330px),640px)]" : "md:h-[clamp(360px,calc(100svh-330px),640px)]"}>
-        {view === "token" && <Day scene={scene} t={t} floors={b.floors} />}
+        {view === "token" && <Day scene={scene} t={t} floors={b.floors} rooms={b.rooms_per_floor} />}
         {view === "tower" && <Tower scene={scene} t={t} setT={setT} />}
         {view === "surface" && <Signature scene={scene} t={t} setT={setT} />}
         {view === "systems" && <Systems scene={scene} t={t} />}

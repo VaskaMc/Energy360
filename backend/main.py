@@ -123,6 +123,8 @@ with db() as con:
         "INSERT OR IGNORE INTO buildings VALUES (?,?)",
         ("b_a", Building(name="Bina").model_dump_json()),
     )
+    # the organisers' final file (v3) says 27 900 m²; the brief said 18 600 (the old default stored for b_a)
+    con.execute("UPDATE buildings SET config=json_set(config,'$.area',27900) WHERE id='b_a' AND json_extract(config,'$.area')=18600")
 
 
 def profile(

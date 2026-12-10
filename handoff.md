@@ -150,10 +150,14 @@ energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release)
 - **Bina page `/building/` (10 Dec):** one viewer that fits a laptop screen (checked at
   1440×900 and 1280×720) with the player right under it (`TimeBar`: play, ‹ › one hour, the year by day and the day by
   hour side by side, the hour's weather / people / actual vs expected / excess, the hour's finding, jump to a finding).
-  Five views in `web/components/building/`: Bina (`Day`, three.js "Binanın bir günü": the sun and the building's shadow
-  follow the hour, windows light with the meter and glide between hours, mercan windows = excess inside a finding,
-  people walk in and out of the door with the change in occupancy, roof fans turn with the meter; bloom only at
-  night; a plain message if the machine has no WebGL. It replaced the gauge token, judged too plain),
+  Five views in `web/components/building/`: Bina (`Day`, three.js "Binanın bir günü": floors × rooms per floor from
+  the building record (organisers: 12 × 55, one window per room on all four faces); the sun is at its real position
+  over Baku for that date and hour (solar declination + hour angle, 40.4° N, 49.9° E, UTC+4), with a sky dome that
+  goes night → dawn → day → dusk, a sun disc, moon and stars, and shadows that follow; rooms light with the meter and
+  glide between hours, mercan rooms = excess inside a finding; people walk in and out of the door with the change in
+  occupancy (a steady stream, a jump of days sends nobody); four rooftop cooling units whose fans turn with the meter;
+  trees with the month's foliage (bare Dec–Feb), frost on the grass below 0 °C, street lamps after dark; bloom only
+  at night; a plain message if the machine has no WebGL. It replaced the gauge token, judged too plain),
   İlin binası (`Tower`, three.js: 24 floors = hours, 52 columns round 4 sides = weeks), Kölgə bina (`Signature`, 2D:
   every day at the chosen hour vs temperature, the model's expected curve, click a dot to go to that day; a 3D surface
   was tried and dropped as hard to read), Sistemlər (building section with a riser; shares from the equipment file;
