@@ -78,9 +78,56 @@ def findings(df: pd.DataFrame, pred: np.ndarray, sigma: np.ndarray, equipment: l
         classify.classify(df, cbase, f, equipment, use_model)
     # learned last check: drop near-certain false rows, calibrate kWh (e360/rowcheck.py, ml/rowfilter.py)
     out = rowcheck.check(df, pred, out, p)
+    for f in out:
+        f.detail["kwh_pre_net"] = float(f.kwh)
     if p.get("overlap_net"):
         out = [f for f in _net_overlaps(out, int(p["overlap_net"]), floor) if f.kwh >= floor]
+    for f in out:
+        _arith(df, f)
     return sorted(out, key=lambda f: -f.kwh)
+
+
+def _num(x: float, d: int = 0) -> str:
+    return f"{x:,.{d}f}".replace(",", " ").replace(".", ",")
+
+
+def _clock(hod: set[int]) -> str:
+    """The clock hours of a row as one range: {23, 0, …, 5} → 23:00–05:59."""
+    if len(hod) == 24:
+        return "00:00–23:59"
+    start = next((h for h in sorted(hod) if (h - 1) % 24 not in hod), min(hod))
+    end = start
+    while (end + 1) % 24 in hod:
+        end = (end + 1) % 24
+    if len({(start + i) % 24 for i in range((end - start) % 24 + 1)}) != len(hod):
+        return ", ".join(f"{h:02d}:00" for h in sorted(hod))
+    return f"{start:02d}:00–{end:02d}:59"
+
+
+def _arith(df: pd.DataFrame, f: detect.Finding) -> None:
+    """Close the evidence with the arithmetic from the row's hours to the table's kWh, so anyone can redo it from the
+    raw file: which days and clock hours, measured excess, the learned correction, and what an overlapping row took."""
+    hrs = np.asarray(f.hours, int)
+    if not len(hrs) or not getattr(f, "evidence", ""):
+        return
+    d = f.detail
+    days = len(np.unique(df["date"].to_numpy()[hrs]))
+    clock = _clock({int(h) for h in df["h"].to_numpy()[hrs]})
+    k = float(d.get("kwh_factor", 1.0))
+    measured = float(d["kwh_measured"]) if "kwh_measured" in d else float(d.get("kwh_pre_net", f.kwh))
+    pre = float(d.get("kwh_pre_net", f.kwh))
+    txt = f"; hesab: {days} gün × {clock} = {len(hrs)} saat, saatda orta +{_num(measured / len(hrs), 1)} → {_num(measured)} kVt·saat"
+    if abs(k - 1.0) >= 0.005:
+        txt += f", öyrənilmiş düzəliş × {_num(k, 2)} = {_num(pre)}"
+    sh = d.get("shared")
+    if sh and abs(f.kwh - pre) >= 0.5:
+        if f.part == "bütün gün":
+            txt += (f"; {' və '.join(sh['parts'])} sətirləri ilə ortaq {sh['hours']} saatda burada yalnız saatda "
+                    f"≤ {_num(sh['level'], 1)} sayılıb, artığı o sətirlərdədir → {_num(f.kwh)}")
+        elif sh.get("level") is not None:
+            txt += (f"; bütün gün sətri ilə ortaq {sh['hours']} saatda saatda ≤ {_num(sh['level'], 1)} orada sayılıb, "
+                    f"burada yalnız artığı → {_num(f.kwh)}")
+    f.evidence += txt
 
 
 def _net_overlaps(out: list[detect.Finding], mode: int, floor: float = 0.0) -> list[detect.Finding]:
@@ -120,11 +167,10 @@ def _net_overlaps(out: list[detect.Finding], mode: int, floor: float = 0.0) -> l
         a.kwh = float(ae.sum())
         a.detail["overlap_net"] = mode
         others = list({id(g): g for hs in shared.values() for g, _ in hs}.values())
-        names = " və ".join(sorted({g.part for g in others}))
-        a.evidence += f"; {names} sətirləri ilə ortaq saatlar cəmdə bir dəfə sayılıb"
-        if mode == 2:
-            for g in others:
-                g.evidence += "; bütün gün sətri ilə ortaq saatlarda yalnız onun səviyyəsindən artığı sayılıb"
+        a.detail["shared"] = dict(hours=int(m.sum()), level=round(level, 1), parts=sorted({g.part for g in others}))
+        for g in others:
+            n = len(set(np.asarray(g.hours, int).tolist()) & set(ah.tolist()))
+            g.detail["shared"] = dict(hours=int(n), level=round(level, 1) if mode == 2 else None, parts=["bütün gün"])
     for g in out:
         if g.part != "bütün gün":
             g.kwh = float(np.asarray(g.excess_by_hour, float).sum())

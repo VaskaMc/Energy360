@@ -103,7 +103,7 @@ energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release)
   `node brand/social/src/render.mjs` writes brand/social/*.png and web/app/{opengraph,twitter}-image.png. Redone 10 Dec
   (the 8 Dec image had the old domain and League Spartan).
 - **Final dataset, 10 Dec (Dataset_2025_ENERGY_AI_HACKATHON_v3.xlsx, same brief):** the submitted table is the live
-  site's own "Yekun Excel" (model rf5, see below): 16 rows, 63 726 kWh. Copy in `~/Desktop/Energy360-təhvil/`
+  site's own "Yekun Excel" (model rf6, see below): 16 rows, 63 726 kWh. Copy in `~/Desktop/Energy360-təhvil/`
   on Artoghrul's Mac (the 13:28 rf2 table, 17 rows, is in its subfolder `evvelki-17-setir-1328`).
   After the mentor's review (14:30) two engine fixes went in:
   1. Evidence numbers are computed from each row's final hours (`e360/classify.py`). A row relabelled upstream kept its
@@ -117,7 +117,12 @@ energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release)
   3. The mentor recomputed row 1 from the raw file ((actual − expected) × hours). The learned kWh calibration
      (`e360/rowcheck.py`, ×0.5–2) made the kWh not follow from the evidence (7–14 March: 35 × 50 h ≈ 1 750, table 3 493).
      Bench without it: kWh ±30 % 0.689 → 0.642, so it stays, and where the factor is ≠ 1 the evidence now says
-     "cədvəldəki kVt·saat = ölçülən X × k (sintetik illərdə öyrənilmiş kVt·saat düzəlişi)". Switch: `row_cal`. Model rf5.
+     "cədvəldəki kVt·saat = ölçülən X × k (sintetik illərdə öyrənilmiş kVt·saat düzəlişi)". Switch: `row_cal`.
+  4. Mentor, 14:54: the evidence itself must show which hours a row covers, how it reaches its kWh, and that rows over
+     the same weeks do not share volume (the brief: rows that repeat or split one finding are merged and their kWh
+     summed). Every row's evidence now ends with `_arith` (`e360/run.py`): "hesab: N gün × 08:00–17:59 = H saat,
+     saatda orta +x → measured kVt·saat, öyrənilmiş düzəliş × k = …; [ortaq saatlar: who keeps what] → table kWh".
+     Text only, the bench is unchanged. Model rf6.
   Also: the non-working-day cause no longer quotes "2–6 növbətçi" (v3 says 3–9), default area 27 900 m² (v3 file;
   the brief says 18 600). Organisers (14:40): floors and rooms are not in the v3 file, use 12 floors × 55 rooms
   (already the defaults). For the deck, the mentor asks for v3's 27 900 m², 2 400 staff, 1 988 289.76 kWh a year. A hand-reviewed table was made first and set aside: the team decided the file must be exactly
