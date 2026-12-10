@@ -43,9 +43,12 @@ def check(df, pred, out: list, p: dict) -> list:
         f.detail["p_real"] = round(float(pr), 3)
         if pr < m["tau"]:
             continue
-        k = float(np.clip(k, 0.5, 2.0))  # a correction, not a new number
+        k = float(np.clip(k, 0.5, 2.0)) if p.get("row_cal", 1.0) else 1.0  # a correction, not a new number
         f.detail["kwh_measured"] = round(float(f.kwh), 1)
         f.detail["kwh_factor"] = round(k, 3)
+        if abs(k - 1.0) >= 0.02 and getattr(f, "evidence", ""):  # the table's kWh must follow from the evidence
+            f.evidence += (f"; cədvəldəki kVt·saat = ölçülən {f.kwh:,.0f} × {k:.2f}".replace(",", " ").replace(".", ",")
+                           + " (sintetik illərdə öyrənilmiş kVt·saat düzəlişi)")
         f.kwh = float(f.kwh) * k
         f.excess_by_hour = np.asarray(f.excess_by_hour, float) * k
         kept.append(f)
