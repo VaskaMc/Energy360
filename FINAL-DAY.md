@@ -16,6 +16,9 @@ Everything below uses https://energy360.artoghrul.com (or the desktop app if the
 
 ## Before 12:00
 
+- [ ] **No pushes to `main` from 12:00 to 16:00.** Every push deploys, and a deploy restarts the app for a few
+      seconds (an upload in progress would be lost). Pages now ride out a restart (they retry), but do not test it on the day.
+
 - [ ] Laptops charged; two laptops on the site, logged in as **Baş mühəndis** (role menu, bottom left).
 - [ ] The desktop app **v1.2.1** installed on one laptop as a backup (GitHub release v1.2.1: Windows zip, macOS dmg).
 - [ ] A USB stick.

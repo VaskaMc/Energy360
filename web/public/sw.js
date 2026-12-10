@@ -1,7 +1,8 @@
 /* Energy360 service worker: makes the installed app open fast and open offline, and never keeps an old build.
  *
  *  /_next/static/*, icons      cache first (file names carry a content hash, so a cached file is never stale)
- *  pages and their RSC data    network first, revalidated with the server every time; the cache answers offline only
+ *  pages and their RSC data    network first, revalidated with the server every time; the cache answers offline
+ *                              and while the app restarts (502-504 from nginx)
  *  /api/*, /_deploy, /classic   never touched: live data and the deploy hook always go straight to the server
  *  /downloads/*                never touched: the app installers (100 MB) must not fill the cache
  *
@@ -10,7 +11,7 @@
 
 const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 const CACHE = "e360-" + VERSION;
-const PAGES = ["/", "/portfolio/", "/forecast/", "/savings/", "/models/", "/assistant/"];
+const PAGES = ["/", "/review/", "/live/", "/portfolio/", "/forecast/", "/savings/", "/models/", "/assistant/", "/download/"];
 const ASSETS = ["/manifest.webmanifest", "/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png"];
 const BYPASS = /^\/(api|_deploy|classic|docs|redoc|openapi\.json|downloads)(\/|$)/;
 const IMMUTABLE = /^\/(_next\/static\/|icons\/|icon\.svg|apple-icon\.png|favicon\.ico)/;
@@ -87,6 +88,12 @@ async function networkFirst(req) {
         ? await fetch(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "manual" })
         : await fetch(req, { cache: "no-cache" });
     if (res.ok && res.type === "basic") cache.put(req, res.clone());
+    // 502-504: the proxy is up but the app is restarting (a deploy, an OS update; a few seconds). The cached page
+    // opens instead of nginx's error page, and its API reads retry until the app answers (lib/api.ts).
+    if (res.status >= 502 && res.status <= 504) {
+      const hit = (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true }));
+      if (hit) return hit;
+    }
     return res;
   } catch (err) {
     const hit = (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true }));

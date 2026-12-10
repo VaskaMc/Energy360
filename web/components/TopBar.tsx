@@ -9,6 +9,7 @@ import { dateTime, num } from "@/lib/format";
 import { cx } from "./ui";
 import { UploadDialog } from "./UploadDialog";
 import { Logo } from "./Logo";
+import { useApps } from "./Downloads";
 
 const NAV = [
   { href: "/", label: "Tapıntılar" },
@@ -78,6 +79,9 @@ function UploadIcon() {
 }
 
 export function TopBar() {
+  // "Yüklə" (the apps) only when this server offers them: not in the desktop app, not inside the Android app
+  const apps = useApps();
+  const nav = apps ? [...NAV, { href: "/download/", label: "Yüklə" }] : NAV;
   const path = usePathname();
   const { buildings, buildingId, setBuilding, setUploadOpen, uploadOpen, openUpload, me, episodes } = useApp();
   const canUpload = me && (me.role === "engineer" || me.role === "analyst");
@@ -214,7 +218,7 @@ export function TopBar() {
         )}
         <nav aria-label="Bölmələr" className="px-4">
           <ul className="space-y-1">
-            {NAV.map((n) => {
+            {nav.map((n) => {
               const active = isActive(n.href, path);
               const count = n.href === "/" && episodes.length ? episodes.length : null;
               return (
@@ -278,7 +282,7 @@ export function TopBar() {
         <div className="motion-fade">
         <nav aria-label="Bölmələr" className="px-page pt-4">
           <ul>
-            {NAV.map((n) => {
+            {nav.map((n) => {
               const active = isActive(n.href, path);
               return (
                 <li key={n.href} className="border-b border-line">

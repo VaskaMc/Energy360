@@ -30,6 +30,17 @@ async function send(url: string, init: RequestInit) {
   }
 }
 
+/** The proxy answers 502/504 (HTML, not our JSON) for the few seconds the app restarts: a deploy or an OS update.
+ *  Reads retry through that window (0.5 + 1 + 2 + 4 s) so a restart passes unnoticed. Writes are never retried. */
+async function read(url: string, init: RequestInit) {
+  for (let i = 0; ; i++) {
+    const res = await send(url, init);
+    const blink = (res.status === 502 || res.status === 503 || res.status === 504) && !(res.headers.get("content-type") ?? "").includes("json");
+    if (!blink || i === 4) return res;
+    await new Promise((r) => setTimeout(r, 500 * 2 ** i));
+  }
+}
+
 async function handle<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T;
   let code = "error";
@@ -49,7 +60,7 @@ async function handle<T>(res: Response): Promise<T> {
 }
 
 export async function get<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await send(API_BASE + path, { ...init, headers: { "X-User-Id": currentUser, ...(init?.headers ?? {}) } });
+  const res = await read(API_BASE + path, { ...init, headers: { "X-User-Id": currentUser, ...(init?.headers ?? {}) } });
   return handle<T>(res);
 }
 
@@ -82,7 +93,7 @@ export function fileUrl(path: string) {
 }
 
 export async function download(path: string, filename: string) {
-  const res = await send(API_BASE + path, { headers: { "X-User-Id": currentUser } });
+  const res = await read(API_BASE + path, { headers: { "X-User-Id": currentUser } });
   if (!res.ok) return handle(res);
   const blob = await res.blob();
   const a = document.createElement("a");

@@ -91,6 +91,11 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 - Server: Fermachi (Hetzner, 2 vCPU / 4 GB, shared). App `~/apps/energy360`, SQLite `~/apps/energy360-data/`, logs
   `~/apps/energy360-logs/{app,deploy}.log`. supervisor `energy360` on 127.0.0.1:8765, nginx + Let's Encrypt in front, uploads up to 25 MB.
 - `frontend/dist/demo_snapshot.js` (static demo data) is git-ignored; the server keeps its copy across deploys.
+- 502s seen on 10 Dec: Ubuntu unattended-upgrades restarted supervisor and nginx at 06:30 UTC (libc6 update; the timer
+  runs daily around 06:30 UTC = 10:30 Baku, not set to reboot), about 8 s of 502; and each deploy restarts the app (~2 s).
+  Since then GET requests in `web/lib/api.ts` retry nginx's HTML 502/503/504 for up to 7.5 s (writes never), and
+  `sw.js` serves the cached page instead of nginx's error page. Tested locally behind a proxy that answers 502 like nginx.
+- Download page `/download/` ("Yüklə" in the menu, only when the server has the files) + the home page section.
 - App downloads on the home page ("Proqramı endirin"): the repo is private, so GitHub release links 404 for visitors;
   the server serves the files itself from `~/apps/energy360-data/downloads/` (`backend/downloads.py`, only the three
   names in `FILES`; version from `downloads/VERSION`). Now v1.2.1. After a new release:
