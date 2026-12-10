@@ -31,7 +31,7 @@ EQ = {
 # class → (cause, equipment keys, action, fixability)
 CLASSES: dict[str, tuple[str, list[str], str, float]] = {
     "NONWORK_SETBACK": (
-        "Qeyri-iş günlərində HVAC/AHU həftəsonu (setback) rejiminə keçmir. Binada 2–6 növbətçi olsa da sərf iş günü gecəsindən yüksəkdir",
+        "Qeyri-iş günlərində HVAC/AHU həftəsonu (setback) rejiminə keçmir. Binada yalnız növbətçi heyət olsa da sərf iş günü gecəsindən yüksəkdir",
         ["ahu", "chiller"],
         "BMS-də qeyri-iş günü qrafikini və bayram təqvimini yoxlayın; Sentinel hər qeyri-iş gecəsi 02:00-da yükün setback səviyyəsinə düşdüyünü yoxlayır",
         0.9,

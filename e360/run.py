@@ -119,6 +119,12 @@ def _net_overlaps(out: list[detect.Finding], mode: int, floor: float = 0.0) -> l
         a.excess_by_hour = ae
         a.kwh = float(ae.sum())
         a.detail["overlap_net"] = mode
+        others = list({id(g): g for hs in shared.values() for g, _ in hs}.values())
+        names = " və ".join(sorted({g.part for g in others}))
+        a.evidence += f"; {names} sətirləri ilə ortaq saatlar cəmdə bir dəfə sayılıb"
+        if mode == 2:
+            for g in others:
+                g.evidence += "; bütün gün sətri ilə ortaq saatlarda yalnız onun səviyyəsindən artığı sayılıb"
     for g in out:
         if g.part != "bütün gün":
             g.kwh = float(np.asarray(g.excess_by_hour, float).sum())
