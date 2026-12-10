@@ -103,8 +103,20 @@ energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release)
   `node brand/social/src/render.mjs` writes brand/social/*.png and web/app/{opengraph,twitter}-image.png. Redone 10 Dec
   (the 8 Dec image had the old domain and League Spartan).
 - **Final dataset, 10 Dec (Dataset_2025_ENERGY_AI_HACKATHON_v3.xlsx, same brief):** the submitted table is the live
-  site's own "Yekun Excel" (analysis 13:28, model rf2): 17 rows, 63 794 kWh. Copy in `~/Desktop/Energy360-təhvil/`
-  on Artoghrul's Mac. A hand-reviewed table was made first and set aside: the team decided the file must be exactly
+  site's own "Yekun Excel" (analysis 14:47, model rf4): 16 rows, 63 726 kWh. Copy in `~/Desktop/Energy360-təhvil/`
+  on Artoghrul's Mac (the 13:28 rf2 table, 17 rows, is in its subfolder `evvelki-17-setir-1328`).
+  After the mentor's review (14:30) two engine fixes went in:
+  1. Evidence numbers are computed from each row's final hours (`e360/classify.py`). A row relabelled upstream kept its
+     earlier shape's means: the August working-hours row said "273 vs 232, 10 gün" (all-day means of 10 days) while the
+     row was 21 working days; it now says "731 vs 662, 21 gün". f.detail is left as it was (the learned steps read it).
+  2. `_net_overlaps` in `e360/run.py` (`detect.DEFAULTS["overlap_net"] = 2`): an all-day row and a part row over the
+     same weeks counted the shared hours twice. Now the all-day row keeps its own level there (median excess per hour on
+     its unshared hours) and the part row only what is above it; an all-day row with < floor outside the shared hours
+     is dropped and the part rows stay whole. Both rows say so in the evidence. Held-out bench 3.228 → 3.232 (found
+     0.795 → 0.793, kWh ±30 % 0.688 → 0.689, false rows 1.283 → 1.247); mode 1 (part row takes all) scored 3.216.
+  Also: the non-working-day cause no longer quotes "2–6 növbətçi" (v3 says 3–9), default area 27 900 m² (v3 file;
+  the brief says 18 600). Organisers (14:40): floors and rooms are not in the v3 file, use 12 floors × 55 rooms
+  (already the defaults). For the deck, the mentor asks for v3's 27 900 m², 2 400 staff, 1 988 289.76 kWh a year. A hand-reviewed table was made first and set aside: the team decided the file must be exactly
   what the ML produces; the engine was improved instead (next two entries) and every rule had to pass the bench.
 - **Learned row check (10 Dec, deployed):** `e360/rowcheck.py` + `e360/models/rowfilter.joblib` (trained by
   `ml/rowfilter.py` on the 1 200 synthetic train years): drops rows with P(real) < 0.01, calibrates kWh (×0.5–2).
