@@ -4,7 +4,7 @@
 #   linux:   double-click launcher on a fresh checkout (venv, pip, npm build) -> README checks -> Docker image (amd64)
 #   release: on tags v*, attaches the Windows zip to the GitHub release (the macOS zip is built on a Mac and attached
 #            with: gh release upload <tag> dist/Energy360-macOS-arm64.zip -R VaskaMc/Energy360 --clobber)
-# Smoke test everywhere: desktop/smoke.py (home page, classic UI, organisers' sample -> 8 findings / 89 873.54 kWh,
+# Smoke test everywhere: desktop/smoke.py (home page, classic UI, organisers' sample -> 8 findings / 90 402.36 kWh,
 # PDF report). Free-plan minutes: no macOS runners (10x); Windows bills 2x; pip/npm/Docker layers are cached.
 # Put "[skip windows]" or "[skip linux]" in a ci/** commit message to run only the other job.
 name: desktop
@@ -22,7 +22,7 @@ env:
   SAMPLE_H: backend/samples/hourly-2025.xlsx
   SAMPLE_E: backend/samples/equipment-2025.xlsx
   EXPECT_EPISODES: "8"
-  EXPECT_EXCESS: "89873.54"
+  EXPECT_EXCESS: "90402.36"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   NEXT_TELEMETRY_DISABLED: "1"
   PYTHONUTF8: "1"

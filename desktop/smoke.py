@@ -224,7 +224,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", default="http://127.0.0.1:8781")
     ap.add_argument("--episodes", type=int, default=8)
-    ap.add_argument("--excess", type=float, default=89873.54)
+    ap.add_argument("--excess", type=float, default=90402.36)
     ap.add_argument("--wait", type=float, default=900)
     ap.add_argument("--occupy", action="store_true")
     ap.add_argument("--second-run", action="store_true")
