@@ -1,4 +1,4 @@
-# Builds the Energy360 Android app (mobile/: Capacitor shell around https://energy360.artoghrul.com)
+# Builds the Energy360 Android app (mobile/: Capacitor shell around https://energy360.dev)
 # and smoke-tests it on an emulator. Download the APK from the run page, or:
 #   gh run download <run-id> -R VaskaMc/Energy360 -n Energy360-debug
 # On a v* tag the APK is also attached to the GitHub Release of that tag, if one exists.

@@ -4,7 +4,7 @@
   "webDir": "www",
   "backgroundColor": "#08141a",
   "server": {
-    "url": "https://energy360.artoghrul.com",
+    "url": "https://energy360.dev",
     "androidScheme": "https",
     "errorPath": "index.html"
   },

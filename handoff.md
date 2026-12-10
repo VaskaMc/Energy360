@@ -82,7 +82,7 @@ Damaged-file test (header moved down 2 rows, 5 hours deleted, 1 duplicated): V2 
 which the deploy workflow posts to). nginx: `/etc/nginx/sites-available/energy360` serves all three, `www.energy360.dev` → 301
 `energy360.dev`; one Let's Encrypt certificate `energy360` for the four names, renewed by certbot's timer. DNS: Cloudflare,
 **DNS only** (grey cloud; the certificate check needs it). Script that added the domain: `~/energy360-dev-domain.sh` on the server.
-The Android app (`mobile/`) still opens energy360.artoghrul.com: keep that name until a new APK is built with the new URL. **Every push to `main` deploys itself.**
+energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release) opens it. The APK on the download page opens energy360.dev. **Every push to `main` deploys itself.**
 
 - How: `.github/workflows/deploy.yml` packs the commit and POSTs it with a GitHub OIDC token to `/_deploy`. The server
   (`deploy/receiver.py`, running as `energy360-deployer`) accepts only tokens GitHub signed for `VaskaMc/Energy360` on
@@ -343,7 +343,7 @@ Plan: https://claude.ai/artifact/2JyvjevuirJFdtLEdiZi2L. The product says what i
 - **In the app:** `web/components/Logo.tsx` (Simple wordmark in the top bar, generated from `brand/`; colours from
   `--buta` and `--mercan`, so it follows the theme), `web/app/favicon.ico`, `icon.svg`, `apple-icon.png`,
   `opengraph-image.png` + `twitter-image.png` (with `.alt.txt`), `manifest.ts`, `public/icons/`. `layout.tsx` now sets
-  `metadataBase` (https://energy360.artoghrul.com), Open Graph / Twitter text, and theme-color per scheme.
+  `metadataBase` (now https://energy360.dev), Open Graph / Twitter text, and theme-color per scheme.
 - The OG image's facade strip is a screenshot of the live app's real facade (demo building), not a drawing.
 - Motion (a4ed656, 2026-12-07): facade dusk intro, count-up numerals, drawn hairlines/chart lines, rising rows, sliding
   drawer, flashing replay alerts; everything is off under `prefers-reduced-motion`.

@@ -8,7 +8,7 @@ import { inflateSync } from "node:zlib";
 
 const APK = process.argv[2] ?? "Energy360-debug.apk";
 const PKG = "az.energy360.app";
-const SITE = "https://energy360.artoghrul.com";
+const SITE = "https://energy360.dev";
 const OFFLINE_PAGE = "https://localhost/index.html";
 const OUT = "smoke";
 const NIGHT = [0x08, 0x14, 0x1a];

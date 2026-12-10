@@ -2,7 +2,7 @@
 
 Binaların saatlıq elektrik sərfiyyatını təhlil edən lokal mühəndis paneli. Aktiv model: Detector V2-nin sızmasız OOF bazası + `e360` tapıntı mühərriki (dözümlü Excel oxuyucu, dövr seqmentasiyası, səbəb sinifləri); maliyyə simulyatoru Scenario V4-dür. `ENERGY360_DETECTOR=v2` əvvəlki Detector V2-yə qaytarır. Detector V3 və V4 ayrıca təcrübələrdir. Son vəziyyət və növbəti addımlar: [handoff.md](handoff.md).
 
-Canlı versiya: https://energy360.dev (köhnə ünvan https://energy360.artoghrul.com da işləyir) (faylınız yoxdursa, "Demo məlumatını yüklə" düyməsi təşkilatçıların 2025 faylını təhlil edir).
+Canlı versiya: https://energy360.dev (faylınız yoxdursa, "Demo məlumatını yüklə" düyməsi təşkilatçıların 2025 faylını təhlil edir).
 
 **Final günü (11 dekabr, 12:00–16:00):** addım-addım plan [FINAL-DAY.md](FINAL-DAY.md)-dədir. Təhvil veriləcək cədvəl **Yoxlama** səhifəsindən çıxır: hər sətrin qrafiki, dövrü daraltmaq, kVt·saatı datadan hesablamaq, namizədlər (qısa piklər, səhər tez başlama, axşam uzanma), rədd etmək və **Yekun Excel / CSV** (rəsmi 7 sütun, ən çox 25 sətir).
 

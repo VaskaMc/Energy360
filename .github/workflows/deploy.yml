@@ -1,4 +1,4 @@
-# Every push to main goes live at https://energy360.dev and https://energy360.artoghrul.com (Fermachi server).
+# Every push to main goes live at https://energy360.dev (Fermachi server).
 # No secrets: the job sends a GitHub OIDC token, and the server (deploy/receiver.py) accepts it only if
 # GitHub signed it for VaskaMc/Energy360 on refs/heads/main. The server builds, import-checks,
 # restarts, and rolls back by itself if the new version does not answer.
