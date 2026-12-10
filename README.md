@@ -83,6 +83,7 @@ Hər fayl üçün `<ad>_findings.xlsx` (veb tətbiqin ixracı ilə eyni rəsmi 7
 | `python -m ml.dryrun --n 10 --url http://127.0.0.1:8765` | final məşqi: görünməmiş illər təşkilatçı formatında API-dən keçir, jüri qaydaları ilə qiymətləndirilir |
 | `python -m backend.check_review hourly.xlsx equipment.xlsx` | Yoxlama: sətir düzəlişi, rədd, əlavə sətir, namizəd, jüri qaydaları, yekun Excel/CSV |
 | `python -m backend.check_telegram` | Telegram botu (saxta Telegram ilə, oflayn): qoşulma, siqnal, düymə ilə qərar |
+| `python -m backend.check_assistant_access hourly.xlsx equipment.xlsx` | Köməkçi rolun icazəsindən kənara çıxmır: başqa binanın təhlili 403, 41 hücum sualı (az/ru/en, prompt injection) heç bir gizli məlumat açmır, adi suallar cavablanır |
 | `python -m ml.drill make --out <qovluq>` / `python -m ml.drill score <cavab.json> <cədvəl.xlsx>` | məşq faylları gizli cavablarla və cədvəlin jüri qaydaları ilə qiymətləndirilməsi |
 
 Dəqiqlik (sintetik və 322 real bina üzərində əkilmiş itki testi): [ml/README.md](ml/README.md).

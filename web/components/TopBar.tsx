@@ -15,6 +15,7 @@ const NAV = [
   { href: "/", label: "Tapıntılar" },
   { href: "/review/", label: "Yoxlama" },
   { href: "/live/", label: "Canlı" },
+  { href: "/building/", label: "Bina" },
   { href: "/portfolio/", label: "Portfel" },
   { href: "/forecast/", label: "Proqnoz" },
   { href: "/savings/", label: "Qənaət" },
@@ -485,7 +486,7 @@ function AccountMenu({ side = false }: { side?: boolean }) {
                 Model <span className="text-ink-3">{summary.model_version}</span>
               </p>
               <p>
-                Fayl <span className="font-mono text-ink-3">{summary.sha256.slice(0, 12)}</span> · {num(summary.series.length)} saat
+                {num(summary.series.length)} saat
               </p>
               {(me.role === "engineer" || me.role === "analyst") && analysisId && (
                 <p className="pt-1">

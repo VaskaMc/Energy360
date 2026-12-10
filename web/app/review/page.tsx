@@ -176,8 +176,8 @@ export default function ReviewPage() {
   return (
     <div>
       <PageHeader
-        title="Yoxlama."
-        sub="Təhvildən əvvəl cədvəli yoxlayın: hər sətrin qrafikinə baxın, lazım olsa dövrü, günün hissəsini və kVt·saatı düzəldin, namizədləri əlavə edin. Yekun Excel bu səhifədəki cədvəldir."
+        title="Yoxlama"
+        sub="Təhvil veriləcək cədvəl. Hər sətri qrafiklə yoxlayın, lazım olsa düzəldin; Yekun Excel buradan çıxır."
       />
 
       {error && (
@@ -226,6 +226,7 @@ export default function ReviewPage() {
                 )}
               </div>
             </div>
+            {(errors.length > 0 || warns.length > 0) && (
             <ul className="mt-5 space-y-2 text-[15px]">
               {errors.map((c, i) => (
                 <li key={`e${i}`} className="flex gap-3 text-ink">
@@ -239,13 +240,8 @@ export default function ReviewPage() {
                   {c.text}
                 </li>
               ))}
-              {!errors.length && !warns.length && (
-                <li className="flex gap-3 text-ink-3">
-                  <span className="mt-[7px] h-[7px] w-[7px] shrink-0 rounded-full bg-ok" aria-hidden />
-                  Jüri qaydaları ödənir: ən çox {rv.max_rows} sətir, hər sətirdə sübut, günün hissəsi icazəli variantlardandır.
-                </li>
-              )}
             </ul>
+            )}
           </section>
 
           {/* the rows */}

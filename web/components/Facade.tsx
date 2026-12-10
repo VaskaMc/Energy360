@@ -12,7 +12,7 @@ import { useInView, useProgress } from "@/lib/motion";
 
 const WEEKS = 52;
 const HOURS = 24;
-const MONTHS = ["YAN", "FEV", "MAR", "APR", "MAY", "İYN", "İYL", "AVQ", "SEN", "OKT", "NOY", "DEK"];
+const MONTHS = ["Yan", "Fev", "Mar", "Apr", "May", "İyn", "İyl", "Avq", "Sen", "Okt", "Noy", "Dek"];
 
 export interface FacadeCell {
   w: number;
@@ -200,7 +200,7 @@ export function Facade({
     <div ref={wrap} className="relative w-full select-none" style={{ height }}>
       {width > 0 && (
         <>
-          <div className="eyebrow absolute left-0 top-0 flex flex-col justify-between text-[10px] text-ink-4" style={{ height: gridH, width: axisW - 8 }} aria-hidden>
+          <div className="eyebrow absolute left-0 top-0 flex flex-col justify-between text-ink-4" style={{ height: gridH, width: axisW - 8 }} aria-hidden>
             <span>00</span>
             <span>06</span>
             <span>12</span>
@@ -224,7 +224,7 @@ export function Facade({
           />
           <div className="absolute bottom-0 text-[10px] text-ink-4" style={{ left: axisW, width: gridW, height: axisH - 6 }} aria-hidden>
             {monthCols.filter((_, i) => i % monthEvery === 0).map((m) => (
-              <span key={m.label} className="eyebrow absolute top-0 text-[10px]" style={{ left: m.w * (cw + gap) }}>
+              <span key={m.label} className="eyebrow absolute top-0" style={{ left: m.w * (cw + gap) }}>
                 {m.label}
               </span>
             ))}

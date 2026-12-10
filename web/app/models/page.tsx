@@ -82,8 +82,8 @@ export default function ModelsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Öz modelinizi gətirin."
-        sub="Bütün modellər eyni binanın, anomaliya olmayan eyni saatları üzərində yoxlanılır. Ən dəqiqini seçib tapıntıları onunla yenidən hesablayın."
+        title="Modellər"
+        sub="Hamısı eyni binanın anomaliyasız saatlarında yoxlanılır; ən dəqiqi ilə tapıntıları yenidən hesablamaq olar."
       />
 
       {missing && <Notice tone="info">Model müqayisəsi xidməti bu serverdə hələ aktiv deyil.</Notice>}

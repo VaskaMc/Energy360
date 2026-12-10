@@ -14,11 +14,11 @@ type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: "sm" | "md";
 };
 
-/** Hairline frame that fills on hover, spaced capitals. "primary" is the one solid plate a screen may have.
+/** Hairline frame that fills on hover. "primary" is the one solid plate a screen may have.
  *  buttonClass gives a link the same look (a download, say). */
 export function buttonClass(variant: BtnProps["variant"] = "secondary", size: BtnProps["size"] = "md", className?: string) {
   return cx(
-    "eyebrow inline-flex items-center justify-center gap-2.5 whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex items-center justify-center gap-2.5 whitespace-nowrap text-[14px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
     size === "md" ? "h-11 px-6" : "hit h-9 px-4",
     variant === "primary" && "bg-fill text-fill-text hover:opacity-90",
     variant === "secondary" && "border border-line-strong text-ink hover:border-fill hover:bg-fill hover:text-fill-text",
@@ -45,11 +45,11 @@ export function PageHeader({ title, sub, right }: { title: React.ReactNode; sub?
   return (
     <header className="mb-10 flex flex-wrap items-end justify-between gap-6 md:mb-12">
       <div className="min-w-0">
-        <h1 className="display motion-rise text-[40px] text-ink sm:text-[44px] md:text-[56px]" style={{ animationDelay: "120ms" }}>
+        <h1 className="display text-[34px] text-ink sm:text-[40px]">
           {title}
         </h1>
         {sub && (
-          <div className="motion-rise mt-4 max-w-[820px] text-[17px] font-light leading-[1.5] text-ink-2 sm:text-[19px]" style={{ animationDelay: "260ms" }}>
+          <div className="mt-3 max-w-[820px] text-[16px] leading-[1.5] text-ink-2">
             {sub}
           </div>
         )}
@@ -166,7 +166,7 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cx("animate-pulse bg-sunken", className)} />;
 }
 
-/** Underlined text tabs in spaced capitals. */
+/** Underlined text tabs. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -185,7 +185,7 @@ export function Segmented<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            "eyebrow hit border-b pb-1.5 transition-colors",
+            "hit border-b pb-1.5 text-[15px] transition-colors",
             value === o.value ? "border-ink text-ink" : "border-transparent text-ink-4 hover:text-ink-2",
           )}
         >
@@ -211,18 +211,16 @@ export function Notice({ tone = "warn", children }: { tone?: "warn" | "info" | "
   );
 }
 
-/** The row of large thin numerals: "89 874 / kVt·saat artıq". Four across on wide screens, two on tablets,
- *  and on phones the label moves under its number so nothing collides. */
+/** A row of key figures: a plain label above each number. Four across on wide screens, two on tablets and phones. */
 export function StatStrip({
   items,
   size = "lg",
-  delay,
   label,
   className,
 }: {
   items: { node: React.ReactNode; label: [string, string] | string[]; waste?: boolean }[];
   size?: "lg" | "md";
-  /** [first, step] in ms for the rise-in; none = no motion */
+  /** kept for callers; content no longer animates in */
   delay?: [number, number];
   label?: string;
   className?: string;
@@ -233,33 +231,14 @@ export function StatStrip({
         <div
           key={i}
           className={cx(
-            "flex min-w-0 flex-col items-start gap-2 py-5 sm:flex-row sm:items-center sm:gap-3.5 sm:py-7 sm:pr-4",
-            delay && "motion-rise",
+            "flex min-w-0 flex-col gap-1.5 py-5 sm:py-6 sm:pr-4",
             i % 2 === 1 && "border-l border-line pl-4 sm:pl-6",
             i >= 2 && "border-t border-line lg:border-t-0",
             i === 2 && "lg:border-l lg:pl-6",
           )}
-          style={delay ? { animationDelay: `${delay[0] + i * delay[1]}ms` } : undefined}
         >
-          <span
-            className={cx(
-              "numeral whitespace-nowrap",
-              size === "lg" ? "text-[36px] sm:text-[44px] xl:text-[54px]" : "text-[34px] sm:text-[40px] xl:text-[50px]",
-              s.waste ? "text-mercan" : "text-ink",
-            )}
-          >
-            {s.node}
-          </span>
-          <span className="flex items-center gap-2.5 sm:gap-3.5">
-            <span className={cx("font-light text-mercan", size === "lg" ? "text-[22px] sm:text-[30px]" : "text-[22px] sm:text-[28px]")} aria-hidden>
-              /
-            </span>
-            <span className="eyebrow text-[10.5px] text-ink-3">
-              {s.label[0]}
-              <br />
-              {s.label[1]}
-            </span>
-          </span>
+          <span className="text-[13.5px] text-ink-3">{s.label.join(" ")}</span>
+          <span className={cx("numeral whitespace-nowrap", size === "lg" ? "text-[32px] sm:text-[38px]" : "text-[30px] sm:text-[34px]", s.waste ? "text-mercan" : "text-ink")}>{s.node}</span>
         </div>
       ))}
     </section>

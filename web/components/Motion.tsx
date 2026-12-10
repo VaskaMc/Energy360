@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useCountUp, useInView } from "@/lib/motion";
+import { useInView } from "@/lib/motion";
 import { num } from "@/lib/format";
 
 /** Rises into place the first time it is seen. `delay` in ms staggers siblings. */
@@ -14,13 +14,11 @@ export function Reveal({ children, delay = 0, className = "", as: Tag = "div" }:
   );
 }
 
-/** A number that counts up when it comes into view, in Azerbaijani format. */
-export function CountUp({ value, digits = 0, suffix = "", duration = 1400 }: { value: number; digits?: number; suffix?: string; duration?: number }) {
-  const [ref, seen] = useInView<HTMLSpanElement>(0.3);
-  const v = useCountUp(value, seen, duration);
+/** A number in Azerbaijani format. (It used to count up when seen; numbers now show at once.) */
+export function CountUp({ value, digits = 0, suffix = "" }: { value: number; digits?: number; suffix?: string; duration?: number }) {
   return (
-    <span ref={ref} className="num">
-      {num(v, digits)}
+    <span className="num">
+      {num(value, digits)}
       {suffix}
     </span>
   );

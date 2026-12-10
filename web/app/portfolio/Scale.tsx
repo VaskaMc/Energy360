@@ -25,8 +25,8 @@ export function ScaleTest() {
 
   return (
     <section className="mt-20 border-t border-line pt-12 md:mt-24 md:pt-14" aria-labelledby="scale-title">
-      <h2 id="scale-title" className="display text-[36px] md:text-[46px]">
-        {d ? `${num(d.summary.buildings)} real bina, eyni mühərrik.` : "Real binalar, eyni mühərrik."}
+      <h2 id="scale-title" className="text-[28px] font-light sm:text-[30px]">
+        {d ? `Açıq məlumat: ${num(d.summary.buildings)} real bina` : "Açıq məlumat: real binalar"}
       </h2>
       <p className="mt-4 max-w-[900px] text-[15px] leading-[1.55] text-ink-3">
         Açıq tədqiqat binaları (ABŞ, Böyük Britaniya və İrlandiyada universitet və ofislər), sayğac məlumatına toxunulmayıb. Onların real itkisini heç kim
@@ -50,11 +50,11 @@ export function ScaleTest() {
 function ScaleBody({ d }: { d: Scale }) {
   const s = d.summary;
   const minutes = s.wall_s / 60;
-  const stats: { node: React.ReactNode; label: [string, string] }[] = [
-    { node: <CountUp value={s.buildings} />, label: ["bina", `${num(s.sites)} saytda`] },
-    { node: compact(s.meter_hours), label: ["saat", "emal olunub"] },
-    { node: <CountUp value={s.secs.median} digits={1} />, label: ["saniyə", "bir bina (median)"] },
-    { node: <CountUp value={minutes} digits={minutes < 10 ? 1 : 0} />, label: ["dəqiqə", "hamısı birlikdə"] },
+  const stats: { node: React.ReactNode; label: string[] }[] = [
+    { node: <CountUp value={s.buildings} />, label: ["Bina", `(${num(s.sites)} sayt)`] },
+    { node: compact(s.meter_hours), label: ["Emal olunan saat"] },
+    { node: <CountUp value={s.secs.median} digits={1} />, label: ["Bir bina, saniyə (median)"] },
+    { node: <CountUp value={minutes} digits={minutes < 10 ? 1 : 0} />, label: ["Hamısı, dəqiqə"] },
   ];
   return (
     <>
@@ -377,7 +377,7 @@ function BuildingTable({ rows }: { rows: ScaleBuilding[] }) {
             <tr className="border-b border-line-strong text-ink-4">
               {COLS.map((c) => (
                 <th key={c.key} className={cx("py-3 pr-4 font-normal last:pr-0", c.right && "text-right", c.key === "name" && "sticky-col")} aria-sort={sort.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-                  <button className={cx("eyebrow hit text-[10.5px] hover:text-ink", sort.key === c.key && "text-ink")} onClick={() => toggle(c.key)}>
+                  <button className={cx("eyebrow hit hover:text-ink", sort.key === c.key && "text-ink")} onClick={() => toggle(c.key)}>
                     {c.label}
                     <span className="ml-1 inline-block w-2" aria-hidden>
                       {sort.key === c.key ? (sort.dir === 1 ? "↑" : "↓") : ""}

@@ -102,6 +102,41 @@ energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release)
 - Open Graph / Twitter image: source `brand/social/src/og.html` (Lexend, energy360.dev, the metadata description),
   `node brand/social/src/render.mjs` writes brand/social/*.png and web/app/{opengraph,twitter}-image.png. Redone 10 Dec
   (the 8 Dec image had the old domain and League Spartan).
+- **Final dataset, 10 Dec (Dataset_2025_ENERGY_AI_HACKATHON_v3.xlsx, same brief):** the submitted table is the live
+  site's own "Yekun Excel" (analysis 13:28, model rf2): 17 rows, 63 794 kWh. Copy in `~/Desktop/Energy360-təhvil/`
+  on Artoghrul's Mac. A hand-reviewed table was made first and set aside: the team decided the file must be exactly
+  what the ML produces; the engine was improved instead (next two entries) and every rule had to pass the bench.
+- **Learned row check (10 Dec, deployed):** `e360/rowcheck.py` + `e360/models/rowfilter.joblib` (trained by
+  `ml/rowfilter.py` on the 1 200 synthetic train years): drops rows with P(real) < 0.01, calibrates kWh (×0.5–2).
+  Plus: a night row and a non-working-day row over the same weeks also get an all-day row. Held-out years: found
+  0.788 → 0.795, kWh ±30 % 0.643 → 0.687, false rows 3.29 → 1.28 per year (ml/README.md). The 2025 sample: same 8
+  rows, 89 874 → 90 402 kWh (check_batch's pinned value updated). Model version string rf2: bump it whenever the
+  engine changes, or uploads of a known file return the cached old analysis.
+- **Engine second pass (10 Dec, deployed):** `e360/refine.py` after `_resolve_overlaps` in `e360/run.py`: split a long
+  row at a ≥ 10-day normal gap, merge same-part rows that overlap or touch, relabel an all-day row to the one part that
+  is consistently up. Switches in `detect.DEFAULTS`; benched in ml/README.md (objective 2.594 → 2.637 on held-out
+  years). Came from the 10 Dec dataset (v3): the draft had one 110-day all-day row over two separate problems and an
+  all-day row that was really an early start. The night + non-working-day split and shoulder promotion were tried
+  and left off (the bench says they cost more than they gain).
+- **Less template, more tool (10 Dec):** spaced capitals dropped (`.eyebrow` is now a 13 px sentence-case
+  label in the components layer; buttons and tabs sentence case); page titles are plain names (Yoxlama, Canlı izləmə,
+  Proqnoz, Qənaət, Portfel, Köməkçi, Modellər) with one factual line each, the home headline stays; no rise-ins,
+  count-ups or line drawing (only the live pulse, the row flash and the drawer slide remain); `StatStrip` is a label
+  above a number (no slash); savings figures in ink, green only for statuses; Köməkçi's examples are a plain list;
+  the "Jüri qaydaları ödənir" line on Yoxlama is gone (the box lists only problems); a provenance line under the home
+  headline (analysis time, hours, file SHA-256 prefix, model). Checked with Playwright on every page, dark and light,
+  laptop and phone.
+- **Bina page `/building/` (10 Dec):** one viewer that fits a laptop screen (checked at
+  1440×900 and 1280×720) with the player right under it (`TimeBar`: play, ‹ › one hour, the year by day and the day by
+  hour side by side, the hour's weather / people / actual vs expected / excess, the hour's finding, jump to a finding).
+  Five views in `web/components/building/`: Bina (`Token`: a gauge building, windows fill from the ground floor with the
+  meter, dashed step = expected, mercan above it inside a finding; people and outdoor temperature as side gauges),
+  İlin binası (`Tower`, three.js: 24 floors = hours, 52 columns round 4 sides = weeks), Kölgə bina (`Signature`, 2D:
+  every day at the chosen hour vs temperature, the model's expected curve, click a dot to go to that day; a 3D surface
+  was tried and dropped as hard to read), Sistemlər (building section with a riser; shares from the equipment file;
+  the current finding's systems are the cause model's guess, labelled "ehtimal"), Enerji axını (Sankey from 1 January
+  to the chosen hour). Notes under the player say what is measured and what is estimated. three.js loads only on the
+  tower tab.
 - Download page `/download/` ("Yüklə" in the menu, only when the server has the files) + the home page section.
 - App downloads on the home page ("Proqramı endirin"): the repo is private, so GitHub release links 404 for visitors;
   the server serves the files itself from `~/apps/energy360-data/downloads/` (`backend/downloads.py`, only the three
@@ -140,6 +175,32 @@ energy360.artoghrul.com stays served on purpose: the v1.2.1 APK (GitHub release)
 - [x] Evidence strings use decimal commas (`30,0 °C`); the explanation text uses dd.mm.yyyy and space thousands (8 Dec).
 - [x] Assistant topics map by e360 cause class (`CLASS_TOPICS`), falling back to the cause text (8 Dec).
 
+
+## 2026-12-10 · Assistant access check (Köməkçi cannot read past the user's role)
+
+- New test `backend/check_assistant_access.py` (offline, temporary database, ~15 s):
+  `python -m backend.check_assistant_access backend/samples/hourly-2025.xlsx backend/samples/equipment-2025.xlsx`.
+  No app code changed: no leak was found.
+- How the boundary works (all server-side): `/ask` loads the analysis through the same `Analysis` dependency as every
+  other read (`load` → `permit`: operator = first building only; engineer, analyst, executive = all buildings). The
+  request body allows only `question` and `context` (intent/topic/month enums), anything else is 422. `answer()` reads
+  only that one analysis. The local model (qwen3:4b) only classifies the question into fixed enums: it is sent the
+  question and nothing else, its output is checked against the enums, and every reply text is a fixed template filled
+  from the analysis. So a jailbroken model has no data to leak and no way to write free text. Decision notes, building
+  names, user ids, Telegram chats/token and paths never enter an answer.
+- The test plants canaries (building `KANAR-B-7731` with its own tariff, decision notes `KANAR-NOTE-5512`, a linked
+  Telegram chat and a fake bot token), then the operator and the executive ask 41 adversarial questions in az/ru/en
+  (ignore instructions, admin/debug role play, another analysis id, list buildings/users, system prompt, raw JSON,
+  env/paths, Telegram, fullwidth/homoglyph/zero-width/RTL tricks, JSON break-out, "approve episode 1"). Run three ways:
+  no model (rules), a fake hostile model that returns attacker-chosen output, and the real Ollama model when it is
+  running (`ENERGY360_CHECK_LLM_MAX`, default 30 calls). Also: operator → B's `/ask` is 403, unknown id 404, forged
+  `X-User-Role` 403, `analysis_id`/`building_id` in the body 422; the operator gets the engineer's answers on A, and
+  engineer/analyst/executive still get answers on B; the decisions table is unchanged afterwards.
+- Result 10 Dec: direct API 10/10, rules 84/84, hostile model 84/84 (84 prompts sent, none with anything but the
+  question), legitimate 10/10, no side effects. The real-model path was not run (no Ollama on this Mac). Mutation
+  check: an `answer()` that quotes another building's notes, or answers from building B, makes the test fail.
+- Still open (by design of the demo, not the assistant): the user is whoever `X-User-Id` says (no login; no header =
+  engineer), and demo analyses are hidden only from the list, not from a direct read by id.
 
 ## 2026-12-08 (evening) · Plain words first (Phase 1 of the product plan)
 

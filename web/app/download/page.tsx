@@ -11,7 +11,7 @@ export default function DownloadPage() {
   return (
     <div>
       <PageHeader
-        title="Proqramı yükləyin"
+        title="Proqram"
         sub={
           <>
             Energy360 kompüterdə internetsiz də işləyir: eyni mühərrik, eyni hesabatlar.

@@ -51,11 +51,11 @@ export default function ForecastPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Əvvəlcədən xəbər verin."
+        title="Proqnoz"
         sub={
           ew && ewItems.length > 0
-            ? `Energy360 ilin əvvəlindən bu binada işləsəydi, ${ewItems.length} itkidən ${ewAlerted.length} dənəsi barədə vaxtında xəbər verərdi və təxminən ${approx(ewSaved)} AZN qənaət olunardı.`
-            : "İtkini nə qədər tez tutmaq olardı, açıq problem hara gedir, gələn ay nə qədər enerji və pul lazım olacaq."
+            ? `İl ərzində ${ewItems.length} itkidən ${ewAlerted.length}-i vaxtında tutulardı: təxminən ${approx(ewSaved)} AZN qənaət.`
+            : "Erkən xəbərdarlıq və gələn 30 günün sərfi."
         }
       />
 
@@ -75,7 +75,7 @@ export default function ForecastPage() {
           {ewAlerted.length > 0 && (
             <div className="sm:text-right">
               <p className="text-[12.5px] text-ink-3">Vaxtında reaksiya ilə qənaət</p>
-              <p className="numeral text-[40px] text-ok"><CountUp value={ewSaved} suffix=" AZN" /></p>
+              <p className="numeral text-[36px] text-ink"><CountUp value={ewSaved} suffix=" AZN" /></p>
               <p className="mt-1 text-[12.5px] text-ink-3">
                 {ew?.avoidable_share != null && <>tapılan itkinin {num(ew.avoidable_share * 100)} %-i · </>}
                 {ewAlerted.length} / {ewItems.length} tapıntıda siqnal

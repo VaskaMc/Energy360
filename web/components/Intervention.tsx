@@ -189,7 +189,7 @@ export function InterventionSection({ detail, onSaved }: { detail: EpisodeDetail
               <select name="post_id" className="select w-full" defaultValue={last?.post_id ?? analysisId ?? ""}>
                 {analyses.map((a) => (
                   <option key={a.analysis_id} value={a.analysis_id}>
-                    {dateTime(a.created_at)} · {a.sha256.slice(0, 8)}
+                    {dateTime(a.created_at)}
                   </option>
                 ))}
               </select>

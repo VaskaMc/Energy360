@@ -67,26 +67,27 @@ export default function AssistantPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[820px] space-y-5">
+    <div className="max-w-[820px] space-y-5">
       <PageHeader
-        title="Binadan soruşun."
-        sub="Rəqəmləri server hesablayır, köməkçi yalnız izah edir. Sualı yerli model (Qwen) və ya qaydalar başa düşür: binanın məlumatı kənara çıxmır."
+        title="Köməkçi"
+        sub="Bu binanın rəqəmləri ilə cavab verir. Model yerlidir (Qwen): məlumat kənara çıxmır."
       />
       <Card className="min-h-[240px] p-5 sm:min-h-[360px] sm:p-6">
         {log.length === 0 && (
           <div>
-            <p className="mb-3 text-[13.5px] text-ink-3">Nümunə suallar</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="mb-2 text-[13.5px] text-ink-3">Məsələn:</p>
+            <ul className="divide-y divide-line border-y border-line">
               {SUGGEST.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => ask(s)}
-                  className="min-h-11 rounded-full border border-line-strong px-4 py-2 text-left text-[14px] text-ink-2 hover:bg-sunken hover:text-ink sm:min-h-0 sm:px-3.5 sm:py-1.5 sm:text-[13.5px]"
-                >
-                  {s}
-                </button>
+                <li key={s}>
+                  <button onClick={() => ask(s)} className="flex min-h-11 w-full items-center justify-between gap-4 py-2.5 text-left text-[15px] text-ink-2 hover:text-ink">
+                    {s}
+                    <span className="text-ink-4" aria-hidden>
+                      →
+                    </span>
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
         <div className="space-y-5">

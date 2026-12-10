@@ -71,7 +71,7 @@ one only when the chart is clear:
 
 ## 14:30 – 15:30 · Final table
 
-- [ ] The **Yekun cədvəl** box at the top of Yoxlama shows a green dot ("Jüri qaydaları ödənir"), no coral dot.
+- [ ] The **Yekun cədvəl** box at the top of Yoxlama lists no problems (no coral dot; when all rules are met it shows no list at all).
 - [ ] At most 25 rows.
 - [ ] **Yekun Excel** and **CSV** → open the Excel once: 7 columns, dates as 2025-MM-DD, one of the six part words.
 - [ ] **Tapıntılar → Audit PDF** as backup evidence (charts and numbers for every row).

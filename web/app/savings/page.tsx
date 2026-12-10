@@ -83,11 +83,11 @@ export default function SavingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Qənaəti sübut edin."
+        title="Qənaət"
         sub={
           nextYear > 0
-            ? `Heç nə düzəldilməsə, gələn il bu binada təxminən ${approx(nextYear * tariff)} AZN-lik itki təkrarlanacaq. Aşağıda: nə təsdiqlənib, nə düzəldilib, nə sayğacla ölçülüb.`
-            : "Hansı tapıntı təsdiqlənib, düzəldilib və sayğacla ölçülüb; düzəldilməsə gələn il nə qədər itki gözlənilir."
+            ? `Düzəldilməsə, gələn il təxminən ${approx(nextYear * tariff)} AZN itki təkrarlanacaq.`
+            : "Təsdiqlənən, düzəldilən və sayğacla ölçülən qənaət."
         }
       />
 
@@ -132,7 +132,7 @@ export default function SavingsPage() {
           <div className="mt-7 grid gap-8 md:grid-cols-[1.3fr_1fr]">
             <div>
               <p className="text-[13px] font-medium text-ink-3">Sifarişçinin illik xalis faydası (2-ci ildən)</p>
-              <p className="numeral mt-3 text-[44px] text-ok sm:text-[64px]"><CountUp value={r.recurring_net_azn} suffix=" AZN" /></p>
+              <p className="numeral mt-3 text-[40px] text-ink sm:text-[48px]"><CountUp value={r.recurring_net_azn} suffix=" AZN" /></p>
               <p className="mt-3 text-[14.5px] text-ink-2">
                 {num(o.building_count)} bina üzrə ildə <span className="num font-medium text-ink">{kwh(r.annual_kwh_per_building * o.building_count)}</span>{" "}
                 qənaət ({azn(r.gross_azn)}). Birinci il inteqrasiya xərci ilə xalis fayda <span className="num font-medium text-ink">{azn(r.first_year_net_azn)}</span>
@@ -165,7 +165,7 @@ export default function SavingsPage() {
                 <dt className="text-ink-3">Qənaətin bölgüsü</dt>
                 <dd className="mt-1.5">
                   <div className="flex h-2.5 overflow-hidden rounded-full bg-sunken">
-                    <div className="bg-ok" style={{ width: `${(r.recurring_net_azn / Math.max(r.gross_azn, 1)) * 100}%` }} />
+                    <div className="bg-ink-2" style={{ width: `${(r.recurring_net_azn / Math.max(r.gross_azn, 1)) * 100}%` }} />
                     <div className="bg-accent/60" style={{ width: `${(r.fee_azn / Math.max(r.gross_azn, 1)) * 100}%` }} />
                   </div>
                   <p className="mt-1.5 flex justify-between text-[12.5px] text-ink-3">
@@ -203,7 +203,7 @@ export default function SavingsPage() {
                     ))}
                   <li className="flex items-baseline justify-between gap-4 py-2 font-medium">
                     <span className="text-ink">Qənaət</span>
-                    <span className="num whitespace-nowrap text-ok">
+                    <span className="num whitespace-nowrap text-ink">
                       {kwh(r.annual_kwh_per_building)} · {azn(r.annual_kwh_per_building * tariff)}
                     </span>
                   </li>

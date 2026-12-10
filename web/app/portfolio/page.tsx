@@ -66,8 +66,8 @@ export default function PortfolioPage() {
   return (
     <div>
       <PageHeader
-        title="Mühəndis əvvəlcə hara getsin?"
-        sub="Hər binanın son təhlili bir sətirdə, hələ həll olunmamış itkinin illik dəyərinə görə sıralanıb. Sətrə klikləyin: həmin binanın tapıntıları açılır."
+        title="Portfel"
+        sub="Binalar həll olunmamış itkinin illik dəyərinə görə sıralanıb."
       />
 
       {state === "missing" && <Notice tone="info">Portfel xidməti bu serverdə hələ aktiv deyil.</Notice>}
@@ -98,21 +98,21 @@ export default function PortfolioPage() {
             size="md"
             delay={[200, 90]}
             items={[
-              { node: <CountUp value={t.open_azn_year} />, label: ["AZN / il", "açıq itki"], waste: true },
-              { node: <CountUp value={t.excess_kwh} />, label: ["kVt·saat", "artıq"] },
-              { node: <CountUp value={t.open_findings} />, label: ["tapıntı", `${num(t.findings)}-dən açıq`] },
-              { node: t.excess_pct != null ? <CountUp value={t.excess_pct} digits={1} suffix=" %" /> : "–", label: ["sərfiyyatın", "artıq payı"] },
+              { node: <CountUp value={t.open_azn_year} />, label: ["Açıq itki, AZN/il"], waste: true },
+              { node: <CountUp value={t.excess_kwh} />, label: ["Artıq sərf, kVt·saat"] },
+              { node: <CountUp value={t.open_findings} />, label: [`Açıq tapıntı (${num(t.findings)}-dən)`] },
+              { node: t.excess_pct != null ? <CountUp value={t.excess_pct} digits={1} suffix=" %" /> : "–", label: ["Artıq sərfin payı"] },
             ]}
           />
 
           <div className={cx(GRID, "mt-8 hidden border-b border-line-strong pb-3 text-ink-4 md:grid")} aria-hidden>
-            <span className="eyebrow text-[10.5px]">№</span>
-            <span className="eyebrow text-[10.5px]">Bina</span>
-            <span className="eyebrow text-[10.5px]">Birinci iş</span>
-            <span className="eyebrow text-right text-[10.5px]">Açıq / cəmi</span>
-            <span className="eyebrow text-[10.5px]">Günün hissəsi</span>
-            <span className="eyebrow text-right text-[10.5px]">kVt·saat</span>
-            <span className="eyebrow text-right text-[10.5px]">AZN / il, açıq</span>
+            <span className="eyebrow">№</span>
+            <span className="eyebrow">Bina</span>
+            <span className="eyebrow">Birinci iş</span>
+            <span className="eyebrow text-right">Açıq / cəmi</span>
+            <span className="eyebrow">Günün hissəsi</span>
+            <span className="eyebrow text-right">kVt·saat</span>
+            <span className="eyebrow text-right">AZN / il, açıq</span>
           </div>
 
           <ol className="mt-4 md:mt-0" aria-label="Binalar, birinci iş yuxarıda">

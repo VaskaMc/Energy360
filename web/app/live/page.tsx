@@ -188,8 +188,8 @@ export default function LivePage() {
   return (
     <div>
       <PageHeader
-        title="Canlı rejim."
-        sub="Sanki sayğac məlumatı indi göndərir: Energy360 hər saat yalnız keçmişi görür və itki başlayanda xəbər verir. Bu, simulyasiyadır: yüklənmiş il saat-saat oynadılır."
+        title="Canlı izləmə"
+        sub="Yüklənmiş il saat-saat oynadılır: model yalnız keçmişi görür və itki başlayanda xəbər verir."
       />
 
       {err && <Notice tone="error">{err}</Notice>}

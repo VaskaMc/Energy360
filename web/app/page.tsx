@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { download, get } from "@/lib/api";
 import { causeTitle, statusOf, type StatusKey } from "@/lib/causes";
-import { approx, azn, day, ewReason, num, pct, period } from "@/lib/format";
+import { approx, azn, dateTime, day, ewReason, num, pct, period } from "@/lib/format";
 import { isChronic } from "@/lib/series";
 import { useApp } from "@/lib/store";
 import type { EarlyWarning, Episode, Hour } from "@/lib/types";
@@ -60,7 +60,7 @@ export default function FindingsPage() {
     return (
       <>
         <Empty
-          title="Görünməyən itkini tapın."
+          title="Hələ təhlil yoxdur"
           body="Binanın saatlıq sayğac faylını yükləyin. Energy360 kölgə binanı qurur, artıq sərfiyyatı tapır, səbəbini və dəyərini göstərir."
           action={
             me && (me.role === "engineer" || me.role === "analyst") ? (
@@ -89,6 +89,7 @@ export default function FindingsPage() {
     rejected: sorted.filter((e) => statusOf(e) === "rejected").length,
   };
   const opened = sorted.find((e) => e.ep_id === open) ?? null;
+  const meta = analyses.find((a) => a.analysis_id === analysisId);
 
   return (
     <div>
@@ -117,7 +118,12 @@ export default function FindingsPage() {
             {sorted.length > 3 && <>; ən böyük üçü itkinin {pct(top3 / summary.excess_kwh, 0)}-ni verir</>}.
           </p>
         )}
-        {analyses.find((a) => a.analysis_id === analysisId)?.sample && (me?.role === "engineer" || me?.role === "analyst") && (
+        {meta && (
+          <p className="mt-4 text-[13px] text-ink-4">
+            Təhlil: {dateTime(meta.created_at)} · {num(summary.series.length)} saat
+          </p>
+        )}
+        {meta?.sample && (me?.role === "engineer" || me?.role === "analyst") && (
           <p className="mt-4 text-[15px] text-ink-3">
             Bu, demo məlumatıdır: təşkilatçıların 2025 faylı.{" "}
             <button
@@ -369,7 +375,7 @@ function FacadeSection({
         <div className="ml-auto text-right">
           <p className="eyebrow text-ink-4">Siqnallar · vaxtında reaksiya ilə qənaət</p>
           <p className="mt-1 text-[18px] font-light">
-            <span className="num">{fired.filter((f) => f.causal).length}</span> <span className="text-ink-4">/</span> <span className="num text-ok">{azn(saved)}</span>
+            <span className="num">{fired.filter((f) => f.causal).length}</span> <span className="text-ink-4">/</span> <span className="num text-ink">{azn(saved)}</span>
           </p>
         </div>
       </div>
@@ -433,7 +439,7 @@ function FindingsTable({
                 </span>
                 <span className="text-right">
                   <span className="num block text-[17px] text-mercan">{num(e.excess_kwh * tariff)}</span>
-                  <span className="eyebrow block text-[10px] text-ink-4">AZN</span>
+                  <span className="eyebrow block text-ink-4">AZN</span>
                   <span className="num mt-1 block text-[12.5px] text-ink-4">{num(e.excess_kwh)} kVt·s</span>
                 </span>
                 <span className="col-span-2 col-start-2 mt-3 block">
@@ -448,13 +454,13 @@ function FindingsTable({
       <table className="w-full min-w-[960px] text-left">
         <thead>
           <tr className="border-b border-line-strong text-ink-4">
-            <th className="eyebrow w-[56px] py-3 text-[10.5px] font-normal">№</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Səbəb</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Dövr</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Günün hissəsi</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Status</th>
-            <th className="eyebrow py-3 text-right text-[10.5px] font-normal">kVt·saat</th>
-            <th className="eyebrow w-[170px] py-3 text-right text-[10.5px] font-normal">AZN</th>
+            <th className="eyebrow w-[56px] py-3 font-normal">№</th>
+            <th className="eyebrow py-3 font-normal">Səbəb</th>
+            <th className="eyebrow py-3 font-normal">Dövr</th>
+            <th className="eyebrow py-3 font-normal">Günün hissəsi</th>
+            <th className="eyebrow py-3 font-normal">Status</th>
+            <th className="eyebrow py-3 text-right font-normal">kVt·saat</th>
+            <th className="eyebrow w-[170px] py-3 text-right font-normal">AZN</th>
           </tr>
         </thead>
         <tbody>
@@ -502,13 +508,13 @@ function ReportTable({ rows, onOpen }: { rows: Episode[]; onOpen: (id: number) =
       <table className="w-full min-w-[980px] text-left text-[15px]">
         <thead>
           <tr className="border-b border-line-strong text-ink-4">
-            <th className="eyebrow sticky-col py-3 pr-3 text-[10.5px] font-normal">№</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Başlanğıc tarixi</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Son tarix</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Günün hissəsi</th>
-            <th className="eyebrow py-3 text-right text-[10.5px] font-normal">Artıq istehlak kVt·saat</th>
-            <th className="eyebrow py-3 pl-6 text-[10.5px] font-normal">Ehtimal olunan səbəb</th>
-            <th className="eyebrow py-3 text-[10.5px] font-normal">Sübut (qısa)</th>
+            <th className="eyebrow sticky-col py-3 pr-3 font-normal">№</th>
+            <th className="eyebrow py-3 font-normal">Başlanğıc tarixi</th>
+            <th className="eyebrow py-3 font-normal">Son tarix</th>
+            <th className="eyebrow py-3 font-normal">Günün hissəsi</th>
+            <th className="eyebrow py-3 text-right font-normal">Artıq istehlak kVt·saat</th>
+            <th className="eyebrow py-3 pl-6 font-normal">Ehtimal olunan səbəb</th>
+            <th className="eyebrow py-3 font-normal">Sübut (qısa)</th>
           </tr>
         </thead>
         <tbody>

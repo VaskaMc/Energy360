@@ -200,13 +200,15 @@ html.scroll-lock {
   font-variant-numeric: tabular-nums;
 }
 
-/* Small spaced capitals: they name a thing, nothing more. */
-.eyebrow {
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  line-height: 1.4;
+/* A small label in sentence case: it names a thing, nothing more. In the components layer, so a size or colour
+   utility on the same element wins. (Spaced capitals were dropped: they read as a template.) */
+@layer components {
+  .eyebrow {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.4;
+  }
 }
 
 /* Display numerals */
@@ -339,15 +341,16 @@ input[type="checkbox"] {
   from { background: var(--mercan-soft); }
   to { background: transparent; }
 }
-.motion-rise { animation: e360-rise 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
-.motion-fade { animation: e360-fade 0.6s ease-out both; }
-.motion-draw-x { transform-origin: left center; animation: e360-draw-x 0.9s cubic-bezier(0.65, 0, 0.35, 1) both; }
+/* Content no longer rises, fades or draws itself in: a working tool shows its numbers at once. Motion is kept only
+   where it carries meaning: the live signal's pulse, a changed row's flash, the drawer sliding in. */
+.motion-rise { animation: none; }
+.motion-fade { animation: none; }
+.motion-draw-x { animation: none; }
 .motion-slide-in { animation: e360-slide-in 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
 .motion-pulse { animation: e360-pulse 1.6s ease-in-out infinite; }
 .motion-flash { animation: e360-flash 1.4s ease-out both; }
-.draw-path { stroke-dasharray: 1; stroke-dashoffset: 0; animation: e360-dash 1.6s cubic-bezier(0.65, 0, 0.35, 1) both; }
-.reveal { opacity: 0; }
-.reveal.is-in { animation: e360-rise 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.draw-path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.reveal { opacity: 1; }
 
 /* Row hover: a mərcan hairline grows from the left. */
 .row-hover { position: relative; }
@@ -366,7 +369,7 @@ input[type="checkbox"] {
 .row-hover:hover::after { transform: scaleX(1); }
 
 /* Meters fill in once they are seen. */
-.meter-fill { transition: width 1.1s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.meter-fill { transition: width 0.25s ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
   .motion-rise, .motion-fade, .motion-draw-x, .motion-slide-in, .motion-pulse, .motion-flash, .draw-path, .reveal.is-in {
